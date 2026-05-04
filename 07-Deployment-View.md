@@ -2,7 +2,7 @@
 
 This chapter specifies where Prism’s containers run and how they reach
 the actors who depend on them. Prism is a library distribution system:
-its three crates (`uor-foundation`, `prism-sdk`, `prism-verify`) are not
+its three crates (`uor-foundation`, `prism`, `prism-verify`) are not
 deployed as services, are not hosted on any server, and do not run in
 any cloud. Instead, the crates are compiled by application authors and
 verifiers into executables that run on those parties' own hardware.
@@ -18,11 +18,11 @@ the infrastructure topology consistent with that constraint.
 Three deployment environments exist in Prism’s deployment view,
 corresponding to the three external actors named in section 3:
 
-| Environment                                  | Owner                                                                              | Resident artifacts                                                                                                                                                                                                                                                                    |
-|----------------------------------------------|------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Application author’s compilation environment | The application author                                                             | Source files of the author’s crate; cached compilations of `uor-foundation`, `prism-sdk`; the Rust toolchain (`cargo`, `rustc`); the compiled output executable.                                                                                                                      |
-| Application user’s execution environment     | The application user                                                               | The author’s compiled executable (which includes \`prism-sdk’s pipeline runtime as compiled code, plus \`uor-foundation’s mint primitives and type definitions); runtime input data the user provides; runtime outputs the executable produces (sealed values, traces, certificates). |
-| Application user’s verification environment  | The application user (may coincide with the execution environment, or be distinct) | A verification executable importing `prism-verify`; runtime input traces; the matching `Hasher` instance; runtime outputs from verification (`Certified<GroundingCertificate>` or `ReplayError`).                                                                                     |
+| Environment                                  | Owner                                                                              | Resident artifacts                                                                                                                                                                                                                                                                |
+|----------------------------------------------|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Application author’s compilation environment | The application author                                                             | Source files of the author’s crate; cached compilations of `uor-foundation`, `prism`; the Rust toolchain (`cargo`, `rustc`); the compiled output executable.                                                                                                                      |
+| Application user’s execution environment     | The application user                                                               | The author’s compiled executable (which includes \`prism’s pipeline runtime as compiled code, plus \`uor-foundation’s mint primitives and type definitions); runtime input data the user provides; runtime outputs the executable produces (sealed values, traces, certificates). |
+| Application user’s verification environment  | The application user (may coincide with the execution environment, or be distinct) | A verification executable importing `prism-verify`; runtime input traces; the matching `Hasher` instance; runtime outputs from verification (`Certified<GroundingCertificate>` or `ReplayError`).                                                                                 |
 
 The three environments are entirely distinct. No environment hosts a
 Prism-operated service. No environment is required to be online,
@@ -60,7 +60,7 @@ property requires it:
 
 | Environment                      | Motivating constraint                                                                                                                                                                                                                                             |
 |----------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Author’s compilation environment | Constraint TC-04 (UORassembly bilateral compile-time enforcement) requires that the Rust toolchain compile the author’s source against `prism-sdk` and `uor-foundation`. This compilation has to happen somewhere; the author’s environment is that somewhere.    |
+| Author’s compilation environment | Constraint TC-04 (UORassembly bilateral compile-time enforcement) requires that the Rust toolchain compile the author’s source against `prism` and `uor-foundation`. This compilation has to happen somewhere; the author’s environment is that somewhere.        |
 | User’s execution environment     | Constraint TC-01 (zero-cost runtime) and TC-06 (no author infrastructure) together require that the executable run on the user’s own hardware, with no remote dependency. The user’s environment is where the executable runs.                                    |
 | User’s verification environment  | Constraint TC-05 (replayability without deciders or hashing) and TC-06 (no author infrastructure) together require that verification be a local operation the user performs themselves, with no remote dependency. The user’s environment hosts the verification. |
 
@@ -104,22 +104,22 @@ and processes that occupy it.
 
 ### Author’s compilation environment
 
-| Artifact                    | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Author’s crate source       | Rust source files (`*.rs`) and `Cargo.toml`. Includes the author’s `ConstrainedTypeShape` impls, `Grounding` impls, substitution-axis selections, domain logic, and any application-specific entry point.                                                                                                                                                                                                                                                           |
-| `uor-foundation` (compiled) | The foundation crate as compiled by `rustc`. Either compiled fresh during the build, or retrieved from \`cargo’s build cache.                                                                                                                                                                                                                                                                                                                                       |
-| `prism-sdk` (compiled)      | The `prism-sdk` crate as compiled by `rustc`. Either compiled fresh, or cached. Contains the pipeline runtime, the seal regime, the replay machinery, the operation-declaration vocabulary, the standard type library, and the vocabulary re-exports of `uor-foundation`. (The shape proc-macros live in \`uor-foundation’s internal proc-macro sub-crate, reached through \`prism-sdk’s vocabulary re-exports — a Cargo packaging detail not exposed in the wiki.) |
-| Rust toolchain              | `cargo`, `rustc`, the linker, and supporting tools. Provided by the toolchain distribution the author has installed.                                                                                                                                                                                                                                                                                                                                                |
-| Output executable           | The compiled executable produced by the build. Targets WASM or native machine code per the author’s `cargo build --target` selection.                                                                                                                                                                                                                                                                                                                               |
+| Artifact                    | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Author’s crate source       | Rust source files (`*.rs`) and `Cargo.toml`. Includes the author’s `ConstrainedTypeShape` impls, `Grounding` impls, substitution-axis selections, domain logic, and any application-specific entry point.                                                                                                                                                                                                                                                   |
+| `uor-foundation` (compiled) | The foundation crate as compiled by `rustc`. Either compiled fresh during the build, or retrieved from \`cargo’s build cache.                                                                                                                                                                                                                                                                                                                               |
+| `prism` (compiled)          | The `prism` crate as compiled by `rustc`. Either compiled fresh, or cached. Contains the pipeline runtime, the seal regime, the replay machinery, the operation-declaration vocabulary, the standard type library, and the vocabulary re-exports of `uor-foundation`. (The shape proc-macros live in \`uor-foundation’s internal proc-macro sub-crate, reached through \`prism’s vocabulary re-exports — a Cargo packaging detail not exposed in the wiki.) |
+| Rust toolchain              | `cargo`, `rustc`, the linker, and supporting tools. Provided by the toolchain distribution the author has installed.                                                                                                                                                                                                                                                                                                                                        |
+| Output executable           | The compiled executable produced by the build. Targets WASM or native machine code per the author’s `cargo build --target` selection.                                                                                                                                                                                                                                                                                                                       |
 
 The author runs `cargo build` (or equivalent invocation) in this
 environment. Scenario 3 of section 6 specifies the sequence; this
 Infrastructure Level 2 view names the artifacts that participate.
 `uor-foundation` is fetched from crates.io (published from the
-`UOR-Foundation/UOR-Framework` repository); `prism-sdk` and
-`prism-verify` are fetched from crates.io (published from the
-`UOR-Foundation/Prism` repository). Repo locality is invisible at build
-time; cargo resolves both from crates.io transparently (ADR-015).
+`UOR-Foundation/UOR-Framework` repository); `prism` and `prism-verify`
+are fetched from crates.io (published from the `UOR-Foundation/Prism`
+repository). Repo locality is invisible at build time; cargo resolves
+both from crates.io transparently (ADR-015).
 
 ### User’s execution environment
 
@@ -149,10 +149,10 @@ performing self-verification immediately after producing each output).
 The architecture admits this co-location; it does not require it.
 
 `prism-verify` is fetched from crates.io (published from the
-`UOR-Foundation/Prism` repository), with `prism-sdk` and
-`uor-foundation` as transitive dependencies (since `prism-verify`
-re-exports `` prism-sdk’s `certify_from_trace `` and \`uor-foundation’s
-wire-format types). Repo locality is invisible at build time (ADR-015).
+`UOR-Foundation/Prism` repository), with `prism` and `uor-foundation` as
+transitive dependencies (since `prism-verify` re-exports
+`` prism’s `certify_from_trace `` and \`uor-foundation’s wire-format
+types). Repo locality is invisible at build time (ADR-015).
 
 ## Mapping of Containers to Infrastructure
 
@@ -162,18 +162,18 @@ environments:
 | Container        | Author’s compilation env.                                                                          | User’s execution env.                                                                                                                                                               | User’s verification env.                                                                                                                                  |
 |------------------|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `uor-foundation` | Present (as compiled dependency of author’s crate)                                                 | Present (linked into author’s executable: type definitions, mint primitives, kernel/primitives substrate)                                                                           | Present (linked into verification executable; only the type definitions and wire-format types are pulled in, not the mint primitives or kernel substrate) |
-| `prism-sdk`      | Present (as compiled dependency of author’s crate; participates at both compile time and runtime)  | Present (linked into author’s executable: the pipeline runtime IS in the executable; this is what produces sealed values at runtime)                                                | Present (linked into verification executable; `` prism-sdk’s replay machinery is what `prism-verify `` re-exports as `certify_from_trace`)                |
-| `prism-verify`   | Absent (the author does not import the verifier; the author produces traces, does not verify them) | Absent (unless the application performs self-verification, in which case the verifier appears in the user’s execution environment as a transitive dependency of the author’s crate) | Present (as compiled dependency of the verification executable; thin façade re-exporting from `prism-sdk` and `uor-foundation`)                           |
+| `prism`          | Present (as compiled dependency of author’s crate; participates at both compile time and runtime)  | Present (linked into author’s executable: the pipeline runtime IS in the executable; this is what produces sealed values at runtime)                                                | Present (linked into verification executable; `` prism’s replay machinery is what `prism-verify `` re-exports as `certify_from_trace`)                    |
+| `prism-verify`   | Absent (the author does not import the verifier; the author produces traces, does not verify them) | Absent (unless the application performs self-verification, in which case the verifier appears in the user’s execution environment as a transitive dependency of the author’s crate) | Present (as compiled dependency of the verification executable; thin façade re-exporting from `prism` and `uor-foundation`)                               |
 
-This mapping makes explicit that the author’s executable carries
-`prism-sdk` and `uor-foundation` at runtime: the pipeline runtime is in
-`prism-sdk`, the mint primitives and substrate are in `uor-foundation`,
-and they execute together to produce sealed values. The verification
-executable carries `prism-verify` (the façade), `prism-sdk` (the replay
-implementation), and `uor-foundation` (the wire-format type
-definitions). Each environment hosts the minimum subset of Prism’s
-containers necessary for its role; the minimum for any role that
-produces or consumes sealed values is `uor-foundation` plus `prism-sdk`.
+This mapping makes explicit that the author’s executable carries `prism`
+and `uor-foundation` at runtime: the pipeline runtime is in `prism`, the
+mint primitives and substrate are in `uor-foundation`, and they execute
+together to produce sealed values. The verification executable carries
+`prism-verify` (the façade), `prism` (the replay implementation), and
+`uor-foundation` (the wire-format type definitions). Each environment
+hosts the minimum subset of Prism’s containers necessary for its role;
+the minimum for any role that produces or consumes sealed values is
+`uor-foundation` plus `prism`.
 
 ## Quality Properties of the Deployment
 

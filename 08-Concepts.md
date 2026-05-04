@@ -106,9 +106,8 @@ interpretation is needed.
 ## Sealing Discipline
 
 The seven sealed types are sealed by Rust’s visibility rules alone
-(section 5, Level 3 Whiteboxes: `uor-foundation` enforcement and
-`prism-sdk` seal regime and replay). The seven types split between two
-crates:
+(section 5, Level 3 Whiteboxes: `uor-foundation` enforcement and `prism`
+seal regime and replay). The seven types split between two crates:
 
 - The four UOR-domain types — `Datum`, `Triad`, `Derivation`, `FreeRank`
   — are sealed in `uor-foundation`. Each is a `pub struct` in
@@ -117,34 +116,34 @@ crates:
   callable; from outside, they are not.
 
 - The three Prism-mechanism types — `Validated`, `Grounded`, `Certified`
-  — are sealed in `prism-sdk`. Each is a `pub struct` in `seal regime`
-  whose fields are `pub(crate)` and whose constructors are
-  `pub(crate) fn`. Within `prism-sdk`, the constructors are callable
-  (specifically by `pipeline` and `replay`); from outside, they are not.
+  — are sealed in `prism`. Each is a `pub struct` in `seal regime` whose
+  fields are `pub(crate)` and whose constructors are `pub(crate) fn`.
+  Within `prism`, the constructors are callable (specifically by
+  `pipeline` and `replay`); from outside, they are not.
 
 The discipline:
 
 - For the four UOR-domain types: `uor-foundation` exposes a
   `mint primitives` component (a separate cross-crate-public surface)
   that internally calls `` enforcement’s `pub(crate) `` constructors.
-  \`prism-sdk’s pipeline calls these mint primitives at the
+  \`prism’s pipeline calls these mint primitives at the
   Datum/Triad/Derivation/FreeRank admission stages. The architectural
-  commitment of ADR-016 reserves \`prism-sdk’s pipeline as the only
+  commitment of ADR-016 reserves \`prism’s pipeline as the only
   sanctioned caller of the mint primitives; the commitment is normative
   but not Rust-enforced.
 
 - For the three Prism-mechanism types:
-  `` prism-sdk’s pipeline (for `Validated ``, `Grounded`, `Certified`
-  along the principal data path) and
-  `` prism-sdk’s replay (for `Certified<GroundingCertificate> `` during
+  `` prism’s pipeline (for `Validated ``, `Grounded`, `Certified` along
+  the principal data path) and
+  `` prism’s replay (for `Certified<GroundingCertificate> `` during
   verification) are the only callers of the seal regime’s `pub(crate)`
   constructors. There is no external path.
 
 - The single sanctioned paths through which an external consumer obtains
-  a sealed value are: `pipeline::run` (in `prism-sdk`, for the
-  application author), and `certify_from_trace` (in `prism-sdk`,
-  re-exported by `prism-verify`, for the application user). Both return
-  sealed values that the seal regime has constructed internally.
+  a sealed value are: `pipeline::run` (in `prism`, for the application
+  author), and `certify_from_trace` (in `prism`, re-exported by
+  `prism-verify`, for the application user). Both return sealed values
+  that the seal regime has constructed internally.
 
 This discipline is enforced exclusively at the Rust visibility level for
 both groups, with the cross-crate construction of the four UOR-domain
@@ -212,7 +211,7 @@ during execution."
 
 ## `#![no_std]` Posture
 
-All three crates — `uor-foundation`, `prism-sdk`, `prism-verify` — are
+All three crates — `uor-foundation`, `prism`, `prism-verify` — are
 `#![no_std]` by default. The internal proc-macro sub-crate inside
 `uor-foundation` (which hosts the shape macros) is compile-time only and
 is not subject to `#![no_std]` (proc-macros run at compile time in the
@@ -244,13 +243,13 @@ author who needs `std` in their crate enables it freely; the crates'
 
 ## Feature Flags
 
-All three crates — `uor-foundation`, `prism-sdk`, and `prism-verify` —
-MUST expose feature flags that are additive (enabling a feature does not
+All three crates — `uor-foundation`, `prism`, and `prism-verify` — MUST
+expose feature flags that are additive (enabling a feature does not
 change the behavior of code that does not depend on the feature) and
 MUST follow Cargo’s feature-unification rules.
-`` prism-sdk’s feature flags MUST be consistent with `uor-foundation’s flags (additive across the dependency graph): if the author enables `alloc ``
-on `prism-sdk`, the underlying `uor-foundation` features required to
-support that selection MUST also be enabled.
+`` prism’s feature flags MUST be consistent with `uor-foundation’s flags (additive across the dependency graph): if the author enables `alloc ``
+on `prism`, the underlying `uor-foundation` features required to support
+that selection MUST also be enabled.
 
 | Feature         | Effect                                                                                                                                                                                                     |
 |-----------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -290,18 +289,18 @@ references.
 
 UORassembly is the set of type-level constraints any Rust source
 compiling to a Prism executable MUST satisfy. The contract is enforced
-by `prism-sdk` through the Rust type system (constraint TC-04, ADR-006).
+by `prism` through the Rust type system (constraint TC-04, ADR-006).
 
 The contract has the following clauses, each enforced as a Rust trait
 bound or sealed-type constraint:
 
-| Clause                                                                          | Bound / constraint                                                                                                                                                                                                                                                                                                                                        |
-|---------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Every input to the principal data path MUST be a `Datum`.                       | `pipeline::run` accepts only `Validated<CompileUnit, _>`. `Validated` is sealed; the only way to obtain one is by passing a `Datum` through `CompileUnitBuilder`. `Datum` is sealed; the only way to obtain one is through a `Grounding` impl.                                                                                                            |
-| Every output of the principal data path MUST be a `Grounded<T>` plus a `Trace`. | `` pipeline::run’s return type is `(Grounded<T>, Trace) ``. Both are sealed.                                                                                                                                                                                                                                                                              |
-| Every certificate emission MUST go through the principal data path.             | `Certified<C>` is sealed in `prism-sdk`. Its constructor is `pub(crate)` to `prism-sdk`; the only paths to obtain one are `pipeline::run` (returning a `Grounded<T>` from which a `Certified<GroundingCertificate>` can be derived) and `certify_from_trace` (returning a `Certified<GroundingCertificate>` from a trace; re-exported by `prism-verify`). |
-| Substitution-axis selections MUST satisfy \`prism-sdk’s bounds.                 | `pipeline::run` is generic over `H: HostTypes + HostBounds + Hasher`; the application author’s selection must satisfy these bounds, which are declared by `prism-sdk`.                                                                                                                                                                                    |
-| `ConstrainedTypeShape` impls MUST be const-evaluable.                           | The shape proc-macros (which live in `` uor-foundation’s internal proc-macro sub-crate, reached through `prism-sdk’s vocabulary re-exports) emit `const fn validate_const() `` for each `ConstrainedTypeShape` impl; failure of the const-evaluation is a compile error. `prism-sdk` declares the bound that the const-fn satisfies.                      |
+| Clause                                                                          | Bound / constraint                                                                                                                                                                                                                                                                                                                                |
+|---------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Every input to the principal data path MUST be a `Datum`.                       | `pipeline::run` accepts only `Validated<CompileUnit, _>`. `Validated` is sealed; the only way to obtain one is by passing a `Datum` through `CompileUnitBuilder`. `Datum` is sealed; the only way to obtain one is through a `Grounding` impl.                                                                                                    |
+| Every output of the principal data path MUST be a `Grounded<T>` plus a `Trace`. | `` pipeline::run’s return type is `(Grounded<T>, Trace) ``. Both are sealed.                                                                                                                                                                                                                                                                      |
+| Every certificate emission MUST go through the principal data path.             | `Certified<C>` is sealed in `prism`. Its constructor is `pub(crate)` to `prism`; the only paths to obtain one are `pipeline::run` (returning a `Grounded<T>` from which a `Certified<GroundingCertificate>` can be derived) and `certify_from_trace` (returning a `Certified<GroundingCertificate>` from a trace; re-exported by `prism-verify`). |
+| Substitution-axis selections MUST satisfy \`prism’s bounds.                     | `pipeline::run` is generic over `H: HostTypes + HostBounds + Hasher`; the application author’s selection must satisfy these bounds, which are declared by `prism`.                                                                                                                                                                                |
+| `ConstrainedTypeShape` impls MUST be const-evaluable.                           | The shape proc-macros (which live in `` uor-foundation’s internal proc-macro sub-crate, reached through `prism’s vocabulary re-exports) emit `const fn validate_const() `` for each `ConstrainedTypeShape` impl; failure of the const-evaluation is a compile error. `prism` declares the bound that the const-fn satisfies.                      |
 
 A Rust source file that violates any of these clauses fails to compile.
 Compilation succeeds if and only if all clauses hold.
@@ -310,11 +309,11 @@ Compilation succeeds if and only if all clauses hold.
 
 Operations in Prism are declarative, not imperative. The application
 author specifies **what** operation a given type or value satisfies;
-`prism-sdk` ships the vocabulary in which the specification is written.
-`prism-sdk` does NOT ship operations themselves. This separation is
+`prism` ships the vocabulary in which the specification is written.
+`prism` does NOT ship operations themselves. This separation is
 normative.
 
-The vocabulary `prism-sdk` provides for operation declaration includes:
+The vocabulary `prism` provides for operation declaration includes:
 
 - Combinators that compose `uor-foundation::PrimitiveOp` discriminants
   into operation expressions. Every operation declaration ultimately
@@ -323,7 +322,7 @@ The vocabulary `prism-sdk` provides for operation declaration includes:
 
 - Type-level constraints that the Rust toolchain enforces against
   operation declarations at compile time. An operation declaration that
-  does not type-check at the bound `prism-sdk` declares is rejected by
+  does not type-check at the bound `prism` declares is rejected by
   `rustc`.
 
 - Witnessing scaffolds that emit type-witness values for operation
@@ -339,47 +338,60 @@ declare arbitrarily complex operations by composing primitives, but
 cannot extend the primitive set itself.
 
 Specific declaration syntax is left to
-`` prism-sdk’s implementation, as long as the semantic commitment holds. Two implementations of `prism-sdk ``
+`` prism’s implementation, as long as the semantic commitment holds. Two implementations of `prism ``
 may differ in their declaration syntax while both satisfying the
 architectural commitment that all declared operations are compositions
 of `uor-foundation::PrimitiveOp` discriminants.
 
 ## Closure Under uor-foundation
 
-`prism-sdk` is closed under \`uor-foundation’s vocabulary. This is a
+`prism` is closed under \`uor-foundation’s vocabulary. This is a
 normative architectural property:
 
-- Every type `prism-sdk` exposes is derived from
-  `` uor-foundation’s type-declaration vocabulary. `prism-sdk ``
-  introduces no primitive types of its own.
+- Every type `prism` exposes is derived from
+  `` uor-foundation’s type-declaration vocabulary. `prism `` introduces
+  no primitive types of its own.
 
 - Every operation declaration
-  `` prism-sdk’s vocabulary admits composes `uor-foundation::PrimitiveOp ``
-  discriminants. `prism-sdk` introduces no primitive operations of its
-  own.
+  `` prism’s vocabulary admits composes `uor-foundation::PrimitiveOp ``
+  discriminants. `prism` introduces no primitive operations of its own.
 
 - The three Prism-mechanism sealed types (`Validated`, `Grounded`,
   `Certified`) are **seals over** \`uor-foundation’s types and the
   trace/certificate wire-format types, not new primitive types — they
   wrap and add invariants but do not introduce new domain content.
 
-Closure has two consequences. First, an `uor-foundation` amendment that
+Closure has four consequences. First, an `uor-foundation` amendment that
 adds a new primitive type or `PrimitiveOp` discriminant cascades through
-`prism-sdk` (which may need to expose new vocabulary for the addition to
-be reachable from authors). This is the primary maintenance coupling
+`prism` (which may need to expose new vocabulary for the addition to be
+reachable from authors). This is the primary maintenance coupling
 between the two crates and is captured as TR-08 (section 11). Second, no
 Prism implementation can extend the primitive set or the
 type-declaration vocabulary except by amending `uor-foundation` first;
 this is the architectural property that makes UORassembly’s clauses
-checkable by examining `uor-foundation` alone.
+checkable by examining `uor-foundation` alone. Third, closure makes UOR
+addresses determinate. The IRI of every type `prism` ships is
+content-deterministic in its constraint declaration — derived from
+`` uor-foundation’s vocabulary, not from the Rust type name. Two applications using the same `prism ``
+standard type produce values with the same UOR IRI. This is what makes
+`` prism’s standard library a canonical UOR-address surface (ADR-017): the standard types are not just ergonomic Rust names, they are the canonical declarations applications and schema-import tools target so that traces and certificates address consistently across the ecosystem. Fourth, closure makes the standard library convenience rather than constraint. Authors are not limited to the types `prism ``
+ships in its standard library; through
+`` prism’s re-exports of `uor-foundation’s type-declaration vocabulary, authors declare their own types using the same `ConstrainedTypeShape ``,
+`Grounding`, and shape-macro surface the standard library is built from.
+Author-declared types are first-class Prism types: they receive
+content-deterministic IRIs, traverse the same principal data path, are
+subject to the same UORassembly enforcement, and are sealed with the
+same discipline as standard library types. The standard library is
+convenience for common shapes; the vocabulary is what gives authors
+capability.
 
 Closure is enforced by the structure of
-`` prism-sdk’s components: the `vocabulary re-exports `` component is
-the only path through which
-`` prism-sdk’s other components reach `uor-foundation’s types; any new type `prism-sdk ``
+`` prism’s components: the `vocabulary re-exports `` component is the
+only path through which
+`` prism’s other components reach `uor-foundation’s types; any new type `prism ``
 adds to its standard library must compose existing re-exported
 vocabulary. The closure property is normatively asserted (ADR-013) and a
-Prism implementation in which `prism-sdk` introduces a primitive type or
+Prism implementation in which `prism` introduces a primitive type or
 `PrimitiveOp` discriminant of its own is not a Prism implementation.
 
 ## Cross-Crate Construction Surface
@@ -394,27 +406,27 @@ constructor of the corresponding sealed type within
 `` uor-foundation’s `enforcement `` component.
 
 The architectural commitment is that
-`` prism-sdk’s pipeline is the only sanctioned caller of these mint primitives (ADR-016). The commitment is normative; it is not a Rust-language access restriction. Any code with `uor-foundation ``
+`` prism’s pipeline is the only sanctioned caller of these mint primitives (ADR-016). The commitment is normative; it is not a Rust-language access restriction. Any code with `uor-foundation ``
 in its dependency graph can syntactically call the mint primitives. The
 commitment is what makes the call-site enforcement of TC-02
 cross-crate-meaningful: a Prism implementation in which any code other
-than \`prism-sdk’s pipeline calls a mint primitive is not a Prism
+than \`prism’s pipeline calls a mint primitive is not a Prism
 implementation.
 
 Why a `pub` mint primitive rather than `pub(crate)` plus a friend-module
-re-export? Rust has no friend-module mechanism that could grant
-`prism-sdk` privileged access to `` uor-foundation’s `pub(crate) ``
-constructors. The two crates are separate compilation units; `prism-sdk`
-cannot reach `` uor-foundation’s `pub(crate) `` items by language
-construct. The mint primitives are the language-level workaround: `pub`
-to satisfy Rust’s visibility rules for cross-crate access;
-architecturally restricted by the commitment.
+re-export? Rust has no friend-module mechanism that could grant `prism`
+privileged access to `` uor-foundation’s `pub(crate) `` constructors.
+The two crates are separate compilation units; `prism` cannot reach
+`` uor-foundation’s `pub(crate) `` items by language construct. The mint
+primitives are the language-level workaround: `pub` to satisfy Rust’s
+visibility rules for cross-crate access; architecturally restricted by
+the commitment.
 
 This contrasts with the three Prism-mechanism sealed types (`Validated`,
-`Grounded`, `Certified`), which are sealed in `prism-sdk` itself. For
-those, the constructors are `pub(crate)` to `prism-sdk` and there is no
-cross-crate construction surface —
-`` prism-sdk’s pipeline and replay are the only callers because they are the only code in `prism-sdk ``
+`Grounded`, `Certified`), which are sealed in `prism` itself. For those,
+the constructors are `pub(crate)` to `prism` and there is no cross-crate
+construction surface —
+`` prism’s pipeline and replay are the only callers because they are the only code in `prism ``
 that needs to construct these types. No architectural commitment beyond
 Rust’s visibility is required for that group; the cross-crate commitment
 is needed only for the UOR-domain four.

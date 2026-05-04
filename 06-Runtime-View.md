@@ -17,7 +17,7 @@ The scenarios are:
   invokes `certify_from_trace` against a `Trace` they received.
 
 - **Compile-Time UORassembly Enforcement** — what happens when the Rust
-  toolchain compiles the application author’s source against the SDK;
+  toolchain compiles the application author’s source against `prism`;
   not a runtime scenario in the conventional sense, but a deterministic
   interaction whose specification is necessary for the wiki’s normative
   completeness.
@@ -69,7 +69,7 @@ alt="Scenario 1: Principal Data Path Execution" />
 6.  When all phases succeed, the builder produces
     `Validated<CompileUnit, FinalPhase>`.
 
-7.  The application invokes `` prism-sdk’s `pipeline::run `` with the
+7.  The application invokes `` prism’s `pipeline::run `` with the
     `Validated<CompileUnit, FinalPhase>` and the substitution-axis
     selections (`HostTypes`, `HostBounds`, `Hasher`). The `Datum`
     admission in step 3 was produced by
@@ -83,7 +83,7 @@ alt="Scenario 1: Principal Data Path Execution" />
     stage. It produces a `Grounded<T>` and a `Trace` simultaneously,
     constructed from the same data so that replayability (constraint
     TC-05) holds by construction. `Validated`, `Grounded`, and
-    `Certified` are constructed by \`prism-sdk’s seal regime.
+    `Certified` are constructed by \`prism’s seal regime.
 
 9.  The `Hasher` impl is invoked exactly once during the pipeline
     execution, at the certificate emission stage, to compute the
@@ -96,12 +96,12 @@ alt="Scenario 1: Principal Data Path Execution" />
 
 This scenario satisfies the following normative properties:
 
-- No code outside `uor-foundation` and `prism-sdk` is invoked during
-  steps 4 through 9. The interaction is contained within the
-  application’s compiled executable plus both crates' compiled code.
-  (The pipeline runtime is in `prism-sdk`; the four UOR-domain mint
-  primitives are in `uor-foundation`; the three Prism-mechanism
-  sealed-type constructors are in \`prism-sdk’s seal regime.)
+- No code outside `uor-foundation` and `prism` is invoked during steps 4
+  through 9. The interaction is contained within the application’s
+  compiled executable plus both crates' compiled code. (The pipeline
+  runtime is in `prism`; the four UOR-domain mint primitives are in
+  `uor-foundation`; the three Prism-mechanism sealed-type constructors
+  are in \`prism’s seal regime.)
 
 - No allocation occurs in the default-feature build (the `#![no_std]`
   posture, section 8). With the `alloc` feature enabled, allocation is
@@ -148,10 +148,10 @@ alt="Scenario 2: Trace-Replay Verification" />
 3.  The user invokes `certify_from_trace(trace, hasher_instance)`
     through
     `` prism-verify’s re-export. Control transfers from the user’s code to `prism-verify’s re-exported `certify_from_trace ``,
-    whose implementation lives in `` prism-sdk’s `replay `` component.
-    The function reads wire-format type definitions (`Trace`,
-    `TraceEvent`, `Certificate`, `Hasher`) from
-    `` uor-foundation’s `bridge `` component.
+    whose implementation lives in `` prism’s `replay `` component. The
+    function reads wire-format type definitions (`Trace`, `TraceEvent`,
+    `Certificate`, `Hasher`) from `` uor-foundation’s `bridge ``
+    component.
 
 4.  `certify_from_trace` validates the trace’s `format_version` against
     `TRACE_REPLAY_FORMAT_VERSION`. Mismatch produces
@@ -233,29 +233,28 @@ alt="Scenario 3: Compile-Time UORassembly Enforcement" />
 2.  The toolchain compiles `uor-foundation` (or retrieves it
     pre-compiled from cache). The foundation’s compilation succeeds; the
     foundation’s published surface includes the trait surfaces, sealed
-    types, and constants the SDK references.
+    types, and constants `prism` references.
 
-3.  The toolchain compiles `prism-sdk` against `uor-foundation`.
-    `` prism-sdk’s source declares trait bounds against the foundation’s surface (e.g., `where T: ConstrainedTypeShape<H> ``,
+3.  The toolchain compiles `prism` against `uor-foundation`.
+    `` prism’s source declares trait bounds against the foundation’s surface (e.g., `where T: ConstrainedTypeShape<H> ``,
     `where H: HostTypes + HostBounds + Hasher`). The toolchain checks
     each bound. If `uor-foundation` does not satisfy any bound, the
-    `prism-sdk` compilation fails; the application author’s compilation
+    `prism` compilation fails; the application author’s compilation
     halts with a type error pointing at the foundation’s missing or
     non-conforming surface.
 
-4.  With `prism-sdk` compiled successfully, the toolchain compiles the
-    application author’s crate. The crate imports `prism-sdk`;
-    expansions of `product_shape!`, `coproduct_shape!`, and
-    `cartesian_product_shape!` macros (which live in \`uor-foundation’s
-    internal proc-macro sub-crate, reached through \`prism-sdk’s
-    vocabulary re-exports) emit absolute-path references into
-    \`uor-foundation’s surface.
+4.  With `prism` compiled successfully, the toolchain compiles the
+    application author’s crate. The crate imports `prism`; expansions of
+    `product_shape!`, `coproduct_shape!`, and `cartesian_product_shape!`
+    macros (which live in \`uor-foundation’s internal proc-macro
+    sub-crate, reached through \`prism’s vocabulary re-exports) emit
+    absolute-path references into \`uor-foundation’s surface.
 
 5.  The toolchain checks the author’s `ConstrainedTypeShape` impls,
     `Grounding` impls, and substitution-axis selections against
-    \`prism-sdk’s bounds. Each bound check is mechanical: the type
-    system either confirms the bound is satisfied or rejects the source
-    with a typed error.
+    \`prism’s bounds. Each bound check is mechanical: the type system
+    either confirms the bound is satisfied or rejects the source with a
+    typed error.
 
 6.  If any bound check fails, compilation halts. The author receives a
     `rustc` error pointing at the specific clause of the UORassembly
@@ -263,8 +262,8 @@ alt="Scenario 3: Compile-Time UORassembly Enforcement" />
     failure, not a panic, not a warning.
 
 7.  If all bound checks succeed, the toolchain emits the compiled
-    executable. The executable contains \`prism-sdk’s pipeline runtime
-    as compiled code; the executable contains no UORassembly enforcement
+    executable. The executable contains \`prism’s pipeline runtime as
+    compiled code; the executable contains no UORassembly enforcement
     code (the contract has been fully discharged at this scenario’s
     time).
 
@@ -274,7 +273,7 @@ This scenario satisfies the following normative properties:
 
 - The enforcement is bilateral. Step 3 enforces UORassembly against
   `uor-foundation`; step 5 enforces it against the application author’s
-  crate. Both must satisfy the SDK’s bounds (constraint TC-04, ADR-006).
+  crate. Both must satisfy \`prism’s bounds (constraint TC-04, ADR-006).
 
 - The enforcement is exclusively at compile time. No runtime check is
   performed; the produced executable contains no UORassembly assertions,
@@ -370,11 +369,11 @@ Constraints). The composition properties:
 - **Sealed types never leave their owning crate’s construction
   discipline.** Across all four scenarios, the three Prism-mechanism
   types (`Validated`, `Grounded`, `Certified`) are produced by
-  `` prism-sdk’s crate-internal constructors (in Scenario 1 by `pipeline::run ``,
+  `` prism’s crate-internal constructors (in Scenario 1 by `pipeline::run ``,
   in Scenario 2 by `certify_from_trace`). The four UOR-domain types
   (`Triad`, `Derivation`, `FreeRank`, `Datum`) are produced by
   `` uor-foundation’s crate-internal constructors via the public `mint_* ``
-  primitives that \`prism-sdk’s pipeline calls. The application author’s
+  primitives that \`prism’s pipeline calls. The application author’s
   code and the user’s code receive these values but cannot construct
   them (constraint TC-02).
 

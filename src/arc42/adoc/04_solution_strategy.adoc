@@ -8,7 +8,7 @@ This chapter records the load-bearing strategic decisions that shape Prism's arc
 |===
 | Decision | Rationale | Where elaborated
 
-| Decompose Prism into three crates: `uor-foundation`, `prism-sdk`, `prism-verify`.
+| Decompose Prism into three crates: `uor-foundation`, `prism`, `prism-verify`.
 | The three concerns are: (a) UOR vocabulary — substrate, type-declaration vocabulary, the four UOR-domain sealed types, wire-format type definitions, mint primitives; (b) Prism runtime — pipeline, the three Prism-mechanism sealed types, operation-declaration vocabulary, standard type library; (c) replay surface — a thin façade re-exporting the relevant subset for verification consumers. The concerns have distinct consumers, distinct change cadences, and distinct conformance properties. Combining any two would conflate substrate vocabulary with runtime mechanism, or runtime mechanism with verification surface, and force users of any single concern to depend on the others.
 | ADR-005 (section 9); section 5.1.
 
@@ -17,18 +17,18 @@ This chapter records the load-bearing strategic decisions that shape Prism's arc
 | ADR-006 (section 9); section 5.1.
 
 | Make the UORassembly contract bilateral.
-| The contract MUST hold across the boundary between `uor-foundation` and `prism-sdk` (so that the foundation cannot drift from what `prism-sdk` requires) and across the boundary between `prism-sdk` and the application author's crate (so that author code that violates the contract cannot reach an executable). Unilateral enforcement (`prism-sdk`-checks-author only) would admit foundation drift; unilateral enforcement (foundation-checks-author only) would admit `prism-sdk` drift. Bilateral enforcement is the only configuration that prevents both.
+| The contract MUST hold across the boundary between `uor-foundation` and `prism` (so that the foundation cannot drift from what `prism` requires) and across the boundary between `prism` and the application author's crate (so that author code that violates the contract cannot reach an executable). Unilateral enforcement (`prism`-checks-author only) would admit foundation drift; unilateral enforcement (foundation-checks-author only) would admit `prism` drift. Bilateral enforcement is the only configuration that prevents both.
 | ADR-006 (section 9); section 5.1; section 8 (UORassembly contract definition).
 
-| Allocate the three substitution axes (`HostTypes`, `HostBounds`, `Hasher`) across the crates such that `uor-foundation` defines the trait, `prism-sdk` declares the bound the trait must satisfy, and the application author's crate selects the implementation.
-| The three-position allocation makes each axis substitutable without compromising any of the architectural constraints. The foundation's trait definition gives the bound a precise contract; `prism-sdk`'s bound declaration is what `uor-foundation` MUST satisfy and what the author's crate MUST select against; the author's selection is the only point where the variation actually occurs. No axis is fixed at any other position.
+| Allocate the three substitution axes (`HostTypes`, `HostBounds`, `Hasher`) across the crates such that `uor-foundation` defines the trait, `prism` declares the bound the trait must satisfy, and the application author's crate selects the implementation.
+| The three-position allocation makes each axis substitutable without compromising any of the architectural constraints. The foundation's trait definition gives the bound a precise contract; `prism`'s bound declaration is what `uor-foundation` MUST satisfy and what the author's crate MUST select against; the author's selection is the only point where the variation actually occurs. No axis is fixed at any other position.
 | ADR-007 (section 9); section 5.1; section 8 (substitution axes).
 
-| Verification (`prism-verify`) is a separate crate, not a feature of `uor-foundation` or `prism-sdk`.
-| Constraint TC-05 requires that the verifier never invokes the author's deciders. The application user, who runs only verification, MUST be able to depend on a minimal surface — `Trace`, `Hasher`, `Certified<GroundingCertificate>`, `ReplayError` — without dragging in the pipeline runtime or `uor-foundation`'s full vocabulary. `prism-verify` is the façade that exposes that minimal surface; it re-exports `prism-sdk`'s `certify_from_trace` (the implementation) and the relevant wire-format types from `uor-foundation`.
+| Verification (`prism-verify`) is a separate crate, not a feature of `uor-foundation` or `prism`.
+| Constraint TC-05 requires that the verifier never invokes the author's deciders. The application user, who runs only verification, MUST be able to depend on a minimal surface — `Trace`, `Hasher`, `Certified<GroundingCertificate>`, `ReplayError` — without dragging in the pipeline runtime or `uor-foundation`'s full vocabulary. `prism-verify` is the façade that exposes that minimal surface; it re-exports `prism`'s `certify_from_trace` (the implementation) and the relevant wire-format types from `uor-foundation`.
 | ADR-005 (section 9); section 5.1.
 
-| The principal data path is singular and is defined by `prism-sdk`. There is exactly one constructor for `Grounded<T>`.
+| The principal data path is singular and is defined by `prism`. There is exactly one constructor for `Grounded<T>`.
 | Constraint TC-03 mandates this. A second constructor — a proc-macro back-door, a feature-gated alternative, a deprecated path — would create a path through which UORassembly enforcement could be bypassed. The architecture admits no such second path.
 | Constraint TC-03 (section 2); section 5.1; section 6 (runtime view of the principal data path).
 |===
@@ -38,8 +38,8 @@ This chapter records the load-bearing strategic decisions that shape Prism's arc
 The decisions above produce a system in which:
 
 * `uor-foundation` is the substrate. It owns the type-declaration vocabulary (including the shape proc-macros via an internal sub-crate, a Cargo packaging detail not exposed in the wiki); the four UOR-domain sealed types (`Datum`, `Triad`, `Derivation`, `FreeRank`); the trace and certificate wire-format types as data definitions; the mint primitives that are the cross-crate construction surface for the four UOR-domain types.
-* `prism-sdk` is the Prism runtime. It owns the pipeline runtime; the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`); the operation-declaration vocabulary; a standard library of pre-declared types. It is closed under `uor-foundation`'s vocabulary (every type it exposes is derived from `uor-foundation`'s type-declaration vocabulary; every operation declaration composes `uor-foundation::PrimitiveOp` discriminants). It re-exports `uor-foundation`'s vocabulary so application authors import only `prism-sdk`. It declares the bounds `uor-foundation` MUST satisfy and the surface the author MUST select against.
-* `prism-verify` is the replay surface. A thin façade re-exporting `prism-sdk`'s `certify_from_trace` and `Certified`, plus `uor-foundation`'s wire-format type definitions. It carries no implementation of its own; the verification machinery lives in `prism-sdk`'s replay component.
+* `prism` is the Prism runtime. It owns the pipeline runtime; the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`); the operation-declaration vocabulary; a standard library of pre-declared types. It is closed under `uor-foundation`'s vocabulary (every type it exposes is derived from `uor-foundation`'s type-declaration vocabulary; every operation declaration composes `uor-foundation::PrimitiveOp` discriminants). It re-exports `uor-foundation`'s vocabulary so application authors import only `prism`. It declares the bounds `uor-foundation` MUST satisfy and the surface the author MUST select against.
+* `prism-verify` is the replay surface. A thin façade re-exporting `prism`'s `certify_from_trace` and `Certified`, plus `uor-foundation`'s wire-format type definitions. It carries no implementation of its own; the verification machinery lives in `prism`'s replay component.
 
 The three crates compose into Prism through their published interfaces. There is no shared internal state; there is no runtime registry; there is no plugin mechanism. Composition is accomplished entirely by the Rust toolchain at compile time, applying trait-bound resolution and sealed-type discipline to produce a single executable from the application author's source plus the three crates' source.
 

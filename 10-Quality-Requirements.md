@@ -43,7 +43,7 @@ normative.
 | Maintainability            | Container-level dependency minimality                | S2       | ADR-005                                  |
 | Security (sealing)         | Sealed certified types unconstructable from outside  | S3       | Constraint TC-02; ADR-011                |
 | Interoperability           | Trace and certificate wire-format stability          | S4       | ADR-008, ADR-009; section 8              |
-| Usability (author)         | Procedural-macro ergonomics for shape declaration    | S5       | Section 5.1, `prism-sdk` whitebox        |
+| Usability (author)         | Procedural-macro ergonomics for shape declaration    | S5       | Section 5.1, `prism` whitebox            |
 
 ## Quality Scenarios
 
@@ -58,8 +58,8 @@ specifies.
 **Source**: Constraint TC-01.
 
 **Scenario**: An application author compiles a crate that imports
-`prism-sdk` against a release-mode `cargo build` profile
-(`opt-level = 3`, `lto = true`, `codegen-units = 1`).
+`prism` against a release-mode `cargo build` profile (`opt-level = 3`,
+`lto = true`, `codegen-units = 1`).
 
 **Stimulus**: The compiled executable runs on the user’s hardware and
 invokes `pipeline::run` on a `Validated<CompileUnit, FinalPhase>`.
@@ -68,8 +68,8 @@ invokes `pipeline::run` on a `Validated<CompileUnit, FinalPhase>`.
 the principal data path’s certificate emission, with no Prism runtime
 layer mediating any portion of it. Trait dispatches that appear in the
 Rust source are resolved monomorphically by the toolchain at compile
-time. The disassembled output of `` prism-sdk’s `pipeline::run ``
-contains direct calls into
+time. The disassembled output of `` prism’s `pipeline::run `` contains
+direct calls into
 `` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages) and the author’s `Hasher ``
 implementation, with no virtual table dispatch, no string-keyed lookups,
 no runtime type inspection.
@@ -141,9 +141,9 @@ verification’s call profile.
 **Source**: Constraint TC-04.
 
 **Scenario A — Author-side**: An application author writes a crate that
-imports `prism-sdk` but supplies a `ConstrainedTypeShape` impl whose
-const-evaluable validation does not satisfy \`prism-sdk’s bound (e.g.,
-the impl declares an out-of-range constraint depth).
+imports `prism` but supplies a `ConstrainedTypeShape` impl whose
+const-evaluable validation does not satisfy \`prism’s bound (e.g., the
+impl declares an out-of-range constraint depth).
 
 **Stimulus A**: The author invokes `cargo build` on their crate.
 
@@ -156,17 +156,17 @@ contract (section 8) was violated and at what position in their source.
 
 **Scenario B — Foundation-side**: A hypothetical alternative
 `uor-foundation` crate is published whose surface does not satisfy
-`` prism-sdk’s declared bounds (e.g., a sealed type’s signature differs from what `prism-sdk ``
+`` prism’s declared bounds (e.g., a sealed type’s signature differs from what `prism ``
 requires, or a mint primitive’s signature changes).
 
 **Stimulus B**: An author or an automated build attempts to compile
-`prism-sdk` against this alternative foundation.
+`prism` against this alternative foundation.
 
-**Response B**: The toolchain rejects \`prism-sdk’s compilation with a
-typed compile-time error pointing at the violated bound.
+**Response B**: The toolchain rejects \`prism’s compilation with a typed
+compile-time error pointing at the violated bound.
 
 **Response measure B**:
-`` prism-sdk’s build fails against the non-conforming foundation. The author’s downstream crate cannot be built either, because its dependency on `prism-sdk ``
+`` prism’s build fails against the non-conforming foundation. The author’s downstream crate cannot be built either, because its dependency on `prism ``
 is broken at the foundation level.
 
 ### QS-05 Replay equivalence
@@ -175,16 +175,15 @@ is broken at the foundation level.
 
 **Source**: Constraint TC-05.
 
-**Scenario**: An application author runs
-`` prism-sdk’s `pipeline::run `` and obtains `(Grounded<T>, Trace)`. The
-author distributes the trace (separately or alongside the `Grounded<T>`
-value) to the user. The user receives the trace and the matching
-`Hasher` selection identifier.
+**Scenario**: An application author runs `` prism’s `pipeline::run ``
+and obtains `(Grounded<T>, Trace)`. The author distributes the trace
+(separately or alongside the `Grounded<T>` value) to the user. The user
+receives the trace and the matching `Hasher` selection identifier.
 
 **Stimulus**: The user invokes
 `` prism-verify’s re-exported `certify_from_trace(trace, hasher_instance) ``
 (whose implementation lives in
-`` prism-sdk’s replay component) where `hasher_instance `` matches the
+`` prism’s replay component) where `hasher_instance `` matches the
 author’s selection.
 
 **Response**: The verifier returns `Certified<GroundingCertificate>`
@@ -212,4 +211,4 @@ scenarios.
 | S2 — Container-level dependency minimality                | Section 5.1 (Whitebox Overall System); ADR-005                                             |
 | S3 — Sealed certified types unconstructable from outside  | Section 5 Level 3 (enforcement sealing mechanism); section 8 (Sealing Discipline); ADR-011 |
 | S4 — Trace and certificate wire-format stability          | Section 8 (Trace Wire Format, Certificate Format); ADR-008, ADR-009                        |
-| S5 — Procedural-macro ergonomics for shape declaration    | Section 5.1 (`prism-sdk` whitebox); section 5 Level 2 (SDK component decomposition)        |
+| S5 — Procedural-macro ergonomics for shape declaration    | Section 5.1 (`prism` whitebox); section 5 Level 2 (`prism` component decomposition)        |
