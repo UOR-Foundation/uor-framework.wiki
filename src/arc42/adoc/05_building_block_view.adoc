@@ -1,0 +1,10 @@
+// auto-generated skeleton — populated as architecture content is added
+
+== Building Block View
+
+=== Whitebox Overall System
+
+=== Level 2
+
+=== Level 3
+

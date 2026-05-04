@@ -1,0 +1,1 @@
+574d4d04bd0a055644438aa723a3ce0725ebc5b4d8ff68422ef7358c3ec8432b  structurizr.war

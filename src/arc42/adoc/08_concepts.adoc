@@ -1,0 +1,10 @@
+// auto-generated skeleton — populated as architecture content is added
+
+== Cross-cutting Concepts
+
+=== _<Concept 1>_
+
+=== _<Concept 2>_
+
+=== _<Concept n>_
+

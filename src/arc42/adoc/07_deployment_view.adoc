@@ -1,0 +1,8 @@
+// auto-generated skeleton — populated as architecture content is added
+
+== Deployment View
+
+=== Infrastructure Level 1
+
+=== Infrastructure Level 2
+

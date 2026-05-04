@@ -1,0 +1,12 @@
+// auto-generated skeleton — populated as architecture content is added
+
+== Runtime View
+
+=== <Runtime Scenario 1>
+
+=== <Runtime Scenario 2>
+
+=== ...
+
+=== <Runtime Scenario n>
+

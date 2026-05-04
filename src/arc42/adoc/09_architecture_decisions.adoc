@@ -1,0 +1,4 @@
+// auto-generated skeleton — populated as architecture content is added
+
+== Architecture Decisions
+

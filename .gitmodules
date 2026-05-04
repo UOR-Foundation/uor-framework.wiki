@@ -1,0 +1,3 @@
+[submodule "vendor/arc42-generator"]
+	path = vendor/arc42-generator
+	url = https://github.com/arc42/arc42-generator.git

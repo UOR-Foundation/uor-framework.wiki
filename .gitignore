@@ -1,0 +1,8 @@
+build/
+tools/structurizr.war
+tools/bin/
+tools/cmark-gfm-src/
+tools/cmark-prefix/
+vendor/arc42-generator/build/
+vendor/bundle/
+.bundle/
