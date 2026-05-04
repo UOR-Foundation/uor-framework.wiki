@@ -1,1 +1,107 @@
 # Architecture Constraints
+
+This section enumerates the constraints that bind every conforming
+implementation of Prism. The constraints are normative: an
+implementation that does not satisfy a constraint listed here is not a
+Prism implementation.
+
+## Technical Constraints
+
+### TC-01 Zero-cost runtime
+
+The executable produced from source code that imports
+`uor-foundation-sdk` MUST NOT contain a Prism runtime layer. All trait
+dispatch, validation, and pipeline work MUST be resolved by the Rust
+toolchain at compile time. At runtime, the executable performs only the
+work the application author specified, with no interpretive layer
+between source and execution.
+
+### TC-02 Sealing of certified types
+
+The types `Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`,
+`FreeRank`, and `Datum` MUST be sealed. Code outside `uor-foundation`
+MUST NOT be able to construct values of these types except by traversing
+the principal data path defined by `uor-foundation`. Sealing MUST be
+enforced by the Rust type system; no runtime check is acceptable as a
+substitute.
+
+### TC-03 Singularity of the principal data path
+
+`uor-foundation` MUST expose exactly one path from application author
+input to a value of `Grounded<T>`: through `Grounding`, `Datum`,
+`CompileUnitBuilder`, `Validated`, and `pipeline::run`. No alternative
+constructor, no proc-macro back-door, and no second pathway is
+permitted.
+
+### TC-04 UORassembly bilateral compile-time enforcement
+
+The UORassembly contract is a set of type-level constraints that any
+Rust source compiling to a Prism executable MUST satisfy. The contract
+is enforced by `uor-foundation-sdk` through bilateral type-system
+checks:
+
+- `uor-foundation-sdk` declares the contract through its types, traits,
+  and bounds. `uor-foundation` MUST satisfy those bounds; if it does
+  not, `uor-foundation-sdk` fails to compile against `uor-foundation`.
+
+- The application author’s crate MUST satisfy the surface that
+  `uor-foundation-sdk` exposes; if it does not, the author’s crate fails
+  to compile.
+
+There is no path by which UORassembly-non-conforming code reaches an
+executable.
+
+### TC-05 Replayability without deciders or hashing
+
+Every `Grounded<T>` produced by Prism MUST be accompanied by a `Trace`
+sufficient to re-derive the same `Certified<GroundingCertificate>` given
+only the trace and the matching `Hasher` selection. The verifier MUST
+NOT invoke the application author’s deciders. The verifier MUST NOT
+invoke any cryptographic hash function; the content fingerprint MUST be
+data carried by the trace, computed once at mint time by the author’s
+`Hasher`.
+
+### TC-06 No application-author infrastructure
+
+The application’s correctness at runtime, the application user’s
+verification of any produced output, and the delivery of the executable
+to the user MUST be possible without any service operated by the
+application author being available. Prism MUST NOT require the author to
+operate, host, or maintain any infrastructure for any of these to
+function.
+
+## Substitution Axes
+
+The architecture admits variation only along the axes listed below. An
+implementation MUST treat each axis as a substitution point and MUST NOT
+introduce variation in any other dimension.
+
+| Axis         | Substituted by     | Constraint on substitution                                                                                                                                                                                                                                                 |
+|--------------|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `HostTypes`  | Application author | Provides the host environment’s representations for real-number, opaque-string, and opaque-byte-sequence data. The default is `DefaultHostTypes`. Any substitute MUST satisfy the contract `uor-foundation-sdk` declares for `HostTypes`.                                  |
+| `HostBounds` | Application author | Provides capacity bounds parametric to the host. Any substitute MUST satisfy the contract `uor-foundation-sdk` declares for `HostBounds`.                                                                                                                                  |
+| `Hasher`     | Application author | Provides a content-addressing function. Any substitute MUST satisfy the contract `uor-foundation-sdk` declares for `Hasher`. The `Hasher` selection used to produce a `Trace` is identified to the application user out-of-band; the trace alone does not name its hasher. |
+
+## Conventions
+
+### CV-01 RFC 2119 vocabulary
+
+The keywords MUST, MUST NOT, SHOULD, SHOULD NOT, MAY, REQUIRED, and
+OPTIONAL in this wiki are to be interpreted as described in RFC 2119,
+when and only when they appear in capitalized form.
+
+### CV-02 Identifier discipline
+
+When this wiki refers to a component, type, trait, function, or module
+that exists in the codebase, it uses the identifier from the codebase,
+in monospace, without prose paraphrase. The crates are referred to by
+their published crate names: `uor-foundation`, `uor-foundation-sdk`,
+`uor-foundation-verify`. Prose paraphrases for these names are not used.
+
+### CV-03 Coined terms
+
+Terms introduced by this wiki that do not exist as identifiers in the
+codebase — including UORassembly, the principal data path, the trace,
+the certificate, the substitution axes — are normative concepts the wiki
+defines. They appear in the glossary (section 12) with their normative
+definitions.
