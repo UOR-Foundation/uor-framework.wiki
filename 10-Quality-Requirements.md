@@ -32,18 +32,18 @@ the secondary qualities (S1 through S5) are properties Prism exhibits
 that are not load-bearing on the architecture but are nevertheless
 normative.
 
-| Category                   | Quality                                              | Priority | Source                                     |
-|----------------------------|------------------------------------------------------|----------|--------------------------------------------|
-| Performance efficiency     | Zero-cost runtime                                    | P1       | Quality Goal 1; constraint TC-01           |
-| Operability                | Author-infrastructure-free operation                 | P2       | Quality Goal 2; constraint TC-06           |
-| Verifiability              | Local verification                                   | P3       | Quality Goal 3; constraints TC-05, TC-06   |
-| Reliability (compile-time) | Bilateral compile-time enforcement of UORassembly    | P4       | Quality Goal 4; constraint TC-04           |
-| Reliability (runtime)      | Replay equivalence                                   | P5       | Quality Goal 5; constraint TC-05           |
-| Portability                | Hardware-platform agnosticism within Rust target set | S1       | `#![no_std]` posture, section 8            |
-| Maintainability            | Container-level dependency minimality                | S2       | ADR-005                                    |
-| Security (sealing)         | Sealed certified types unconstructable from outside  | S3       | Constraint TC-02; ADR-011                  |
-| Interoperability           | Trace and certificate wire-format stability          | S4       | ADR-008, ADR-009; section 8                |
-| Usability (author)         | Procedural-macro ergonomics for shape declaration    | S5       | Section 5.1, `uor-foundation-sdk` whitebox |
+| Category                   | Quality                                              | Priority | Source                                   |
+|----------------------------|------------------------------------------------------|----------|------------------------------------------|
+| Performance efficiency     | Zero-cost runtime                                    | P1       | Quality Goal 1; constraint TC-01         |
+| Operability                | Author-infrastructure-free operation                 | P2       | Quality Goal 2; constraint TC-06         |
+| Verifiability              | Local verification                                   | P3       | Quality Goal 3; constraints TC-05, TC-06 |
+| Reliability (compile-time) | Bilateral compile-time enforcement of UORassembly    | P4       | Quality Goal 4; constraint TC-04         |
+| Reliability (runtime)      | Replay equivalence                                   | P5       | Quality Goal 5; constraint TC-05         |
+| Portability                | Hardware-platform agnosticism within Rust target set | S1       | `#![no_std]` posture, section 8          |
+| Maintainability            | Container-level dependency minimality                | S2       | ADR-005                                  |
+| Security (sealing)         | Sealed certified types unconstructable from outside  | S3       | Constraint TC-02; ADR-011                |
+| Interoperability           | Trace and certificate wire-format stability          | S4       | ADR-008, ADR-009; section 8              |
+| Usability (author)         | Procedural-macro ergonomics for shape declaration    | S5       | Section 5.1, `prism-sdk` whitebox        |
 
 ## Quality Scenarios
 
@@ -58,7 +58,7 @@ specifies.
 **Source**: Constraint TC-01.
 
 **Scenario**: An application author compiles a crate that imports
-`uor-foundation-sdk` against a release-mode `cargo build` profile
+`prism-sdk` against a release-mode `cargo build` profile
 (`opt-level = 3`, `lto = true`, `codegen-units = 1`).
 
 **Stimulus**: The compiled executable runs on the user’s hardware and
@@ -68,8 +68,9 @@ invokes `pipeline::run` on a `Validated<CompileUnit, FinalPhase>`.
 the principal data path’s certificate emission, with no Prism runtime
 layer mediating any portion of it. Trait dispatches that appear in the
 Rust source are resolved monomorphically by the toolchain at compile
-time. The disassembled output of `pipeline::run` contains direct calls
-to the foundation’s primitive operations and the author’s `Hasher`
+time. The disassembled output of `` prism-sdk’s `pipeline::run ``
+contains direct calls into
+`` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages) and the author’s `Hasher ``
 implementation, with no virtual table dispatch, no string-keyed lookups,
 no runtime type inspection.
 
@@ -140,8 +141,8 @@ verification’s call profile.
 **Source**: Constraint TC-04.
 
 **Scenario A — Author-side**: An application author writes a crate that
-imports `uor-foundation-sdk` but supplies a `ConstrainedTypeShape` impl
-whose const-evaluable validation does not satisfy the SDK’s bound (e.g.,
+imports `prism-sdk` but supplies a `ConstrainedTypeShape` impl whose
+const-evaluable validation does not satisfy \`prism-sdk’s bound (e.g.,
 the impl declares an out-of-range constraint depth).
 
 **Stimulus A**: The author invokes `cargo build` on their crate.
@@ -154,19 +155,19 @@ author’s error message identifies which clause of the UORassembly
 contract (section 8) was violated and at what position in their source.
 
 **Scenario B — Foundation-side**: A hypothetical alternative
-`uor-foundation` crate is published whose surface does not satisfy the
-SDK’s declared bounds (e.g., a sealed type’s signature differs from what
-the SDK requires).
+`uor-foundation` crate is published whose surface does not satisfy
+`` prism-sdk’s declared bounds (e.g., a sealed type’s signature differs from what `prism-sdk ``
+requires, or a mint primitive’s signature changes).
 
 **Stimulus B**: An author or an automated build attempts to compile
-`uor-foundation-sdk` against this alternative foundation.
+`prism-sdk` against this alternative foundation.
 
-**Response B**: The toolchain rejects the SDK’s compilation with a typed
-compile-time error pointing at the violated bound.
+**Response B**: The toolchain rejects \`prism-sdk’s compilation with a
+typed compile-time error pointing at the violated bound.
 
-**Response measure B**: The SDK’s build fails against the non-conforming
-foundation. The author’s downstream crate cannot be built either,
-because its dependency on the SDK is broken at the foundation level.
+**Response measure B**:
+`` prism-sdk’s build fails against the non-conforming foundation. The author’s downstream crate cannot be built either, because its dependency on `prism-sdk ``
+is broken at the foundation level.
 
 ### QS-05 Replay equivalence
 
@@ -174,14 +175,17 @@ because its dependency on the SDK is broken at the foundation level.
 
 **Source**: Constraint TC-05.
 
-**Scenario**: An application author runs `pipeline::run` and obtains
-`(Grounded<T>, Trace)`. The author distributes the trace (separately or
-alongside the `Grounded<T>` value) to the user. The user receives the
-trace and the matching `Hasher` selection identifier.
+**Scenario**: An application author runs
+`` prism-sdk’s `pipeline::run `` and obtains `(Grounded<T>, Trace)`. The
+author distributes the trace (separately or alongside the `Grounded<T>`
+value) to the user. The user receives the trace and the matching
+`Hasher` selection identifier.
 
 **Stimulus**: The user invokes
-`certify_from_trace(trace, hasher_instance)` where `hasher_instance`
-matches the author’s selection.
+`` prism-verify’s re-exported `certify_from_trace(trace, hasher_instance) ``
+(whose implementation lives in
+`` prism-sdk’s replay component) where `hasher_instance `` matches the
+author’s selection.
 
 **Response**: The verifier returns `Certified<GroundingCertificate>`
 whose embedded certificate is bit-identical to the certificate the
@@ -202,10 +206,10 @@ exhibit them does not conform — but their measurable expressions follow
 from the architecture’s structure rather than from independent
 scenarios.
 
-| Quality                                                   | Where elaborated                                                                             |
-|-----------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| S1 — Hardware-platform agnosticism within Rust target set | Section 7 (Deployment View, Hardware envelope); section 8 (`#![no_std]` Posture)             |
-| S2 — Container-level dependency minimality                | Section 5.1 (Whitebox Overall System); ADR-005                                               |
-| S3 — Sealed certified types unconstructable from outside  | Section 5 Level 3 (enforcement sealing mechanism); section 8 (Sealing Discipline); ADR-011   |
-| S4 — Trace and certificate wire-format stability          | Section 8 (Trace Wire Format, Certificate Format); ADR-008, ADR-009                          |
-| S5 — Procedural-macro ergonomics for shape declaration    | Section 5.1 (`uor-foundation-sdk` whitebox); section 5 Level 2 (SDK component decomposition) |
+| Quality                                                   | Where elaborated                                                                           |
+|-----------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| S1 — Hardware-platform agnosticism within Rust target set | Section 7 (Deployment View, Hardware envelope); section 8 (`#![no_std]` Posture)           |
+| S2 — Container-level dependency minimality                | Section 5.1 (Whitebox Overall System); ADR-005                                             |
+| S3 — Sealed certified types unconstructable from outside  | Section 5 Level 3 (enforcement sealing mechanism); section 8 (Sealing Discipline); ADR-011 |
+| S4 — Trace and certificate wire-format stability          | Section 8 (Trace Wire Format, Certificate Format); ADR-008, ADR-009                        |
+| S5 — Procedural-macro ergonomics for shape declaration    | Section 5.1 (`prism-sdk` whitebox); section 5 Level 2 (SDK component decomposition)        |

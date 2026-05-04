@@ -19,13 +19,13 @@ Prism, when opened, contains exactly three black boxes:
 | Building Block | Responsibility
 
 | `uor-foundation`
-| Defines the principal data path, the sealed certified types (`Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`, `FreeRank`, `Datum`), the substitution-axis traits (`HostTypes`, `HostBounds`, `Hasher`), and the application-author-implemented traits (`ConstrainedTypeShape`, `Grounding`). Provides `pipeline::run` as the singular function that consumes a `Validated<CompileUnit, Phase>` and produces a `Grounded<T>` plus a `Trace`.
+| Substrate. Owns the type-declaration vocabulary (including the shape proc-macros via an internal sub-crate, a Cargo packaging detail not exposed in the wiki); the four UOR-domain sealed types (`Datum`, `Triad`, `Derivation`, `FreeRank`); the trace and certificate wire-format types as data definitions; the mint primitives that are the cross-crate construction surface for the four UOR-domain types. Exposes `HostTypes`, `HostBounds`, `Hasher`, `ConstrainedTypeShape`, `Grounding` as trait definitions.
 
-| `uor-foundation-sdk`
-| Declares the bounds that `uor-foundation` MUST satisfy and that the application author's crate MUST satisfy. Enforces the UORassembly contract bilaterally through the Rust type system (constraint TC-04). Exposes the modeling surface the application author imports — proc-macro entry points, trait surfaces, type-level constraints — through which the author specifies their domain logic.
+| `prism-sdk`
+| Prism runtime. Owns the pipeline runtime; the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`); the operation-declaration vocabulary; a standard library of pre-declared types. Closed under `uor-foundation`'s vocabulary: every type `prism-sdk` exposes is derived from `uor-foundation`'s type-declaration vocabulary; every operation declaration composes `uor-foundation::PrimitiveOp` discriminants. Re-exports `uor-foundation`'s vocabulary so application authors import only `prism-sdk`. Declares the bounds `uor-foundation` MUST satisfy and the surface the application author MUST satisfy. Enforces the UORassembly contract bilaterally through the Rust type system (constraint TC-04).
 
-| `uor-foundation-verify`
-| Validates traces produced when conforming code executes. Provides the verification surface that re-derives a `Certified<GroundingCertificate>` from a `Trace` and the matching `Hasher` selection, without invoking the application author's deciders and without invoking any cryptographic hash function (constraint TC-05).
+| `prism-verify`
+| Replay surface. Thin façade re-exporting `prism-sdk`'s `certify_from_trace` and `Certified`, and `uor-foundation`'s wire-format type definitions. Carries no implementation of its own. The verification machinery lives in `prism-sdk`'s replay component; `prism-verify` exists so application users can depend on a minimal surface (`Trace`, `Hasher`, `Certified<GroundingCertificate>`, `ReplayError`) without dragging in the pipeline runtime or `uor-foundation`'s full vocabulary (constraint TC-05).
 |===
 
 ==== Black box description: `uor-foundation`
@@ -34,52 +34,58 @@ Prism, when opened, contains exactly three black boxes:
 | Aspect | Specification
 
 | Purpose
-| Define Prism's principal data path types and the trait surface against which all conforming code is written. This is the smallest crate that establishes what Prism's outputs are.
+| Define Prism's substrate: the type-declaration vocabulary, the four UOR-domain sealed types, the wire-format type definitions, and the mint primitives. This is the smallest crate that establishes what Prism's UOR-domain values *are*; what Prism *does* with them is `prism-sdk`'s concern.
 
-| Interface (consumed by other Prism crates)
-| The sealed types listed above; the trait surface (`HostTypes`, `HostBounds`, `Hasher`, `ConstrainedTypeShape`, `Grounding`); `pipeline::run`. These are the only public symbols that another Prism crate or an application author's crate can name.
+| Interface (consumed by `prism-sdk`)
+| The trait surface (`HostTypes`, `HostBounds`, `Hasher`, `ConstrainedTypeShape`, `Grounding`); the four UOR-domain sealed type definitions (`Datum`, `Triad`, `Derivation`, `FreeRank`); the wire-format type definitions (`Trace`, `TraceEvent`, `Certificate`, `CertificateKind`, `GroundingCertificate`, `ContentAddress`, `ContentFingerprint`); the public mint primitives (`mint_datum`, `mint_triad`, `mint_derivation`, `mint_freerank`, `mint_product_witness`, `mint_coproduct_witness`, `mint_cartesian_witness`); the shape proc-macros via the internal proc-macro sub-crate, reached through `prism-sdk`'s vocabulary re-exports.
 
-| Interface (consumed by application author's crate, indirectly through `uor-foundation-sdk`)
-| The same surface, accessed through the SDK's re-exports and macro expansions. The application author does not depend directly on `uor-foundation`; they depend on `uor-foundation-sdk`, which re-exports the necessary foundation symbols and applies the SDK's UORassembly bounds to them.
+| Interface (consumed by application author's crate, indirectly through `prism-sdk`)
+| The same surface, accessed through `prism-sdk`'s re-exports and macro expansions. The application author does not depend directly on `uor-foundation`; they depend on `prism-sdk`, which re-exports the necessary foundation symbols and applies the SDK's UORassembly bounds to them.
+
+| Interface (consumed by `prism-verify`)
+| The wire-format type definitions only. `prism-verify` re-exports them so the application user's verification code names them through `prism-verify` rather than reaching into `uor-foundation` directly.
 
 | Quality / performance characteristics
-| `++#![no_std]++` by default. No allocation outside `alloc`-feature-gated paths. No runtime dispatch — all dispatch is resolved by the Rust toolchain at compile time. The crate contains no Prism runtime layer (constraint TC-01).
+| `++#![no_std]++` by default. No allocation outside `alloc`-feature-gated paths. No runtime dispatch — all dispatch is resolved by the Rust toolchain at compile time. The crate contains no Prism runtime layer (constraint TC-01). The internal proc-macro sub-crate is compile-time only and is not subject to `++#![no_std]++`.
 |===
 
-==== Black box description: `uor-foundation-sdk`
+==== Black box description: `prism-sdk`
 
 |===
 | Aspect | Specification
 
 | Purpose
-| Enforce the UORassembly contract at compile time, bilaterally. Provide the surface through which an application author specifies their domain logic in a UORassembly-conforming way.
+| Provide the Prism runtime — the pipeline that produces sealed UOR-domain values, the seal regime over the three Prism-mechanism types, the replay machinery, the operation-declaration vocabulary, and a standard library of pre-declared types. Enforce the UORassembly contract bilaterally at compile time. Expose a single import surface for the application author so they need not name `uor-foundation` directly.
 
 | Interface (consumed by application author's crate)
-| Proc-macros that expand into UORassembly-conforming Rust source; trait surfaces with bounds expressing the contract; type-level constraints that the Rust toolchain enforces during the author's `cargo build`.
+| The pipeline entry point (`pipeline::run`); the operation-declaration vocabulary; the standard type library; re-exports of `uor-foundation`'s type-declaration vocabulary (traits, the four UOR-domain sealed type definitions, the wire-format types, and the shape proc-macros). The author imports `prism-sdk` and writes their domain logic against this single surface.
 
 | Interface (consumed against `uor-foundation`)
-| The bounds the SDK declares against `uor-foundation`'s trait surface. If `uor-foundation` ever fails to satisfy these bounds, `uor-foundation-sdk` fails to compile against it; this is the foundation-side enforcement of UORassembly (constraint TC-04).
+| The bounds `prism-sdk` declares against `uor-foundation`'s trait surface; the calls `prism-sdk`'s pipeline makes to `uor-foundation`'s mint primitives at the UOR-domain admission stages. If `uor-foundation` ever fails to satisfy `prism-sdk`'s bounds, `prism-sdk` fails to compile against it; this is the foundation-side enforcement of UORassembly (constraint TC-04).
+
+| Interface (consumed by `prism-verify`)
+| Re-export source for `certify_from_trace` and `Certified`. `prism-verify` does not call `prism-sdk` at runtime; it re-exports the verification surface so the application user's verification code names it through `prism-verify`.
 
 | Quality / performance characteristics
-| Compile-time only. Contains no runtime code that executes during the application's execution. Adds no runtime cost to the produced executable beyond what the foundation itself contributes.
+| `++#![no_std]++` by default (the pipeline runtime is `++#![no_std]++`-compatible). No allocation outside `alloc`-feature-gated paths. The pipeline runtime IS linked into the application author's executable (per E7.2 deployment view); the runtime cost beyond `uor-foundation`'s contribution is bounded and quantified in section 10.
 |===
 
-==== Black box description: `uor-foundation-verify`
+==== Black box description: `prism-verify`
 
 |===
 | Aspect | Specification
 
 | Purpose
-| Validate traces. Re-derive a `Certified<GroundingCertificate>` from a `Trace` and the matching `Hasher` selection, demonstrating that the certificate the application author originally produced can be reproduced by an independent party without invoking the deciders or any hash function.
+| Provide the application user (or a third party they trust) with a minimal verification surface. Re-export `certify_from_trace` and `Certified` from `prism-sdk`; re-export the wire-format types from `uor-foundation`. The application user's verification code imports only `prism-verify`.
 
 | Interface (consumed by application user's crate or a third party's verifier crate)
-| A verification function (or set of functions) that takes a `Trace` and a `Hasher` instantiation and returns either `Certified<GroundingCertificate>` (on successful re-derivation) or a typed `ReplayError` (on failure).
+| `certify_from_trace(trace, hasher_instance)` returning `Certified<GroundingCertificate>` or `ReplayError`. The associated wire-format types (`Trace`, `TraceEvent`, `Certificate`, etc.) re-exported from `uor-foundation`. The `Certified` type re-exported from `prism-sdk`.
 
-| Interface (consumed against `uor-foundation`)
-| The sealed type definitions (`Trace`, `Certified`, `GroundingCertificate`) and the parts of the trait surface needed for verification. `uor-foundation-verify` does not depend on the foundation's pipeline machinery; it depends only on the type definitions necessary to materialize a `Certified<GroundingCertificate>` from a trace.
+| Interface (consumed against `prism-sdk` and `uor-foundation`)
+| Re-export only. `prism-verify` carries no implementation; it depends on `prism-sdk` for the `certify_from_trace` implementation and the `Certified` type, and on `uor-foundation` for the wire-format type definitions.
 
 | Quality / performance characteristics
-| Replay performance scales with trace size. No cryptographic hash function is invoked during verification (constraint TC-05). No remote service is contacted. The verification executable runs locally on the application user's hardware.
+| `++#![no_std]++` by default. Replay performance scales with trace size. No cryptographic hash function is invoked during verification (constraint TC-05). No remote service is contacted. The verification executable runs locally on the application user's hardware.
 |===
 
 ==== Important interfaces between containers
@@ -87,18 +93,22 @@ Prism, when opened, contains exactly three black boxes:
 |===
 | From | To | Interface | Direction
 
-| `uor-foundation-sdk` | `uor-foundation` | Trait bounds and re-exports | Compile time only. The SDK references foundation types and traits; the foundation MUST satisfy the SDK's bounds.
+| `prism-sdk` | `uor-foundation` | Trait bounds, vocabulary re-exports, mint-primitive calls | Compile time + runtime. `prism-sdk` declares bounds against `uor-foundation`'s trait surface; the pipeline calls `uor-foundation`'s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages.
 
-| `uor-foundation-verify` | `uor-foundation` | Sealed type definitions, replay primitives | Compile time only. The verifier references foundation types necessary for re-derivation.
+| `prism-verify` | `prism-sdk` | `certify_from_trace`, `Certified` re-exports | Compile time only. `prism-verify` re-exports the verification entry point and the `Certified` type; no runtime call from `prism-verify` into `prism-sdk` exists outside what the user's code reaches transitively.
 
-| Application author's crate | `uor-foundation-sdk` | Modeling surface | Compile time. The author imports the SDK's macros and traits.
+| `prism-verify` | `uor-foundation` | Wire-format type definition re-exports | Compile time only. `prism-verify` re-exports `Trace`, `TraceEvent`, `Certificate`, etc., so the user names them through `prism-verify`.
 
-| Application user's crate | `uor-foundation-verify` | Verification surface | Compile time. The user (or third party) imports the verifier's surface.
+| Application author's crate | `prism-sdk` | Single-import modeling surface | Compile time. The author imports `prism-sdk` and writes their domain logic against the SDK's surface (which re-exports `uor-foundation`'s vocabulary).
 
-| Application author's executable | `uor-foundation` | `pipeline::run` invocation | Runtime. The compiled executable calls into the foundation's pipeline as a native function call. No runtime dispatch occurs at this boundary; the call is resolved at the author's compile time.
+| Application user's crate | `prism-verify` | Verification surface | Compile time. The user (or third party) imports `prism-verify` and invokes `certify_from_trace`.
+
+| Application author's executable | `prism-sdk` | `pipeline::run` invocation | Runtime. The compiled executable calls into `prism-sdk`'s pipeline as a native function call.
+
+| `prism-sdk`'s pipeline | `uor-foundation`'s mint primitives | Mint-primitive calls at UOR-domain admission stages | Runtime. Compile-time-resolved direct calls from the pipeline into the mint-primitive surface.
 |===
 
-There is no runtime interface between `uor-foundation-sdk` and `uor-foundation` (the SDK contains no runtime code), and no runtime interface between `uor-foundation-verify` and `uor-foundation` other than the function calls the verifier makes into foundation's type-construction primitives during re-derivation.
+There is no shared mutable state, no runtime registry, and no plugin mechanism between the three containers. All composition is accomplished by the Rust toolchain at compile time.
 
 === Level 2
 
@@ -106,21 +116,21 @@ This section opens each of Prism's three containers and decomposes it into compo
 
 ==== Whitebox: `uor-foundation`
 
-`uor-foundation` is the largest of Prism's three containers. It contains the components that define the principal data path, the sealed types, the substitution-axis traits, and the type construction primitives.
+`uor-foundation` is the substrate. It contains the type-declaration vocabulary, the four UOR-domain sealed types, the wire-format type definitions, the mint primitives, and the internal proc-macro sub-crate that hosts the shape macros.
 
 image::c4-l3-foundation-components.svg[Level 3: uor-foundation Components, align="center"]
 
 |===
 | Component | Responsibility
 
-| `pipeline`
-| The principal data path implementation. Provides `pipeline::run`, the singular function that consumes a `Validated<CompileUnit, Phase>` and produces a `Grounded<T>` plus a `Trace`. Constraint TC-03 establishes that this is the only path from input to `Grounded<T>`; the `pipeline` component is the sole implementation of that path.
-
 | `enforcement`
-| The sealed type construction surface. Contains the constructors for `Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`, `FreeRank`, `Datum`, and the certificate types. All construction is gated through this component; the seal (constraint TC-02) is enforced by making these constructors `pub(crate)` to `uor-foundation` only, accessible from outside only through the principal data path.
+| The sealed-type construction surface for the four UOR-domain types. Contains the crate-internal constructors for `Datum`, `Triad`, `Derivation`, `FreeRank`. Sub-modules: `resolver` (foundation-side `Hasher` contract); `calibrations` (`FINGERPRINT_*` constants); `transcendentals` (`TRACE_*` constants); `combinators` (composition of UOR-domain values along the principal data path; the combinators for the three Prism-mechanism types relocate to `prism-sdk`'s seal regime). Sealing (constraint TC-02) for these four types is enforced by making constructors `pub(crate)` to `uor-foundation`; cross-crate construction goes through the mint primitives.
+
+| `mint primitives`
+| The cross-crate construction surface. Public functions (`mint_datum`, `mint_triad`, `mint_derivation`, `mint_freerank`, `mint_product_witness`, `mint_coproduct_witness`, `mint_cartesian_witness`) that take type-level-validated inputs and internally call `enforcement`'s `pub(crate)` constructors of the four UOR-domain sealed types. The architectural commitment — not a Rust-language access restriction — is that `prism-sdk`'s pipeline is the only sanctioned caller of these primitives (ADR-016).
 
 | `bridge`
-| The author-implemented trait surface. Contains `ConstrainedTypeShape`, `Grounding`, the observable trait surface, the certificate type definitions, the trace type definitions, and the resolver façades. This is the surface that `uor-foundation-sdk` declares bounds against (constraint TC-04, ADR-007).
+| The author-implemented trait surface and the wire-format data definitions. Hosts `ConstrainedTypeShape`, `Grounding`, the observable trait surface, the certificate type definitions (`Certificate`, `CertificateKind`, `GroundingCertificate`, `ContentAddress`, `ContentFingerprint`, `Hasher`), the trace type definitions (`Trace`, `TraceEvent`), and the resolver façades. This is the surface that `prism-sdk` declares bounds against (constraint TC-04, ADR-007). `prism-verify` re-exports the wire-format type definitions from this component.
 
 | `kernel`
 | The substitution-axis machinery. Contains the trait definitions for `HostTypes`, `HostBounds`, the address algebra, the carry algebra, the convergence machinery, and the operad surface that the principal data path uses. Substitution along the `HostTypes` and `HostBounds` axes is performed by the application author selecting concrete types that satisfy this component's traits (ADR-007).
@@ -129,76 +139,82 @@ image::c4-l3-foundation-components.svg[Level 3: uor-foundation Components, align
 | The primitive-operation catalog. Defines the closed set of primitive operations a Prism implementation provides: bit-rotation, content-comparison, depth-projection, integer-handling, lookup, observable-arithmetic. Components elsewhere in the foundation reference primitives by `PrimitiveOp` discriminant; primitives themselves are pure, total, and sealed.
 
 | `user`
-| The application-author-facing type-construction surface. Contains the morphism, state, and type-witness scaffolds that `uor-foundation-sdk`'s proc-macros emit code against. The author's `ConstrainedTypeShape` impls and `Grounding` impls land in this component's surface.
+| The application-author-facing type-construction surface. Contains the morphism, state, and type-witness scaffolds that the shape proc-macros emit code against. The author's `ConstrainedTypeShape` impls and `Grounding` impls land in this component's surface.
+
+| `product_shape!`, `coproduct_shape!`, `cartesian_product_shape!`, `ShapeArgs` parser
+| Procedural macros and their shared input parser. Live in `uor-foundation`'s internal proc-macro sub-crate (a Cargo packaging detail; not exposed in the wiki as a separate container). The macros emit `ConstrainedTypeShape` impls and the corresponding `mint_*_witness` helpers. Authors reach the macros through `prism-sdk`'s vocabulary re-exports.
 |===
 
-The six components form a layered structure. `kernel` and `primitives` are the foundation's lowest layer (no internal dependencies on other foundation components); `bridge` and `user` build on them; `enforcement` references `bridge` for its certificate and trace type definitions; `pipeline` is the highest layer, depending on all of the others. The sealing discipline (constraint TC-02) is concentrated in `enforcement`: the constructors that produce sealed values are crate-internal there, and `pipeline` is the only path outside `enforcement` that can invoke them.
+The components form a layered structure. `kernel` and `primitives` are the foundation's lowest layer (no internal dependencies on other foundation components); `bridge` and `user` build on them; `enforcement` references `bridge` for its wire-format type definitions; `mint primitives` build on `enforcement`. The sealing discipline (constraint TC-02) for the four UOR-domain types is concentrated in `enforcement`; cross-crate construction is mediated by `mint primitives`.
 
-==== Whitebox: `uor-foundation-sdk`
+==== Whitebox: `prism-sdk`
 
-`uor-foundation-sdk` is a procedural-macro crate. It contains no runtime code; everything in this container expands at the application author's compile time and contributes only to the type-system enforcement of UORassembly (constraint TC-04, ADR-006).
+`prism-sdk` is the Prism runtime. It contains the pipeline, the three Prism-mechanism sealed types, the replay machinery, the operation-declaration vocabulary, the standard type library, and the vocabulary re-exports of `uor-foundation`.
 
-image::c4-l3-sdk-components.svg[Level 3: uor-foundation-sdk Components, align="center"]
-
-|===
-| Component | Responsibility
-
-| `product_shape!`
-| Procedural macro emitting a `ConstrainedTypeShape` impl and a `mint_product_witness` helper for the UOR product type `A × B`.
-
-| `coproduct_shape!`
-| Procedural macro emitting a `ConstrainedTypeShape` impl and a `mint_coproduct_witness` helper for the UOR sum type `A + B`.
-
-| `cartesian_product_shape!`
-| Procedural macro emitting a `ConstrainedTypeShape` impl, a `CartesianProductShape` marker impl, and a `mint_cartesian_witness` helper for the UOR Cartesian-partition product `A ⊠ B`.
-
-| `ShapeArgs` parser
-| Compile-time input parser. Each shape macro's input is a comma-separated list of identifier tokens; this component validates the input form and extracts the identifiers the macro expands against.
-|===
-
-The four components form a flat structure. The three shape macros each invoke the parser and then emit Rust code referencing absolute paths into `uor-foundation` (e.g., `::uor_foundation::bridge::ConstrainedTypeShape`). The emitted code is what the application author's crate compiles against, with the SDK's bounds enforced bilaterally: if the foundation does not provide the absolute paths the macros emit, the author's crate fails to compile against the SDK, which is the foundation-side enforcement of UORassembly.
-
-The SDK's `++#![feature(generic_const_exprs)]++` opt-in is required because the emitted `ConstrainedTypeShape` impls reference `<H as HostBounds>::CAP` at array-size positions. This is the only Rust nightly feature the SDK depends on, and it is required for the substitution-axis allocation in ADR-007 to function.
-
-==== Whitebox: `uor-foundation-verify`
-
-`uor-foundation-verify` is the smallest of Prism's three containers. It is a thin façade over the foundation's replay primitives, providing the verification surface the application user invokes.
-
-image::c4-l3-verify-components.svg[Level 3: uor-foundation-verify Components, align="center"]
+image::c4-l3-sdk-components.svg[Level 3: prism-sdk Components, align="center"]
 
 |===
 | Component | Responsibility
 
-| `certify_from_trace`
-| The verification entry point, re-exported from `uor_foundation::enforcement::replay::certify_from_trace`. Takes a `Trace` and a `Hasher` instantiation; performs structural validation of the trace events; passes the trace's content fingerprint through unchanged; returns either `Certified<GroundingCertificate>` or `ReplayError`. This component does not invoke the application author's deciders and does not invoke any cryptographic hash function (constraint TC-05).
+| `pipeline`
+| The principal data path implementation. Provides `pipeline::run`, the singular function that consumes a `Validated<CompileUnit, Phase>` and produces a `Grounded<T>` plus a `Trace`. Constraint TC-03 establishes that this is the only path from input to `Grounded<T>`; the `pipeline` component is the sole implementation of that path. The `Datum` admission stage calls `uor-foundation`'s `mint_datum` primitive; the Triad/Derivation/FreeRank construction stages call the corresponding mint primitives.
 
-| Re-exports
-| Re-exports of the foundation's verification-relevant types: `BindingsTableError`, `Certificate`, `CertificateKind`, `Certified`, `ContentAddress`, `ContentFingerprint`, `GroundingCertificate`, `Hasher`, `ReplayError`, `Trace`, `TraceEvent`, `FINGERPRINT_MAX_BYTES`, `FINGERPRINT_MIN_BYTES`, `TRACE_MAX_EVENTS`, `TRACE_REPLAY_FORMAT_VERSION`, and `PrimitiveOp`. The application user's crate imports these from `uor-foundation-verify` rather than from `uor-foundation` directly, so that the verifier's API surface is the only foundation-derived surface the user depends on.
+| `seal regime`
+| The `pub(crate)` constructors for the three Prism-mechanism sealed types: `Validated`, `Grounded`, `Certified`. Reachable from outside `prism-sdk` only via `pipeline::run` return values or via the `replay` component's `certify_from_trace`. Sealing (constraint TC-02) for these three types is enforced by Rust's visibility rules; there is no token, no checksum, no runtime sentinel.
+
+| `replay`
+| Houses `certify_from_trace`. Takes a `Trace` and a `Hasher` instantiation; performs structural validation of the trace events; passes the trace's content fingerprint through unchanged; returns either `Certified<GroundingCertificate>` or `ReplayError`. Constructs `Certified` through the seal regime; calls no `Hasher` and no decider (constraint TC-05). Exposed publicly so `prism-verify` can re-export it.
+
+| `operation declaration`
+| The vocabulary application authors use to declaratively express operations. `prism-sdk` ships the vocabulary, not operations themselves. Operation declarations compose `uor-foundation::PrimitiveOp` discriminants (closure under `uor-foundation`, ADR-013). The vocabulary provides combinators, type-level constraints, and witnessing scaffolds; specific declaration syntax is left to `prism-sdk`'s implementation as long as the architectural commitment holds.
+
+| `standard type library`
+| Pre-declared types built from `uor-foundation`'s type-declaration vocabulary. Available to application authors as a starting point for common shapes (e.g., bounded integers with specific calibrations, common product/coproduct combinations). Every standard type is expressible solely through the same vocabulary the author would use directly; the standard library is convenience, not capability.
+
+| `vocabulary re-exports`
+| Re-exports of `uor-foundation`'s type-declaration vocabulary so the author imports only `prism-sdk`. Includes: `ConstrainedTypeShape`, `Grounding`, `HostTypes`, `HostBounds`, `Hasher`; the four UOR-domain sealed type definitions (`Datum`, `Triad`, `Derivation`, `FreeRank`); the wire-format types (`Trace`, `TraceEvent`, `Certificate`, etc.); the shape proc-macros from `uor-foundation`'s internal proc-macro sub-crate.
 |===
 
-The two components produce an extremely small public surface. The application user's verification code typically consists of a single call to `certify_from_trace` against a deserialized `Trace`, with the user's crate selecting the matching `Hasher` instantiation. Because the verifier never invokes the deciders (constraint TC-05), the foundation components that implement the deciders are not transitively required by the verifier, and the user's compiled binary is correspondingly small.
+The components form a layered structure. `vocabulary re-exports` is the lowest layer (no internal dependencies). `pipeline` and `replay` both build on `seal regime` (to construct the three Prism-mechanism sealed types) and on `vocabulary re-exports` (to name `uor-foundation`'s vocabulary). `operation declaration` and `standard type library` are author-facing layers that build on `vocabulary re-exports`. The seal regime is the concentration of sealing discipline for the three Prism-mechanism types, parallel to `uor-foundation`'s `enforcement` for the four UOR-domain types.
+
+`prism-sdk`'s `++#![feature(generic_const_exprs)]++` opt-in is required because the emitted `ConstrainedTypeShape` impls (emitted by the shape proc-macros that live in `uor-foundation`'s internal proc-macro sub-crate) reference `<H as HostBounds>::CAP` at array-size positions. This is the only Rust nightly feature `prism-sdk` depends on, and it is required for the substitution-axis allocation in ADR-007 to function.
+
+==== Whitebox: `prism-verify`
+
+`prism-verify` is the smallest of Prism's three containers. It is a thin façade re-exporting `prism-sdk`'s `certify_from_trace` and `Certified`, and `uor-foundation`'s wire-format type definitions. It carries no implementation.
+
+image::c4-l3-verify-components.svg[Level 3: prism-verify Components, align="center"]
+
+|===
+| Component | Responsibility
+
+| `certify_from_trace re-export`
+| The user-facing entry point. A re-export of `prism_sdk::replay::certify_from_trace`. Takes a `Trace` and a `Hasher` instantiation; returns `Certified<GroundingCertificate>` or `ReplayError`. The implementation lives in `prism-sdk`'s `replay` component (constraint TC-05).
+
+| `Re-exports`
+| Re-exports split between two sources. From `prism-sdk`: the Prism-mechanism sealed type `Certified` (and any associated error variants). From `uor-foundation`: the wire-format types (`Trace`, `TraceEvent`, `Certificate`, `CertificateKind`, `GroundingCertificate`, `ContentAddress`, `ContentFingerprint`, `Hasher`, `BindingsTableError`, `ReplayError`, `PrimitiveOp`) and the constants (`FINGERPRINT_MIN_BYTES`, `FINGERPRINT_MAX_BYTES`, `TRACE_MAX_EVENTS`, `TRACE_REPLAY_FORMAT_VERSION`).
+|===
+
+The two components produce an extremely small public surface. The application user's verification code typically consists of a single call to `certify_from_trace` against a deserialized `Trace`, with the user's crate selecting the matching `Hasher` instantiation. Because `prism-verify` re-exports both the verification entry point and the wire-format types the user touches, the user names nothing in `prism-sdk` or `uor-foundation` directly.
 
 The round-trip property the verifier provides is bit-identical: for every `Grounded<T>` value `g` that the application author's executable produced through `pipeline::run`, the call `certify_from_trace(&g.derivation().replay()).certificate()` returns the same certificate as `g.certificate()`. The verifier is thus not a re-derivation in the sense of recomputing — it is a structural revalidation that confirms the trace's content matches what would have been produced.
 
 === Level 3
 
-This section zooms into the components from Level 2 whose internal structure is architecturally significant. Three components warrant Level 3 decomposition because the corresponding constraints (TC-02, TC-03, TC-05) impose normative structure on their internals.
+This section zooms into the components from Level 2 whose internal structure is architecturally significant. Four components warrant Level 3 decomposition because the corresponding constraints (TC-02, TC-03, TC-05) impose normative structure on their internals.
 
-==== Whitebox: `enforcement` — sealing mechanism
+==== Whitebox: `uor-foundation` enforcement — sealing of the four UOR-domain types
 
-The `enforcement` component implements the sealing discipline that constraint TC-02 mandates. Its internal structure is:
+The `enforcement` component implements the sealing discipline for the four UOR-domain sealed types. Its internal structure is:
 
 |===
 | Sub-component | Responsibility
 
 | Sealed-type module
-| Defines the seven sealed types (`Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`, `FreeRank`, `Datum`). Each is a `pub struct` whose fields are `pub(crate)`; combined with the absence of public constructor functions, this makes the types nameable by external code but unconstructable by it.
+| Defines the four UOR-domain sealed types (`Datum`, `Triad`, `Derivation`, `FreeRank`). Each is a `pub struct` whose fields are `pub(crate)`; combined with the absence of public constructor functions, this makes the types nameable by external code but unconstructable by it.
 
 | Crate-internal constructors
-| `pub(crate) fn` constructors for each sealed type, accessible only to other modules within `uor-foundation`. The crate-internal scope is what enforces TC-02: external code, including code in `uor-foundation-sdk` and `uor-foundation-verify`, cannot call these constructors.
-
-| `enforcement::replay::certify_from_trace`
-| The single sanctioned entry point through which a `Certified<GroundingCertificate>` can be produced from outside the foundation's pipeline path. This is what `uor-foundation-verify` re-exports. The function calls the crate-internal constructors on behalf of the verifier; the verifier never sees the constructors directly.
+| `pub(crate) fn` constructors for each UOR-domain sealed type, accessible only to other modules within `uor-foundation`. The crate-internal scope is what enforces TC-02 *within* `uor-foundation`. Cross-crate construction is mediated by the separate `mint primitives` component.
 
 | `enforcement::resolver`
 | Resolver façades implementing the foundation-side of the substitution-axis contract for `Hasher`. Any `Hasher` impl the application author selects must satisfy the trait this sub-component defines.
@@ -210,12 +226,47 @@ The `enforcement` component implements the sealing discipline that constraint TC
 | Mathematical constants required by the principal data path that are not derived from the substitution axes (e.g., `TRACE_REPLAY_FORMAT_VERSION`, `TRACE_MAX_EVENTS`). These are fixed at the foundation level and do not vary across implementations.
 
 | `enforcement::combinators`
-| Combinator surface for composing sealed values along the principal data path. The combinators are the only public composition operations on sealed values; ad-hoc composition is unavailable because the underlying field accessors are crate-internal.
+| Combinator surface for composing values of the four UOR-domain types along the principal data path. The combinators for the three Prism-mechanism types relocate to `prism-sdk`'s seal regime; this sub-component handles only UOR-domain composition.
 |===
 
-The seal is enforced exclusively by Rust's visibility rules. There is no runtime sentinel, no token type, no checksum. The Rust compiler is the entire enforcement mechanism; if the visibility rules in this component are correct, TC-02 holds; if they are not, the wiki specifies that the foundation does not conform.
+The seal for the four UOR-domain types is enforced exclusively by Rust's visibility rules within `uor-foundation`. Cross-crate construction goes through the `mint primitives` component, which is a separate cross-crate-public surface that the architectural commitment in ADR-016 reserves for `prism-sdk`'s pipeline.
 
-==== Whitebox: `pipeline` — staged transitions
+==== Whitebox: `uor-foundation` mint primitives — cross-crate construction surface
+
+The `mint primitives` component is the cross-crate construction surface for the four UOR-domain sealed types. It is the only path through which code outside `uor-foundation` can produce values of `Datum`, `Triad`, `Derivation`, or `FreeRank`.
+
+|===
+| Mint primitive | Constructs | Inputs | Internal call
+
+| `mint_datum`
+| `Datum`
+| Host bytes that have already passed the author's `Grounding` impl
+| `pub(crate)` constructor of `Datum` in `enforcement`
+
+| `mint_triad`
+| `Triad`
+| Three values that satisfy the Triad shape constraint
+| `pub(crate)` constructor of `Triad` in `enforcement`
+
+| `mint_derivation`
+| `Derivation`
+| A precursor and a typed transition witness
+| `pub(crate)` constructor of `Derivation` in `enforcement`
+
+| `mint_freerank`
+| `FreeRank`
+| A natural-number rank witness
+| `pub(crate)` constructor of `FreeRank` in `enforcement`
+
+| `mint_product_witness`, `mint_coproduct_witness`, `mint_cartesian_witness`
+| Type-level witness values for the corresponding shape proc-macro
+| Compile-time-validated identifier tokens
+| Internal helpers used by the emitted code from the shape proc-macros
+|===
+
+Each mint primitive is a `pub fn` taking type-level-validated inputs. The architectural commitment of ADR-016 is that `prism-sdk`'s pipeline is the only sanctioned caller; this is not a Rust-language access restriction (any caller with `uor-foundation` in its dependency graph can syntactically call these functions), but it is the normative architectural commitment Prism makes. Conformance to this commitment is observable: a Prism implementation in which any code other than `prism-sdk`'s pipeline calls a mint primitive is not a Prism implementation.
+
+==== Whitebox: `prism-sdk` pipeline — staged transitions
 
 The `pipeline` component implements the principal data path. Constraint TC-03 specifies the path's singularity; the component's internals show the staged transitions through which an input becomes a `Grounded<T>`.
 
@@ -225,12 +276,12 @@ The `pipeline` component implements the principal data path. Constraint TC-03 sp
 | Datum admission
 | Host bytes plus a `Grounding` impl
 | `Datum`
-| The `Grounding` impl interprets host bytes as a candidate. The `Datum` constructor in `enforcement` is the gate; admission may fail with a typed impossibility witness rather than producing a `Datum`.
+| The `Grounding` impl interprets host bytes as a candidate. The pipeline calls `uor-foundation::mint_datum` with the candidate; admission may fail with a typed impossibility witness rather than producing a `Datum`.
 
 | CompileUnit construction
 | `Datum` plus a `ConstrainedTypeShape` impl
 | `Validated<CompileUnit, Phase>` (in-progress)
-| `CompileUnitBuilder` accumulates the constraints declared by the `ConstrainedTypeShape` impl; the result is a partial `Validated` value at intermediate phases.
+| `CompileUnitBuilder` accumulates the constraints declared by the `ConstrainedTypeShape` impl; the result is a partial `Validated` value at intermediate phases. `Validated` is constructed by `prism-sdk`'s seal regime.
 
 | Validation
 | `Validated<CompileUnit, Phase>` at intermediate phases
@@ -240,19 +291,49 @@ The `pipeline` component implements the principal data path. Constraint TC-03 sp
 | Pipeline run
 | `Validated<CompileUnit, FinalPhase>`
 | `Grounded<T>` plus `Trace`
-| `pipeline::run` is the singular function. The stage produces both the sealed `Grounded<T>` and the `Trace` simultaneously; the trace is constructed from the same data the `Grounded<T>` carries, so replayability (TC-05) holds by construction.
+| `pipeline::run` is the singular function. The stage produces both the sealed `Grounded<T>` and the `Trace` simultaneously; the trace is constructed from the same data the `Grounded<T>` carries, so replayability (TC-05) holds by construction. `Grounded` is constructed by `prism-sdk`'s seal regime.
 
 | Certificate emission
 | `Grounded<T>`
 | `Certified<GroundingCertificate>`
-| The certificate is a structured statement about the `Grounded<T>` value. Its content fingerprint is computed by the substituted `Hasher` at this stage, exactly once.
+| The certificate is a structured statement about the `Grounded<T>` value. Its content fingerprint is computed by the substituted `Hasher` at this stage, exactly once. `Certified` is constructed by `prism-sdk`'s seal regime.
 |===
 
-Each stage's transition is a function in `pipeline` whose input and output types are both sealed; the stages cannot be invoked out of order because the input type of stage N+1 is the output type of stage N, and there is no constructor for stage N+1's input outside the foundation's crate-internal surface.
+Each stage's transition is a function in `pipeline` whose input and output types are both sealed; the stages cannot be invoked out of order because the input type of stage N+1 is the output type of stage N, and there is no constructor for stage N+1's input outside the seal regime (for the three Prism-mechanism types) or outside the mint primitives (for `Datum`).
 
-==== Whitebox: `bridge::trace` and `bridge::cert` — replay-relevant types
+==== Whitebox: `prism-sdk` seal regime and replay
 
-These two sub-components together specify the types that constraint TC-05 (replayability without deciders or hashing) binds. Their internal structure is:
+The `seal regime` and `replay` components together implement the sealing discipline for the three Prism-mechanism types and the verification surface that constraint TC-05 mandates.
+
+|===
+| Sub-component | Responsibility
+
+| Sealed-type module (in `seal regime`)
+| Defines the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`). Each is a `pub struct` whose fields are `pub(crate)`; combined with the absence of public constructor functions, this makes the types nameable by external code but unconstructable by it.
+
+| Crate-internal constructors (in `seal regime`)
+| `pub(crate) fn` constructors for each Prism-mechanism sealed type, accessible only to other modules within `prism-sdk`. The crate-internal scope is what enforces TC-02 for these three types.
+
+| Phase-witness combinators (in `seal regime`)
+| Combinators for advancing `Validated<T, Phase>` through phases, for promoting `Grounded` through certificate emission, and for composing `Certified` along certificate-of-certificate paths. These are the only public composition operations on the three sealed types; ad-hoc composition is unavailable because the underlying field accessors are crate-internal.
+
+| `replay::certify_from_trace`
+| The verification entry point. Constructs `Certified<GroundingCertificate>` from a `Trace` and a `Hasher` (whose identifier matches the trace) by walking the trace's `TraceEvent` sequence. Calls the seal regime's crate-internal `Certified` constructor; calls no `Hasher` invocation and no decider invocation. Exposed publicly so `prism-verify` can re-export it.
+
+| `replay::structural_validator`
+| Walks the `TraceEvent` sequence, confirming each event is well-typed against the next. Used by `certify_from_trace`; not directly exposed.
+|===
+
+The three Prism-mechanism types are reachable from outside `prism-sdk` ONLY via two paths:
+
+* `pipeline::run` return values (the (Grounded, Trace, Certified) tuple at the end of the principal data path).
+* `certify_from_trace` (which `prism-verify` re-exports for the application user).
+
+There is no third path. A Prism implementation in which any code outside `prism-sdk` constructs a `Validated`, `Grounded`, or `Certified` value by any other means is not a Prism implementation.
+
+==== Whitebox: `bridge::trace` and `bridge::cert` — wire-format type definitions
+
+These two sub-components together specify the data-definition types that constraint TC-05 (replayability without deciders or hashing) binds. They live in `uor-foundation::bridge`; `prism-sdk`'s pipeline produces instances of them; `prism-verify` re-exports their definitions for the user. They are data definitions, not active code: the wire format they specify is normative and is consumed by both producers (`prism-sdk`) and consumers (`prism-verify` re-export, then user code).
 
 |===
 | Sub-component | Responsibility
@@ -264,7 +345,7 @@ These two sub-components together specify the types that constraint TC-05 (repla
 | The discriminated union of trace event variants. Each variant records one stage transition along the principal data path. The verifier's structural validation walks this sequence; the validation succeeds if the event sequence forms a well-typed path through the staged transitions.
 
 | `bridge::cert::Certificate`
-| The certificate value type. Wraps `CertificateKind` and the content addresses (`ContentAddress`) the certificate vouches for. The certificate is what `Certified<C>` seals.
+| The certificate value type. Wraps `CertificateKind` and the content addresses (`ContentAddress`) the certificate vouches for. The certificate is what `Certified<C>` (a `prism-sdk` sealed type) seals.
 
 | `bridge::cert::CertificateKind`
 | The discriminated union of certificate variants. `GroundingCertificate` is the variant produced by `pipeline::run`; other variants exist for certificate-of-certificate composition along the principal data path.

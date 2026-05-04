@@ -9,44 +9,51 @@ Prism implementation.
 
 ### TC-01 Zero-cost runtime
 
-The executable produced from source code that imports
-`uor-foundation-sdk` MUST NOT contain a Prism runtime layer. All trait
-dispatch, validation, and pipeline work MUST be resolved by the Rust
-toolchain at compile time. At runtime, the executable performs only the
-work the application author specified, with no interpretive layer
-between source and execution.
+The executable produced from source code that imports `prism-sdk` MUST
+NOT contain a Prism runtime layer. All trait dispatch, validation, and
+pipeline work MUST be resolved by the Rust toolchain at compile time. At
+runtime, the executable performs only the work the application author
+specified, with no interpretive layer between source and execution.
 
 ### TC-02 Sealing of certified types
 
 The types `Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`,
-`FreeRank`, and `Datum` MUST be sealed. Code outside `uor-foundation`
-MUST NOT be able to construct values of these types except by traversing
-the principal data path defined by `uor-foundation`. Sealing MUST be
-enforced by the Rust type system; no runtime check is acceptable as a
-substitute.
+`FreeRank`, and `Datum` MUST be sealed. The three Prism-mechanism types
+— `Validated`, `Grounded`, `Certified` — are sealed in `prism-sdk`: code
+outside `prism-sdk` MUST NOT construct values of these types except via
+`pipeline::run` return values or via `certify_from_trace`. The four
+UOR-domain types — `Datum`, `Triad`, `Derivation`, `FreeRank` — are
+sealed in `uor-foundation`: code outside `uor-foundation` MUST NOT
+construct values of these types except by calling \`uor-foundation’s
+public mint primitives (which the architectural commitment, not a
+Rust-language restriction, reserves to \`prism-sdk’s pipeline as the
+only sanctioned caller; see ADR-016). Sealing MUST be enforced by the
+Rust type system; no runtime check is acceptable as a substitute.
 
 ### TC-03 Singularity of the principal data path
 
-`uor-foundation` MUST expose exactly one path from application author
-input to a value of `Grounded<T>`: through `Grounding`, `Datum`,
-`CompileUnitBuilder`, `Validated`, and `pipeline::run`. No alternative
-constructor, no proc-macro back-door, and no second pathway is
-permitted.
+The principal data path is defined by `prism-sdk`. There MUST be exactly
+one path from application author input to a value of `Grounded<T>`:
+through `Grounding`, `Datum` (constructed via
+`` uor-foundation’s `mint_datum `` primitive), `CompileUnitBuilder`,
+`Validated`, and `pipeline::run`. The path crosses from
+\`uor-foundation’s mint primitives into \`prism-sdk’s pipeline and seal
+regime. No alternative constructor, no proc-macro back-door, and no
+second pathway is permitted.
 
 ### TC-04 UORassembly bilateral compile-time enforcement
 
 The UORassembly contract is a set of type-level constraints that any
 Rust source compiling to a Prism executable MUST satisfy. The contract
-is enforced by `uor-foundation-sdk` through bilateral type-system
-checks:
+is enforced by `prism-sdk` through bilateral type-system checks:
 
-- `uor-foundation-sdk` declares the contract through its types, traits,
-  and bounds. `uor-foundation` MUST satisfy those bounds; if it does
-  not, `uor-foundation-sdk` fails to compile against `uor-foundation`.
+- `prism-sdk` declares the contract through its types, traits, and
+  bounds. `uor-foundation` MUST satisfy those bounds; if it does not,
+  `prism-sdk` fails to compile against `uor-foundation`.
 
 - The application author’s crate MUST satisfy the surface that
-  `uor-foundation-sdk` exposes; if it does not, the author’s crate fails
-  to compile.
+  `prism-sdk` exposes; if it does not, the author’s crate fails to
+  compile.
 
 There is no path by which UORassembly-non-conforming code reaches an
 executable.
@@ -76,11 +83,11 @@ The architecture admits variation only along the axes listed below. An
 implementation MUST treat each axis as a substitution point and MUST NOT
 introduce variation in any other dimension.
 
-| Axis         | Substituted by     | Constraint on substitution                                                                                                                                                                                                                                                 |
-|--------------|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `HostTypes`  | Application author | Provides the host environment’s representations for real-number, opaque-string, and opaque-byte-sequence data. The default is `DefaultHostTypes`. Any substitute MUST satisfy the contract `uor-foundation-sdk` declares for `HostTypes`.                                  |
-| `HostBounds` | Application author | Provides capacity bounds parametric to the host. Any substitute MUST satisfy the contract `uor-foundation-sdk` declares for `HostBounds`.                                                                                                                                  |
-| `Hasher`     | Application author | Provides a content-addressing function. Any substitute MUST satisfy the contract `uor-foundation-sdk` declares for `Hasher`. The `Hasher` selection used to produce a `Trace` is identified to the application user out-of-band; the trace alone does not name its hasher. |
+| Axis         | Substituted by     | Constraint on substitution                                                                                                                                                                                                                                        |
+|--------------|--------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `HostTypes`  | Application author | Provides the host environment’s representations for real-number, opaque-string, and opaque-byte-sequence data. The default is `DefaultHostTypes`. Any substitute MUST satisfy the contract `prism-sdk` declares for `HostTypes`.                                  |
+| `HostBounds` | Application author | Provides capacity bounds parametric to the host. Any substitute MUST satisfy the contract `prism-sdk` declares for `HostBounds`.                                                                                                                                  |
+| `Hasher`     | Application author | Provides a content-addressing function. Any substitute MUST satisfy the contract `prism-sdk` declares for `Hasher`. The `Hasher` selection used to produce a `Trace` is identified to the application user out-of-band; the trace alone does not name its hasher. |
 
 ## Conventions
 
@@ -95,8 +102,8 @@ when and only when they appear in capitalized form.
 When this wiki refers to a component, type, trait, function, or module
 that exists in the codebase, it uses the identifier from the codebase,
 in monospace, without prose paraphrase. The crates are referred to by
-their published crate names: `uor-foundation`, `uor-foundation-sdk`,
-`uor-foundation-verify`. Prose paraphrases for these names are not used.
+their published crate names: `uor-foundation`, `prism-sdk`,
+`prism-verify`. Prose paraphrases for these names are not used.
 
 ### CV-03 Coined terms
 

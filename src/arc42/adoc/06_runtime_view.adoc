@@ -25,8 +25,8 @@ image::c4-dynamic-principal-data-path.svg[Scenario 1: Principal Data Path Execut
 . Given a `Datum`, the application invokes `CompileUnitBuilder` with the author's `ConstrainedTypeShape` impl. The builder accumulates the constraints declared by the shape impl and produces a `Validated<CompileUnit, Phase>` at intermediate phases.
 . The builder transitions through the validation phases. Each phase confirms a subset of the `ConstrainedTypeShape` constraints. Failure at any phase produces a typed `ShapeViolation` and this scenario terminates; the application receives the violation.
 . When all phases succeed, the builder produces `Validated<CompileUnit, FinalPhase>`.
-. The application invokes `pipeline::run` with the `Validated<CompileUnit, FinalPhase>` and the substitution-axis selections (`HostTypes`, `HostBounds`, `Hasher`).
-. `pipeline::run` executes the principal data path's `PipelineRun` stage. It produces a `Grounded<T>` and a `Trace` simultaneously, constructed from the same data so that replayability (constraint TC-05) holds by construction.
+. The application invokes `prism-sdk`'s `pipeline::run` with the `Validated<CompileUnit, FinalPhase>` and the substitution-axis selections (`HostTypes`, `HostBounds`, `Hasher`). The `Datum` admission in step 3 was produced by `uor-foundation`'s `mint_datum` primitive (called from inside the `Grounding` impl); subsequent UOR-domain admissions (`Triad`, `Derivation`, `FreeRank`) are produced by `uor-foundation`'s mint primitives, called from inside `pipeline::run` at the corresponding stages.
+. `pipeline::run` executes the principal data path's `PipelineRun` stage. It produces a `Grounded<T>` and a `Trace` simultaneously, constructed from the same data so that replayability (constraint TC-05) holds by construction. `Validated`, `Grounded`, and `Certified` are constructed by `prism-sdk`'s seal regime.
 . The `Hasher` impl is invoked exactly once during the pipeline execution, at the certificate emission stage, to compute the `ContentFingerprint` carried by the `GroundingCertificate`.
 . The application receives `(Grounded<T>, Trace)` and proceeds with its domain logic.
 
@@ -34,7 +34,7 @@ image::c4-dynamic-principal-data-path.svg[Scenario 1: Principal Data Path Execut
 
 This scenario satisfies the following normative properties:
 
-* No code outside `uor-foundation` is invoked during steps 4 through 9. The interaction is contained within the application's compiled executable plus the foundation's compiled code.
+* No code outside `uor-foundation` and `prism-sdk` is invoked during steps 4 through 9. The interaction is contained within the application's compiled executable plus both crates' compiled code. (The pipeline runtime is in `prism-sdk`; the four UOR-domain mint primitives are in `uor-foundation`; the three Prism-mechanism sealed-type constructors are in `prism-sdk`'s seal regime.)
 * No allocation occurs in the default-feature build (the `++#![no_std]++` posture, section 8). With the `alloc` feature enabled, allocation is bounded by the `HostBounds` selection.
 * No runtime dispatch occurs (constraint TC-01). All trait method calls are resolved by the Rust toolchain at the application author's compile time.
 * The `Hasher` is invoked exactly once. Repeated invocations would violate the architectural property that the `ContentFingerprint` is computed once at mint time and is data thereafter (section 8, Trace Wire Format).
@@ -51,7 +51,7 @@ image::c4-dynamic-trace-replay.svg[Scenario 2: Trace-Replay Verification, align=
 [arabic]
 . The application user (or a third party they trust) obtains a `Trace` value through whatever channel they share with the application author. The trace is a byte sequence; the user deserializes it through the wire format specified in section 8.
 . The user instantiates a `Hasher` whose identifier matches the `hasher_identifier` carried in the trace. If no matching `Hasher` is available, this scenario terminates: the verifier cannot proceed without the matching hasher.
-. The user invokes `certify_from_trace(trace, hasher_instance)`. Control transfers from the user's code to the foundation's `certify_from_trace` function.
+. The user invokes `certify_from_trace(trace, hasher_instance)` through `prism-verify`'s re-export. Control transfers from the user's code to `prism-verify`'s re-exported `certify_from_trace`, whose implementation lives in `prism-sdk`'s `replay` component. The function reads wire-format type definitions (`Trace`, `TraceEvent`, `Certificate`, `Hasher`) from `uor-foundation`'s `bridge` component.
 . `certify_from_trace` validates the trace's `format_version` against `TRACE_REPLAY_FORMAT_VERSION`. Mismatch produces `ReplayError::FormatVersion` and this scenario terminates.
 . `certify_from_trace` validates the trace's `hasher_identifier` against the supplied `hasher_instance`'s identifier. Mismatch produces `ReplayError::HasherMismatch` and this scenario terminates.
 . `certify_from_trace` walks the trace's event sequence in order. For each `TraceEvent`, it applies the variant-specific structural validation specified in section 8.
@@ -81,11 +81,11 @@ image::c4-dynamic-uorassembly-enforcement.svg[Scenario 3: Compile-Time UORassemb
 [arabic]
 . The application author invokes `cargo build` (or equivalent) on their crate. The Rust toolchain begins resolving the crate's dependency graph.
 . The toolchain compiles `uor-foundation` (or retrieves it pre-compiled from cache). The foundation's compilation succeeds; the foundation's published surface includes the trait surfaces, sealed types, and constants the SDK references.
-. The toolchain compiles `uor-foundation-sdk` against `uor-foundation`. The SDK's source declares trait bounds against the foundation's surface (e.g., `where T: ConstrainedTypeShape<H>`, `where H: HostTypes + HostBounds + Hasher`). The toolchain checks each bound. If `uor-foundation` does not satisfy any bound, the SDK compilation fails; the application author's compilation halts with a type error pointing at the foundation's missing or non-conforming surface.
-. With `uor-foundation-sdk` compiled successfully, the toolchain compiles the application author's crate. The crate imports `uor-foundation-sdk`; expansions of `product_shape!`, `coproduct_shape!`, and `cartesian_product_shape!` macros emit absolute-path references into `uor-foundation`'s surface.
-. The toolchain checks the author's `ConstrainedTypeShape` impls, `Grounding` impls, and substitution-axis selections against the SDK's bounds. Each bound check is mechanical: the type system either confirms the bound is satisfied or rejects the source with a typed error.
+. The toolchain compiles `prism-sdk` against `uor-foundation`. `prism-sdk`'s source declares trait bounds against the foundation's surface (e.g., `where T: ConstrainedTypeShape<H>`, `where H: HostTypes + HostBounds + Hasher`). The toolchain checks each bound. If `uor-foundation` does not satisfy any bound, the `prism-sdk` compilation fails; the application author's compilation halts with a type error pointing at the foundation's missing or non-conforming surface.
+. With `prism-sdk` compiled successfully, the toolchain compiles the application author's crate. The crate imports `prism-sdk`; expansions of `product_shape!`, `coproduct_shape!`, and `cartesian_product_shape!` macros (which live in `uor-foundation`'s internal proc-macro sub-crate, reached through `prism-sdk`'s vocabulary re-exports) emit absolute-path references into `uor-foundation`'s surface.
+. The toolchain checks the author's `ConstrainedTypeShape` impls, `Grounding` impls, and substitution-axis selections against `prism-sdk`'s bounds. Each bound check is mechanical: the type system either confirms the bound is satisfied or rejects the source with a typed error.
 . If any bound check fails, compilation halts. The author receives a `rustc` error pointing at the specific clause of the UORassembly contract (section 8) that was violated. The error is a typed bound failure, not a panic, not a warning.
-. If all bound checks succeed, the toolchain emits the compiled executable. The executable contains no UORassembly enforcement code; the contract has been fully discharged at this scenario's time.
+. If all bound checks succeed, the toolchain emits the compiled executable. The executable contains `prism-sdk`'s pipeline runtime as compiled code; the executable contains no UORassembly enforcement code (the contract has been fully discharged at this scenario's time).
 
 ==== Properties
 
@@ -125,7 +125,7 @@ This scenario satisfies the following normative properties:
 
 The four scenarios above compose to satisfy the system-level properties enumerated in section 1 (Quality Goals) and section 2 (Architecture Constraints). The composition properties:
 
-* *Sealed types never leave the foundation's construction discipline.* Across all four scenarios, every `Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`, `FreeRank`, and `Datum` value is produced by the foundation's crate-internal constructors (Scenarios 1 and 2). The application author's code and the user's code receive these values but cannot construct them (constraint TC-02).
+* *Sealed types never leave their owning crate's construction discipline.* Across all four scenarios, the three Prism-mechanism types (`Validated`, `Grounded`, `Certified`) are produced by `prism-sdk`'s crate-internal constructors (in Scenario 1 by `pipeline::run`, in Scenario 2 by `certify_from_trace`). The four UOR-domain types (`Triad`, `Derivation`, `FreeRank`, `Datum`) are produced by `uor-foundation`'s crate-internal constructors via the public `mint_*` primitives that `prism-sdk`'s pipeline calls. The application author's code and the user's code receive these values but cannot construct them (constraint TC-02).
 * *The principal data path is exercised exactly once per produced output.* Scenario 1 invokes the path; Scenario 2 walks the trace produced by Scenario 1 without re-invoking the path. There is no second path through which a `Grounded<T>` can arise (constraint TC-03).
 * *No cryptographic hashing occurs at verification time.* Scenario 1 invokes the `Hasher` exactly once at certificate emission. Scenario 2 confirms the `Hasher` identifier matches but never invokes the hasher's hashing method (constraint TC-05).
 * *No author infrastructure mediates any scenario.* Scenarios 1 and 2 are local to the user's hardware. Scenario 3 is local to the author's compilation environment. Scenario 4 transits a distribution channel that Prism does not participate in (constraint TC-06).

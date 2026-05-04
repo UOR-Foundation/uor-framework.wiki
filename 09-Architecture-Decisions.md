@@ -17,10 +17,10 @@ abstract system (what is being specified) and its concrete realization
 (what code conforms to the specification).
 
 **Decision**: The system specified by this wiki is named Prism. Prism is
-realized by exactly three Rust crates: `uor-foundation`,
-`uor-foundation-sdk`, and `uor-foundation-verify`. Throughout this wiki,
-the system is referred to as Prism; the crates are referred to by their
-published crate names with no prose abbreviation.
+realized by exactly three Rust crates: `uor-foundation`, `prism-sdk`,
+and `prism-verify`. Throughout this wiki, the system is referred to as
+Prism; the crates are referred to by their published crate names with no
+prose abbreviation.
 
 **Consequences**: The wiki specifies Prism as a system; conformance is
 determined against the wiki, not against any of the three crates'
@@ -63,12 +63,11 @@ Two architectures admit verification: server-mediated (the user calls a
 centralized service that re-derives the certificate) and local (the user
 runs verification code on their own hardware).
 
-**Decision**: Verification is local. `uor-foundation-verify` is a Rust
-crate the user (or a third party they trust) imports into their own
-crate; the verifier executable runs on the user’s hardware. The verifier
-MUST NOT invoke the author’s deciders and MUST NOT invoke any
-cryptographic hash function — the content fingerprint is data carried by
-the trace.
+**Decision**: Verification is local. `prism-verify` is a Rust crate the
+user (or a third party they trust) imports into their own crate; the
+verifier executable runs on the user’s hardware. The verifier MUST NOT
+invoke the author’s deciders and MUST NOT invoke any cryptographic hash
+function — the content fingerprint is data carried by the trace.
 
 **Consequences**: There is no centralized verification authority. The
 user’s verification depends on no service operated by the application
@@ -121,38 +120,49 @@ architectural benefit.
 
 **Status**: Accepted.
 
-**Context**: Prism has three architecturally distinct concerns: defining
-the principal data path types and trait surface, enforcing the
-UORassembly contract at compile time, and validating produced traces.
-These concerns have distinct consumers: the foundation is consumed by
-both the SDK and the verifier; the SDK is consumed by the application
-author; the verifier is consumed by the application user. Combining them
-into fewer crates would force consumers to depend on machinery they do
-not use.
+**Context**: Prism has three architecturally distinct concerns. (a) UOR
+vocabulary: the substrate, the type-declaration vocabulary, the four
+UOR-domain sealed types, the wire-format type definitions, the mint
+primitives. (b) Prism runtime: the pipeline, the three Prism-mechanism
+sealed types, the operation-declaration vocabulary, the standard type
+library. (c) Replay surface: a thin façade re-exporting the relevant
+subset for verification consumers. The three concerns have distinct
+consumers: the substrate is consumed by both the runtime and the replay
+surface; the runtime is consumed by the application author; the replay
+surface is consumed by the application user. Combining any two would
+conflate substrate vocabulary with runtime mechanism, or runtime
+mechanism with verification surface, and force users of any single
+concern to depend on the others.
 
 **Decision**: Prism is realized by exactly three Rust crates:
-`uor-foundation`, `uor-foundation-sdk`, and `uor-foundation-verify`. The
-foundation is the smallest crate that defines the principal data path;
-the SDK is the crate that enforces UORassembly; the verifier is the
-crate the application user imports for replay. Each consumer depends on
-the minimal subset of Prism’s machinery it needs.
+`uor-foundation`, `prism-sdk`, and `prism-verify`. `uor-foundation` is
+the substrate; `prism-sdk` is the Prism runtime (pipeline +
+Prism-mechanism seals + operation-declaration vocabulary + standard type
+library) closed under `` uor-foundation’s vocabulary; `prism-verify ``
+is the replay surface — a thin façade re-exporting
+`` prism-sdk’s `certify_from_trace `` and `Certified`, and
+\`uor-foundation’s wire-format types. Each consumer depends on the
+minimal subset of Prism’s machinery it needs.
 
 **Consequences**: The application user, who runs only verification,
-depends on `uor-foundation-verify` and transitively on parts of
-`uor-foundation`, but not on `uor-foundation-sdk` (which contains
-compile-time-only enforcement machinery the user never invokes). The
-application author depends on `uor-foundation-sdk` and transitively on
-`uor-foundation`, but not on `uor-foundation-verify` (which they do not
-invoke during execution). The split keeps each consumer’s compile-time
-and runtime dependency graphs minimal.
+depends on `prism-verify` and transitively on `prism-sdk` (for
+`certify_from_trace`) and `uor-foundation` (for wire-format types), but
+not on the rest of
+`` prism-sdk’s pipeline runtime that the user never invokes. The application author depends on `prism-sdk ``
+(which re-exports
+`` uor-foundation’s vocabulary so the author imports only one crate) and transitively on `uor-foundation ``,
+but not on `prism-verify` (which they do not invoke during execution).
+The split keeps each consumer’s compile-time and runtime dependency
+graphs minimal and makes the boundary between substrate and runtime
+explicit.
 
 **Rejected alternative**: A single `uor-foundation` crate with feature
 flags for SDK and verify functionality. Rejected because feature-flagged
 crates produce one Cargo dependency that both author and user must
-depend on, with the user’s `verify` feature pulling in machinery the
-author’s `sdk` feature provides at compile time only. Cargo’s feature
-unification across the workspace makes this brittle; separate crates
-make the boundaries explicit and the dependency direction unambiguous.
+depend on, with the user’s `verify` feature pulling in pipeline
+machinery the user never invokes. Cargo’s feature unification across the
+workspace makes this brittle; separate crates make the boundaries
+explicit and the dependency direction unambiguous.
 
 ## ADR-006 — UORassembly is enforced bilaterally at compile time through the Rust type system
 
@@ -166,20 +176,20 @@ which sides of which boundaries (unilateral vs bilateral).
 
 **Decision**: UORassembly is enforced exclusively at compile time,
 exclusively through the Rust type system, and bilaterally — meaning it
-holds across both the boundary between `uor-foundation` and
-`uor-foundation-sdk` and the boundary between `uor-foundation-sdk` and
-the application author’s crate. `uor-foundation-sdk` declares trait
-bounds, sealed types, and type-level constraints; both `uor-foundation`
-and the author’s crate MUST satisfy them. If either does not, `rustc`
-rejects the source.
+holds across both the boundary between `uor-foundation` and `prism-sdk`
+and the boundary between `prism-sdk` and the application author’s crate.
+`prism-sdk` declares trait bounds, sealed types, and type-level
+constraints; both `uor-foundation` and the author’s crate MUST satisfy
+them. If either does not, `rustc` rejects the source.
 
 **Consequences**: There is no runtime UORassembly check. The produced
 executable contains no validation code, no assertion machinery, no
 type-tag inspection — these would all violate constraint TC-01’s
 zero-cost runtime requirement. The bilateral enforcement prevents drift
-on either side: the foundation cannot drift from what the SDK requires,
-and the author’s code cannot drift from what the SDK exposes. The cost
-is that the SDK’s bounds are part of its public API; changing them
+on either side: `uor-foundation` cannot drift from what `prism-sdk`
+requires (foundation-side check), and the application author’s code
+cannot drift from what `prism-sdk` exposes (author-side check). The cost
+is that \`prism-sdk’s bounds are part of its public API; changing them
 changes what conforming foundations and conforming author crates look
 like, and is therefore an architecturally significant decision that
 requires its own ADR.
@@ -187,11 +197,11 @@ requires its own ADR.
 **Rejected alternative 1**: Runtime enforcement via assertions or
 panics. Rejected because it violates TC-01.
 
-**Rejected alternative 2**: Unilateral enforcement (SDK checks author’s
-crate only, foundation is trusted). Rejected because it admits
-foundation drift — a future foundation version could diverge from what
-the SDK requires without being detected at compile time, breaking
-conforming applications silently.
+**Rejected alternative 2**: Unilateral enforcement (`prism-sdk` checks
+author’s crate only, `uor-foundation` is trusted). Rejected because it
+admits foundation drift — a future `uor-foundation` version could
+diverge from what `prism-sdk` requires without being detected at compile
+time, breaking conforming applications silently.
 
 **Rejected alternative 3**: External tooling (a `cargo`-integrated
 linter or static analyzer that runs UORassembly checks separately).
@@ -220,8 +230,8 @@ crates in a fixed three-position pattern:
   `HostBounds`, `Hasher`). The trait specifies the contract any
   implementation MUST satisfy.
 
-- `uor-foundation-sdk` declares the bound the trait MUST satisfy,
-  expressed against the trait the foundation defined. The bound is what
+- `prism-sdk` declares the bound the trait MUST satisfy, expressed
+  against the trait the foundation defined. The bound is what
   `uor-foundation` MUST conform to and what the application author’s
   selection MUST satisfy.
 
@@ -240,12 +250,14 @@ makes substitution rigid in the right way: variation is structural (the
 axis as a whole), not parametric (no per-application customization
 beyond axis selection).
 
-**Rejected alternative 1**: Define the axes in `uor-foundation-sdk`
-rather than `uor-foundation`. Rejected because the foundation’s
-principal data path types (`Datum`, `Validated`, `Grounded`) reference
-these axes in their own type signatures; if the axes were in the SDK,
-the foundation could not specify these types without depending on the
-SDK, which would invert the dependency direction.
+**Rejected alternative 1**: Define the axes in `prism-sdk` rather than
+`uor-foundation`. Rejected because the dependency direction would
+invert:
+`` uor-foundation’s UOR-domain types and wire-format types reference these axes in their own type signatures; if the axes were in `prism-sdk ``,
+`uor-foundation` could not specify these types without depending on
+`prism-sdk`, which would make `uor-foundation` no longer the substrate.
+The substrate is what defines the axis traits; the runtime is what binds
+them.
 
 **Rejected alternative 2**: A single substitution axis (a "host" trait
 combining all three concerns). Rejected because the three axes have
@@ -271,7 +283,9 @@ sequence of `TraceEvent` values with length-prefixed payloads, the
 `ContentFingerprint` carried by the trace, and the `hasher_identifier`.
 The encoding is little-endian throughout, with length prefixes that
 allow forward-compatible payload extension while preserving strict
-variant validation.
+variant validation. The wire format is **defined** (as data definitions)
+in `` uor-foundation’s `bridge `` component; **produced** by
+`` prism-sdk’s pipeline; consumed by `prism-verify’s re-export of `prism-sdk’s `certify_from_trace ``.
 
 **Consequences**: A non-Rust verifier implementation can be written
 against the format specification without reading \`uor-foundation’s
@@ -303,7 +317,10 @@ section 8 (Cross-cutting Concepts, Certificate Format). A `Certificate`
 is a tuple of `kind: CertificateKind` and
 `addresses: Sequence<ContentAddress>`. Each `ContentAddress` is
 `(ContentFingerprint, hasher_identifier: u32)`. The wire encoding is
-little-endian, length-prefixed, variant-discriminator-prefixed.
+little-endian, length-prefixed, variant-discriminator-prefixed. Like the
+trace wire format (ADR-008), the certificate wire format is **defined**
+in `` uor-foundation’s `bridge `` component; **produced** by
+`` prism-sdk’s pipeline at the certificate-emission stage; consumed by `prism-verify’s re-export of `prism-sdk’s `certify_from_trace ``.
 
 **Consequences**: The certificate format is fixed across
 implementations. Two `Grounded<T>` values produced by the same author
@@ -350,29 +367,47 @@ substrate-agnostic hashing; recommending one function would not affect
 substitution but would create the false impression that other functions
 are second-class.
 
-## ADR-011 — Sealing is enforced by Rust visibility rules alone
+## ADR-011 — Sealing is enforced by Rust visibility rules alone, split between two crates
 
 **Status**: Accepted.
 
-**Context**: Constraint TC-02 requires that the seven sealed types
-(`Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`,
-`FreeRank`, `Datum`) be unconstructable by code outside `uor-foundation`
-except through the principal data path. The mechanism by which
-"unconstructable" is enforced determines whether the seal is bypassable.
+**Context**: Constraint TC-02 requires that the seven sealed types be
+unconstructable by code outside their owning crate except through the
+sanctioned paths. The mechanism by which "unconstructable" is enforced
+determines whether the seal is bypassable. The seven types split across
+two crates by their architectural role: the four UOR-domain types
+(`Datum`, `Triad`, `Derivation`, `FreeRank`) live in `uor-foundation`
+(substrate); the three Prism-mechanism types (`Validated`, `Grounded`,
+`Certified`) live in `prism-sdk` (runtime).
 
-**Decision**: Sealing is enforced exclusively by Rust’s visibility
-rules: each sealed type’s fields are `pub(crate)`; each sealed type’s
-constructor functions are `pub(crate) fn`. There is no runtime sentinel,
-no token type, no checksum, no other mechanism. The Rust compiler is the
-entire enforcement mechanism (specified in section 8, Sealing
-Discipline).
+**Decision**: Sealing is enforced exclusively by Rust’s visibility rules
+in both crates, identically: each sealed type’s fields are `pub(crate)`;
+each sealed type’s constructor functions are `pub(crate) fn`. There is
+no runtime sentinel, no token type, no checksum, no other mechanism. The
+Rust compiler is the entire enforcement mechanism in both crates
+(specified in section 8, Sealing Discipline).
 
-**Consequences**: The seal cannot be bypassed except by writing source
-code inside `uor-foundation` itself (which is the foundation’s own
-surface, not an external bypass). External crates including
-`uor-foundation-sdk` and `uor-foundation-verify` cannot construct sealed
-values directly; the foundation provides them through `pipeline::run`
-and `certify_from_trace` only. This is the strongest enforcement
+For the four UOR-domain types in `uor-foundation`: the `pub(crate)`
+constructors are callable only from within `uor-foundation`. Cross-crate
+construction goes through `` uor-foundation’s `mint primitives ``
+component (a separate cross-crate-public surface), which the
+architectural commitment in ADR-016 reserves for \`prism-sdk’s pipeline
+as the sole sanctioned caller.
+
+For the three Prism-mechanism types in `prism-sdk`: the `pub(crate)`
+constructors are callable only from within `prism-sdk`. The only callers
+are `pipeline::run` (along the principal data path) and
+`certify_from_trace` (during verification, in
+`` prism-sdk’s replay component, re-exported by `prism-verify ``). There
+is no cross-crate construction surface for this group.
+
+**Consequences**: The seal for each type cannot be bypassed except by
+writing source code inside its owning crate. For the UOR-domain four,
+the cross-crate construction surface (mint primitives) is `pub` for
+Rust-language reasons; the architectural commitment in ADR-016 is what
+makes the call-site enforcement of TC-02 cross-crate-meaningful. For the
+Prism-mechanism three, no such commitment is needed because there is no
+cross-crate construction at all. This is the strongest enforcement
 mechanism Rust offers; it requires no runtime cost (consistent with
 TC-01).
 
@@ -382,6 +417,263 @@ violation) and can be reconstructed by any code that knows the
 sentinel’s expected value.
 
 **Rejected alternative 2**: Token-type sealing (a constructor that
-requires a token only the foundation can produce). Rejected because
+requires a token only the owning crate can produce). Rejected because
 tokens leak through `Result` and `Option` surfaces in subtle ways and
 add a layer of indirection that does not strengthen the seal.
+
+**Rejected alternative 3**: Sealing all seven types in the same crate.
+Rejected because the four UOR-domain types belong to the substrate
+(consumed by every Prism implementation regardless of which runtime is
+producing values), and the three Prism-mechanism types belong to the
+runtime (specific to \`prism-sdk’s pipeline implementation). Co-locating
+them would force the substrate to carry the runtime’s seal regime,
+inverting the dependency direction.
+
+## ADR-012 — Pipeline runtime placement: pipeline lives in `prism-sdk`, not `uor-foundation`
+
+**Status**: Accepted.
+
+**Context**: The principal data path’s pipeline (`pipeline::run`) is the
+function that consumes a `Validated<CompileUnit, Phase>` and produces a
+`Grounded<T>` plus a `Trace`. Two architectural placements are
+admissible: the pipeline lives in `uor-foundation` (the substrate that
+defines the types it operates on) or the pipeline lives in `prism-sdk`
+(the runtime that binds the substrate’s types into a working machine).
+The choice determines which crate is the substrate (defining vocabulary
+only) and which is the runtime (executing operations on the vocabulary).
+
+**Decision**: The pipeline lives in `prism-sdk`. `uor-foundation` is
+purely a substrate: it owns the type-declaration vocabulary, the four
+UOR-domain sealed type definitions, the wire-format type definitions,
+the kernel/primitives substrate, and the mint primitives. It does NOT
+own a pipeline runtime. `prism-sdk` is the runtime: it owns the
+pipeline, the three Prism-mechanism sealed types' seal regime, the
+replay machinery, the operation-declaration vocabulary, and the standard
+type library, all closed under \`uor-foundation’s vocabulary (ADR-013).
+
+**Consequences**: An alternative Prism runtime could in principle be
+implemented as a different crate (`prism-sdk-2`) that consumes the same
+`uor-foundation` substrate and produces values of the same UOR-domain
+sealed types via the same mint primitives. The substrate is reusable;
+the runtime is the variable layer. `uor-foundation` is also smaller as a
+result — it carries only what every conceivable Prism runtime would
+need, not the runtime mechanism itself. Application authors and
+verification consumers do not perceive this split: the author imports
+`prism-sdk`, which re-exports
+`` uor-foundation’s vocabulary; the user imports `prism-verify ``, which
+re-exports `` prism-sdk’s `certify_from_trace `` and `Certified` plus
+\`uor-foundation’s wire-format types.
+
+**Rejected alternative 1**: The pipeline lives in `uor-foundation`.
+Rejected because it conflates substrate and runtime: the substrate’s job
+is to define the vocabulary; the runtime’s job is to execute operations
+on the vocabulary. Co-locating them in `uor-foundation` would prevent
+the substrate from being reused by alternative Prism runtimes, and would
+make `uor-foundation` carry runtime mechanism that consumers of the
+substrate-only surface (e.g., a verification-only consumer) do not need.
+
+**Rejected alternative 2**: The pipeline is split between
+`uor-foundation` (the principal data path’s stages as inert types) and
+`prism-sdk` (the orchestration). Rejected because it produces an awkward
+boundary mid-pipeline; the pipeline is conceptually one function, and
+splitting its implementation across two crates produces more brittle
+boundaries than placing the entire pipeline in `prism-sdk`.
+
+## ADR-013 — Closure of `prism-sdk` under `uor-foundation`
+
+**Status**: Accepted.
+
+**Context**: `prism-sdk` is the Prism runtime; it sits on top of
+`uor-foundation` and produces sealed values consumable by the
+application author. Two architectural choices determine
+`` prism-sdk’s relationship to `uor-foundation ``: closure (every type
+and operation `prism-sdk` exposes is derived from
+`` uor-foundation’s vocabulary) versus extension (`prism-sdk `` may
+introduce primitive types or `PrimitiveOp` discriminants of its own,
+independently of `uor-foundation`).
+
+**Decision**: `prism-sdk` is closed under
+`` uor-foundation’s vocabulary. Every type `prism-sdk `` exposes is
+derived from
+`` uor-foundation’s type-declaration vocabulary; every operation declaration `prism-sdk’s vocabulary admits composes `uor-foundation::PrimitiveOp ``
+discriminants. `prism-sdk` introduces no primitive types and no
+primitive operations of its own. The three Prism-mechanism sealed types
+(`Validated`, `Grounded`, `Certified`) are **seals over**
+\`uor-foundation’s types and the trace/certificate wire-format types,
+not new primitive types — they wrap and add invariants but do not
+introduce new domain content.
+
+**Consequences**: A `prism-sdk` amendment that needs a new primitive
+type or `PrimitiveOp` discriminant cannot proceed without first amending
+`uor-foundation`. This is the primary maintenance coupling between the
+two crates; it is captured as TR-08 (section 11). The benefit is that
+UORassembly’s clauses are checkable by examining `uor-foundation` alone
+— the substrate is the full primitive vocabulary, and `prism-sdk` cannot
+smuggle in new primitives that would extend that vocabulary outside the
+substrate. A second benefit is that alternative Prism runtimes (per
+ADR-012) consuming `uor-foundation` are bounded by the same vocabulary;
+the closure property is what makes substrate-shared, runtime-distinct
+architectures coherent.
+
+**Rejected alternative 1**: `prism-sdk` may introduce new primitive
+types and operations. Rejected because it makes the substrate’s
+vocabulary insufficient to characterize Prism implementations;
+UORassembly clauses would have to enumerate primitives across both
+crates, and alternative runtimes would each carry their own primitive
+extensions, defeating the substrate-as-shared-vocabulary property.
+
+**Rejected alternative 2**: `prism-sdk` re-exports \`uor-foundation’s
+vocabulary unchanged but its standard type library is allowed to
+introduce new primitive types. Rejected because the standard type
+library is, by definition, convenient pre-declared types built from
+existing vocabulary; allowing it to introduce primitives would break the
+convenience-vs-capability distinction (the standard library is
+convenience; extension is capability that requires substrate amendment).
+
+## ADR-014 — Operation declaration vs operation shipment
+
+**Status**: Accepted.
+
+**Context**: Application authors need to express domain-specific
+operations: a particular shape’s validation rule, a particular
+composition of primitives, a particular grounding logic. Two
+architectural choices: `prism-sdk` ships operations (it provides a
+library of pre-implemented operations the author selects from), or
+`prism-sdk` ships only the vocabulary (the author declares operations as
+compositions of `uor-foundation::PrimitiveOp` discriminants).
+
+**Decision**: `prism-sdk` ships the vocabulary, not operations.
+Operations are application-author declarations expressed in
+`` prism-sdk’s operation-declaration vocabulary, ultimately reducing to compositions of `uor-foundation::PrimitiveOp ``
+discriminants. The author writes the declaration; `prism-sdk` provides
+combinators, type-level constraints, and witnessing scaffolds; the Rust
+toolchain enforces the composition’s well-typedness.
+
+**Consequences**: Two applications using the same primitive set may
+declare entirely different operation surfaces, each well-typed against
+`` prism-sdk’s vocabulary. The architecture is operation-extensible by design: extension is the author’s act, not a `prism-sdk ``
+release. `prism-sdk` versions do not need to change to support new
+operations; they need to change only when the vocabulary itself is
+extended (which requires `uor-foundation` amendment per ADR-013). The
+cost is that authors who want pre-built operations need to either
+compose them themselves or import a third-party library that does so;
+the standard type library (`standardTypeLibraryComp`) is the closest
+thing `prism-sdk` provides to pre-built operations, and even it is built
+from existing vocabulary, not from a different layer.
+
+**Rejected alternative**: `prism-sdk` ships a library of pre-implemented
+operations. Rejected because it would require `prism-sdk` to anticipate
+the application domains its consumers work in, which is an open-ended
+obligation; \`prism-sdk’s release cadence would couple to
+domain-specific operation requests, defeating the substrate-stability
+property.
+
+## ADR-015 — Repo split: `uor-foundation` in UOR-Framework, `prism-sdk` and `prism-verify` in Prism
+
+**Status**: Accepted.
+
+**Context**: The three crates that realize Prism need source
+repositories. Two architectural choices: a single repository hosting all
+three crates (monorepo), or a split where the substrate
+(`uor-foundation`) lives in one repository and the runtime + replay
+surface (`prism-sdk`, `prism-verify`) live in another.
+
+**Decision**: `uor-foundation` is published from
+`UOR-Foundation/UOR-Framework`. `prism-sdk` and `prism-verify` are
+published from `UOR-Foundation/Prism`. The wiki (this repository) lives
+in `UOR-Framework` alongside `uor-foundation`. All three crates are
+published to crates.io; consumers see only crates.io and not the
+repository split.
+
+**Consequences**: The substrate (`uor-foundation`) and the runtime
+(`prism-sdk` + `prism-verify`) have independent release cadences. A
+`uor-foundation` amendment can be released without coordinating with the
+`prism-sdk` repository; conversely, `prism-sdk` can iterate on the
+runtime without a `uor-foundation` release. Cross-repo coordination is
+required only when `prism-sdk` needs new substrate vocabulary (ADR-013);
+this requires sequencing the `uor-foundation` release first, then a
+`prism-sdk` repin, captured as TR-09 (section 11). Repository ownership
+and access controls are separable: substrate maintainers and runtime
+maintainers can be different teams without one team’s commits affecting
+the other’s repository. Repo locality is invisible at build time: cargo
+resolves all three from crates.io transparently.
+
+**Rejected alternative 1**: Monorepo containing all three crates.
+Rejected because it couples release cadences and produces single-team
+ownership where two-team ownership is architecturally cleaner. The
+substrate is a long-lived layer that should change rarely; the runtime
+is a layer that may iterate more frequently.
+
+**Rejected alternative 2**: Three separate repositories (one per crate).
+Rejected because `prism-sdk` and `prism-verify` are tightly coupled (the
+replay machinery is in `prism-sdk`; `prism-verify` is a thin façade
+re-exporting it); separating them buys nothing and adds cross-repo
+coordination overhead at every release.
+
+## ADR-016 — Cross-crate seal mechanism: mint primitives for the four UOR-domain types
+
+**Status**: Accepted.
+
+**Context**: ADR-011 records that sealing is enforced by Rust’s
+visibility rules (`pub(crate)` constructors). For sealed types within a
+crate (the three Prism-mechanism types in `prism-sdk`), `pub(crate)` is
+sufficient: the type’s owning crate is the only crate that can construct
+values of the type. For sealed types where construction must cross a
+crate boundary (the four UOR-domain types in `uor-foundation`, which
+`` prism-sdk’s pipeline must construct), `pub(crate) `` alone is
+insufficient: `prism-sdk` cannot reach
+`` uor-foundation’s `pub(crate) `` constructors directly. Some mechanism
+is required to bridge this gap.
+
+**Decision**: `uor-foundation` exposes a set of `pub` mint primitives —
+`mint_datum`, `mint_triad`, `mint_derivation`, `mint_freerank`,
+`mint_product_witness`, `mint_coproduct_witness`,
+`mint_cartesian_witness` — that take type-level-validated inputs and
+internally call the `pub(crate)` constructors of the four UOR-domain
+sealed types. The architectural commitment is that \`prism-sdk’s
+pipeline is the only sanctioned caller of these mint primitives. The
+commitment is normative; it is not a Rust-language access restriction. A
+Prism implementation in which any code other than \`prism-sdk’s pipeline
+calls a mint primitive is not a Prism implementation.
+
+The three Prism-mechanism sealed types (`Validated`, `Grounded`,
+`Certified`) are NOT exposed via cross-crate construction. They are
+sealed in `prism-sdk` itself; the constructors are `pub(crate)` to
+`prism-sdk` and the only callers are
+`` prism-sdk’s pipeline (along the principal data path) and `prism-sdk’s replay (during verification, re-exported by `prism-verify ``
+as `certify_from_trace`).
+
+**Consequences**: TC-02 holds across both crates uniformly. For the four
+UOR-domain types, the seal is mediated by
+`` uor-foundation’s mint primitives plus the architectural commitment in this ADR; for the three Prism-mechanism types, the seal is mediated by `prism-sdk’s `pub(crate) ``
+constructors directly. Conformance to the architectural commitment is
+observable: code that calls a mint primitive from outside
+`` prism-sdk’s pipeline is non-conforming. The primary risk is silent non-conformance: a future contributor to `prism-sdk ``
+could call a mint primitive from outside the pipeline component; this
+would be a code-review concern, since the language does not catch it.
+The mitigation is a code-level lint that can be added to \`prism-sdk’s
+CI to detect mint-primitive calls outside the pipeline component; the
+wiki does not normatively require this lint, only the architectural
+commitment.
+
+**Rejected alternative 1**: A friend-module mechanism (granting
+`prism-sdk` privileged access to `` uor-foundation’s `pub(crate) ``
+constructors). Rejected because Rust has no friend-module mechanism.
+Implementing one through unsafe transmutes or other tricks would be a
+runtime cost (TC-01 violation) and would remove the seal’s benefit by
+introducing a maintenance hazard.
+
+**Rejected alternative 2**: Move the four UOR-domain types into
+`prism-sdk` so `pub(crate)` is sufficient. Rejected because the four
+UOR-domain types belong to the substrate (every Prism implementation,
+including alternative runtimes per ADR-012, would need them); moving
+them into `prism-sdk` would couple the substrate’s vocabulary to the
+runtime’s identity, breaking the substrate-as-shared-vocabulary
+property.
+
+**Rejected alternative 3**: Token-type cross-crate seals (a constructor
+that requires a token only the substrate would issue to a known
+runtime). Rejected because tokens leak through generic `Result`/`Option`
+surfaces (per ADR-011’s rejected alternative 2), and the architectural
+commitment of this ADR is observable through code-level inspection
+without the runtime cost or surface complication tokens introduce.
