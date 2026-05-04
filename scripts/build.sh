@@ -46,6 +46,7 @@ assert_match "structurizr-reported" "$(java -jar tools/structurizr.war version 2
     | grep -oE 'structurizr: [^[:space:]]+' | head -1 \
     | sed 's/^structurizr: //' | tr -d '\r')"
 assert_match "cmark-gfm-reported"   "$(tools/bin/cmark-gfm --version 2>&1 | head -1)"
+assert_match "pandoc-reported"      "$(tools/bin/pandoc --version 2>&1 | head -1)"
 
 # Submodule pinned commit. `git submodule status` reads from the index,
 # so it works whether or not the submodule has been committed yet (the

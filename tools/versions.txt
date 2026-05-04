@@ -7,4 +7,6 @@ structurizr.war	2026.04.19
 structurizr-reported	2026.04.19
 cmark-gfm	0.29.0.gfm.13
 cmark-gfm-reported	cmark-gfm 0.29.0.gfm.13 - CommonMark with GitHub Flavored Markdown converter
+pandoc	3.9.0.2
+pandoc-reported	pandoc 3.9.0.2
 arc42-template	b29e08928644af7ae49f51d729d14313db0d934c

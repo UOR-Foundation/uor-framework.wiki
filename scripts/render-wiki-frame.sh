@@ -13,11 +13,14 @@ set -euo pipefail
 readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly SRC_DIR="$REPO_ROOT/src/wiki"
 readonly OUT_DIR="$REPO_ROOT/build/wiki-frame"
+readonly PANDOC_BIN="$REPO_ROOT/tools/bin/pandoc"
 
 err()  { printf 'render-wiki-frame: ERROR: %s\n' "$*" >&2; }
 info() { printf 'render-wiki-frame: %s\n' "$*"; }
 
-command -v pandoc >/dev/null 2>&1 || { err "pandoc not installed"; exit 2; }
+# Use the pinned pandoc, not whatever happens to be on the host PATH —
+# pandoc minor-version differences can shift the docbook→GFM output.
+[ -x "$PANDOC_BIN" ] || { err "pinned pandoc missing at $PANDOC_BIN (run scripts/install-tools.sh)"; exit 2; }
 [ -d "$SRC_DIR" ] || { err "$SRC_DIR missing"; exit 2; }
 
 mkdir -p "$OUT_DIR"
@@ -32,7 +35,7 @@ render() {
     local tmp_xml
     tmp_xml=$(mktemp -t wiki-frame.XXXXXX.xml)
     ( cd "$REPO_ROOT" && bundle exec asciidoctor -b docbook5 -o "$tmp_xml" "$src" )
-    pandoc -f docbook -t gfm --wrap=none "$tmp_xml" -o "$out"
+    "$PANDOC_BIN" -f docbook -t gfm --wrap=none "$tmp_xml" -o "$out"
     rm -f "$tmp_xml"
     info "rendered $(basename "$src") -> $(basename "$out")"
 }

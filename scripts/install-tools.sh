@@ -18,10 +18,18 @@
 set -euo pipefail
 
 readonly STRUCTURIZR_VERSION="2026.04.19"
+readonly PANDOC_VERSION="3.9.0.2"
 readonly CMARK_GFM_TAG="0.29.0.gfm.13"
 readonly JDK_MAJOR="21"
 readonly RUBY_MAJOR="3"
 readonly DOCKER_MAJOR_MIN="20"
+
+# Playwright headless Chromium (used by structurizr.war's SVG exporter)
+# needs ~30 system libraries that aren't in minimal Ubuntu installs. The
+# canonical list shifts with Chromium versions, so we delegate to
+# Playwright's own install-deps installer rather than hand-maintaining
+# apt package names. Requires npx (node is in the codespace base image).
+readonly PLAYWRIGHT_NPM="playwright@latest"
 
 readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly TOOLS_DIR="$REPO_ROOT/tools"
@@ -29,10 +37,15 @@ readonly VERSIONS_FILE="$TOOLS_DIR/versions.txt"
 readonly CHECKSUMS_FILE="$TOOLS_DIR/checksums.txt"
 readonly STRUCTURIZR_WAR="$TOOLS_DIR/structurizr.war"
 readonly STRUCTURIZR_URL="https://download.structurizr.com/structurizr-${STRUCTURIZR_VERSION}-playwright.war"
+readonly PANDOC_DEB="$TOOLS_DIR/pandoc.deb"
+readonly PANDOC_URL="https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+readonly PANDOC_PREFIX="$TOOLS_DIR/pandoc-prefix"
 readonly CMARK_SRC_DIR="$TOOLS_DIR/cmark-gfm-src"
 readonly CMARK_PREFIX="$TOOLS_DIR/cmark-prefix"
-readonly CMARK_BIN_DIR="$TOOLS_DIR/bin"
+readonly TOOL_BIN_DIR="$TOOLS_DIR/bin"
+readonly CMARK_BIN_DIR="$TOOL_BIN_DIR"
 readonly CMARK_BIN="$CMARK_BIN_DIR/cmark-gfm"
+readonly PANDOC_BIN="$TOOL_BIN_DIR/pandoc"
 
 err()  { printf 'install-tools: ERROR: %s\n' "$*" >&2; }
 info() { printf 'install-tools: %s\n' "$*"; }
@@ -41,7 +54,7 @@ require_cmd() {
     command -v "$1" >/dev/null 2>&1 || { err "required command not found: $1"; exit 1; }
 }
 
-mkdir -p "$TOOLS_DIR" "$CMARK_BIN_DIR"
+mkdir -p "$TOOLS_DIR" "$TOOL_BIN_DIR"
 
 # ---- 1. Verify host prerequisites ---------------------------------------
 
@@ -55,6 +68,10 @@ require_cmd cc
 require_cmd git
 require_cmd curl
 require_cmd sha256sum
+require_cmd dpkg-deb
+require_cmd sudo
+require_cmd apt-get
+require_cmd npx
 
 JAVA_VERSION_LINE=$(java --version 2>&1 | head -1)
 JAVA_MAJOR=$(printf '%s' "$JAVA_VERSION_LINE" | awk '{print $2}' | cut -d. -f1)
@@ -90,20 +107,30 @@ info "installing bundled gems"
 
 # ---- 3. Download structurizr.war and verify checksum --------------------
 
-if [ -f "$STRUCTURIZR_WAR" ] \
-   && ( cd "$TOOLS_DIR" && sha256sum --quiet --check checksums.txt ) >/dev/null 2>&1; then
-    info "structurizr.war present and matches pinned checksum"
-else
-    info "downloading structurizr.war ($STRUCTURIZR_VERSION, ~430 MB)"
-    curl --fail --silent --show-error --location \
-         --output "$STRUCTURIZR_WAR" \
-         "$STRUCTURIZR_URL"
-    ( cd "$TOOLS_DIR" && sha256sum --quiet --check checksums.txt ) || {
-        err "structurizr.war SHA-256 mismatch against tools/checksums.txt"
-        rm -f "$STRUCTURIZR_WAR"
+# Download a single binary if missing or if its line in checksums.txt no
+# longer matches; verify the WHOLE checksums.txt at the end as the gate.
+download_if_needed() {
+    local url="$1" dest="$2" label="$3" approx_size="$4"
+    local basename
+    basename=$(basename "$dest")
+    if [ -f "$dest" ] \
+       && ( cd "$TOOLS_DIR" && sha256sum --quiet --check --ignore-missing checksums.txt ) >/dev/null 2>&1 \
+       && grep -q "[[:space:]]$basename\$" "$CHECKSUMS_FILE" \
+       && ( cd "$TOOLS_DIR" && grep "[[:space:]]$basename\$" checksums.txt | sha256sum --quiet --check ) >/dev/null 2>&1; then
+        info "$label present and matches pinned checksum"
+        return
+    fi
+    info "downloading $label ($approx_size)"
+    curl --fail --silent --show-error --location --output "$dest" "$url"
+    ( cd "$TOOLS_DIR" && grep "[[:space:]]$basename\$" checksums.txt | sha256sum --quiet --check ) || {
+        err "$basename SHA-256 mismatch against tools/checksums.txt"
+        rm -f "$dest"
         exit 1
     }
-fi
+}
+
+download_if_needed "$STRUCTURIZR_URL" "$STRUCTURIZR_WAR" "structurizr.war $STRUCTURIZR_VERSION" "~430 MB"
+download_if_needed "$PANDOC_URL"      "$PANDOC_DEB"      "pandoc.deb $PANDOC_VERSION"        "~34 MB"
 # `java -jar structurizr.war version` emits SLF4J log lines interleaved with
 # the version. Extract only the structurizr application version line.
 STRUCTURIZR_REPORTED=$(java -jar "$STRUCTURIZR_WAR" version 2>&1 \
@@ -115,6 +142,31 @@ STRUCTURIZR_REPORTED=$(java -jar "$STRUCTURIZR_WAR" version 2>&1 \
     err "could not extract version from 'java -jar structurizr.war version' output"
     exit 1
 }
+
+# ---- 3b. Extract pandoc.deb to a self-contained prefix -----------------
+# Avoids dpkg -i (no system pollution, no sudo) by extracting the deb's
+# data archive to tools/pandoc-prefix/ and symlinking the binary into
+# tools/bin/. Same model as cmark-gfm.
+
+PANDOC_OK=no
+if [ -x "$PANDOC_BIN" ]; then
+    if EXISTING_VER=$( "$PANDOC_BIN" --version 2>/dev/null | head -1 | awk '{print $2}' ); then
+        if [ "$EXISTING_VER" = "$PANDOC_VERSION" ]; then
+            info "pandoc $EXISTING_VER present"
+            PANDOC_OK=yes
+        else
+            info "rebuilding pandoc: have $EXISTING_VER, want $PANDOC_VERSION"
+        fi
+    fi
+fi
+if [ "$PANDOC_OK" = "no" ]; then
+    info "extracting pandoc $PANDOC_VERSION to $PANDOC_PREFIX"
+    rm -rf "$PANDOC_PREFIX"
+    mkdir -p "$PANDOC_PREFIX"
+    dpkg-deb -x "$PANDOC_DEB" "$PANDOC_PREFIX"
+    ln -sfn "$PANDOC_PREFIX/usr/bin/pandoc" "$PANDOC_BIN"
+fi
+PANDOC_REPORTED=$( "$PANDOC_BIN" --version 2>&1 | head -1 )
 
 # ---- 4. Build cmark-gfm from source at pinned tag -----------------------
 
@@ -186,6 +238,16 @@ fi
 [ -f "$ARC42_TEMPLATE_DIR/EN/adoc/01_introduction_and_goals.adoc" ] \
     || { err "$ARC42_TEMPLATE_DIR/EN/adoc/ layout not found at pinned SHA — pin may be too old"; exit 1; }
 
+# ---- 6. Install Playwright system libraries ----------------------------
+# structurizr.war's SVG exporter launches headless Chromium via Playwright
+# the first time `export -format svg` runs against a workspace that has
+# views. Delegate the dep selection to Playwright's own installer.
+# Idempotent: re-runs are no-ops once packages are present.
+
+info "ensuring Playwright system libraries are installed (sudo npx ${PLAYWRIGHT_NPM} install-deps chromium)"
+sudo npx -y "$PLAYWRIGHT_NPM" install-deps chromium >/dev/null 2>&1 \
+    || { err "playwright install-deps chromium failed"; exit 1; }
+
 # ---- 6. Write tools/versions.txt ----------------------------------------
 
 info "writing $VERSIONS_FILE"
@@ -199,6 +261,8 @@ info "writing $VERSIONS_FILE"
     printf 'structurizr-reported\t%s\n' "$STRUCTURIZR_REPORTED"
     printf 'cmark-gfm\t%s\n'         "$CMARK_GFM_TAG"
     printf 'cmark-gfm-reported\t%s\n' "$CMARK_REPORTED"
+    printf 'pandoc\t%s\n'            "$PANDOC_VERSION"
+    printf 'pandoc-reported\t%s\n'   "$PANDOC_REPORTED"
     printf 'arc42-template\t%s\n'    "$ARC42_TEMPLATE_PIN"
 } > "$VERSIONS_FILE"
 

@@ -47,7 +47,12 @@ java -jar "$WAR" validate -workspace "$WORKSPACE" || {
 info "wiping stale SVGs in $IMAGES_DIR"
 find "$IMAGES_DIR" -maxdepth 1 -name '*.svg' -delete
 
-if grep -E -q '^\s*key\s+"[^"]+"' "$WORKSPACE"; then
+# Heuristic for "workspace declares any view": a view-introducing keyword
+# (systemContext, container, component, dynamic, deployment, filtered,
+# image) appears at start-of-line inside the file. Better than parsing
+# `key "..."` because the DSL accepts the key as a positional argument
+# AND lacks a `key` property inside view blocks.
+if grep -E -q '^\s*(systemContext|container|component|dynamic|deployment|filtered|image)\s+[A-Za-z_]' "$WORKSPACE"; then
     info "exporting views to $IMAGES_DIR"
     java -jar "$WAR" export \
          -workspace "$WORKSPACE" \
@@ -60,58 +65,29 @@ else
     info "workspace defines no views; skipping export"
 fi
 
-# ---- Phase 3: every defined view has a matching SVG ---------------------
-# Extract view keys from the DSL: the `key "..."` property inside a view
-# block. Grep across all view blocks; the parser is canonical, this is a
-# best-effort extractor that mirrors the DSL grammar's `key "<id>"` form.
+# ---- Phase 3 + 4: derive view keys from exported SVG filenames ---------
+# The exporter writes `<viewKey>.svg` per view. This is the authoritative
+# source of "what views the workspace produced", more reliable than
+# trying to re-parse the DSL outside the structurizr parser. Phase 3
+# (every defined view has an SVG) is enforced by the export step itself
+# exiting non-zero on any failure. Phase 4 (every image:: reference
+# resolves) compares AsciiDoc references against the exported set.
 
-mapfile -t DEFINED_KEYS < <(
-    grep -E '^\s*key\s+"[^"]+"' "$WORKSPACE" \
-        | sed -E 's/^\s*key\s+"([^"]+)".*/\1/' \
+mapfile -t EXPORTED_KEYS < <(
+    find "$IMAGES_DIR" -maxdepth 1 -name '*.svg' -printf '%f\n' \
+        | sed 's/\.svg$//' \
         | sort -u
 )
-
-missing_svgs=()
-for key in "${DEFINED_KEYS[@]:-}"; do
-    [ -n "$key" ] || continue
-    if [ ! -s "$IMAGES_DIR/${key}.svg" ]; then
-        missing_svgs+=("$key")
-    fi
-done
-if [ "${#missing_svgs[@]}" -gt 0 ]; then
-    err "view key(s) defined in workspace.dsl but no SVG exported:"
-    for k in "${missing_svgs[@]}"; do printf '  - %s\n' "$k" >&2; done
-    exit 1
-fi
-
-# ---- Phase 4: every image::{key}.svg[] reference resolves --------------
 
 unresolved=()
 if [ -d "$ADOC_DIR" ]; then
     while IFS=: read -r file lineno match; do
+        [ -z "$file" ] && continue
         ref=$(printf '%s' "$match" | sed -E 's/.*image::([^[]+)\.svg\[.*/\1/')
         # Only enforce for c4-* references; non-c4 SVGs may be hand-authored.
         case "$ref" in
             c4-*)
-                if ! printf '%s\n' "${DEFINED_KEYS[@]:-}" | grep -Fxq "$ref"; then
-                    unresolved+=("$file:$lineno: image::${ref}.svg[]")
-                fi
-                ;;
-        esac
-    done < <(grep -E -n -h 'image::[^[]+\.svg\[' "$ADOC_DIR"/*.adoc 2>/dev/null \
-             | awk -F: -v adoc="$ADOC_DIR" '{
-                 # Reconstruct file:line:match given grep -n with multiple files
-                 # using -H (default with multi-file glob).
-                 print $0
-               }' || true)
-    # Re-run grep with -H to get filename in output
-    unresolved=()
-    while IFS=: read -r file lineno match; do
-        [ -z "$file" ] && continue
-        ref=$(printf '%s' "$match" | sed -E 's/.*image::([^[]+)\.svg\[.*/\1/')
-        case "$ref" in
-            c4-*)
-                if ! printf '%s\n' "${DEFINED_KEYS[@]:-}" | grep -Fxq "$ref"; then
+                if ! printf '%s\n' "${EXPORTED_KEYS[@]:-}" | grep -Fxq "$ref"; then
                     unresolved+=("$file:$lineno: image::${ref}.svg[]")
                 fi
                 ;;
@@ -120,9 +96,9 @@ if [ -d "$ADOC_DIR" ]; then
 fi
 
 if [ "${#unresolved[@]}" -gt 0 ]; then
-    err "AsciiDoc image:: references that do not match any defined view key:"
+    err "AsciiDoc image:: references that do not match any exported view key:"
     for u in "${unresolved[@]}"; do printf '  - %s\n' "$u" >&2; done
     exit 1
 fi
 
-info "PASS (${#DEFINED_KEYS[@]} view(s))"
+info "PASS (${#EXPORTED_KEYS[@]} view(s))"
