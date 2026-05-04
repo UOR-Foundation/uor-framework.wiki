@@ -1,4 +1,5 @@
 build/
+src/arc42/images/
 tools/structurizr.war
 tools/bin/
 tools/cmark-gfm-src/

@@ -82,7 +82,11 @@ DOCKER_COMPOSE_VERSION=$(docker compose version --short 2>&1)
 # ---- 2. Bundle install (asciidoctor, github-markup, commonmarker) -------
 
 info "installing bundled gems"
-( cd "$REPO_ROOT" && bundle install --quiet )
+# Pin gems to vendor/bundle so a fresh clone doesn't pollute system gems
+# and to keep the install reproducible from the committed Gemfile.lock.
+( cd "$REPO_ROOT" \
+    && bundle config set --local path vendor/bundle \
+    && bundle install --quiet )
 
 # ---- 3. Download structurizr.war and verify checksum --------------------
 
