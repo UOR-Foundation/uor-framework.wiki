@@ -21,7 +21,7 @@ readonly OPM_DIR="$REPO_ROOT/src/opm"
 readonly RB_SCRIPT="$REPO_ROOT/scripts/v6-opl-syntax.rb"
 
 if [ ! -f "$EBNF_FILE" ]; then
-    printf 'V6: SKIP (pin file absent — Phase 4 not yet landed: %s)\n' "tools/iso-19450-opl.ebnf"
+    printf 'V6: SKIP (pin file absent: %s)\n' "tools/iso-19450-opl.ebnf"
     exit 0
 fi
 

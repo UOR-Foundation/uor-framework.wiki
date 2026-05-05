@@ -24,7 +24,6 @@ Prism requires Host Bytes.
 Prism yields Grounded Output.
 Prism yields Trace.
 Prism yields Certified Output.
-
 ```
 
 ## SD1 Prism Structure
@@ -54,7 +53,6 @@ Replay Surface exhibits Sealed Type.
 Pipeline Runtime requires Mint Primitive.
 Pipeline Runtime yields Trace.
 Pipeline Runtime yields Certificate.
-
 ```
 
 ## SD2 Principal Data Path
@@ -89,7 +87,6 @@ Validation invokes Pipeline Run.
 Pipeline Run requires Validated Compile Unit.
 Pipeline Run yields Grounded Output.
 Pipeline Run yields Trace.
-
 ```
 
 ## SD3 Verification
@@ -129,7 +126,6 @@ Certificate Reconstruction yields Certificate.
 Certificate Reconstruction invokes Sealing.
 Sealing requires Certificate.
 Sealing yields Certified Output.
-
 ```
 
 ## SD4 UORassembly Enforcement
@@ -154,7 +150,6 @@ Compilation requires Runtime.
 Compilation invokes Bound Checking.
 Bound Checking requires UORassembly Contract.
 Compilation yields Compiled Executable.
-
 ```
 
 ## SD5 Distribute And Run
@@ -184,6 +179,5 @@ Execution yields Trace.
 Application User handles Verification.
 Verification requires Trace.
 Verification yields Certified Output.
-
 ```
 

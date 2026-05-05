@@ -586,53 +586,37 @@ gap handling**). A validator skipped due to upstream-failure propagation
 (e.g., V4 skipped because V2 failed) does NOT permit exit code zero: the
 upstream failure itself causes exit non-zero.
 
-## Bootstrapping order
+## Reconciliation gap discipline
 
-(Phase 0–3 unchanged from the bc7bf4d state. Phase 4 — V6/V7/V8
-reconciliation — is the new work this definition introduces.)
+All three coordinated standards are present in the wiki: arc42+C4 (the
+12 arc42 chapters under `src/arc42/` and the Structurizr workspace
+under `src/c4/`), OPM ISO 19450 (the per-OPD subdirectories under
+`src/opm/` and the pinned EBNF + coherence rule under `tools/`), and
+ISO/IEC/IEEE 15288 (the four lifecycle chapters under `src/15288/` and
+the pinned process catalog under `tools/`). V1–V8 all enforce.
 
-**Phase 4 — V6/V7/V8 reconciliation.**
+The "reconciliation gap" discipline below is the safety property that
+governs the case where a pin file or its source directory becomes
+absent (e.g., during a pin-replacement transition). The discipline
+keeps the build green during such transitions; the maintainer
+restores the absent file before the transition's commit lands.
 
-The OPM (ISO 19450) and ISO 15288 layers are declared by this
-specification. The validator infrastructure (V6/V7/V8 implementations,
-the EBNF→treetop translator, the OPL entity extractor, the build/
-render/validate pipeline integration, and tests/ unit tests) is in
-place; what remains is authoring the transcribed-standard pin files
-and the OPM/15288 source content. Reconciliation toward the
-declared state proceeds by direct push to the wiki repo, in dependency
-order:
+**Discipline:**
 
-1. Author the transcribed-standard pin files at
-   `tools/iso-19450-opl.ebnf`, `tools/iso-19450-opd-coherence.txt`,
-   and `tools/iso-15288-processes.txt`.
-2. Author the OPM Conceptual Model sources under `src/opm/`.
-3. Author the ISO 15288 lifecycle sources under `src/15288/`.
-
-When all three steps land, V6, V7, V8 run on every build and the wiki
-state is in conformance with this specification. Until then, the
-wiki is in a known reconciliation gap. (Steps that previously listed
-authoring V6/V7/V8 implementations, updating build/validate scripts,
-and authoring `scripts/render-opm-index.sh` are complete.)
-
-**Reconciliation gap handling.** Until Phase 4 lands fully, V6/V7/V8
-and the OPM/15288 build stages are partially absent. The discipline
-during the gap:
-
-- If `tools/iso-19450-opl.ebnf` is absent, V6 is reported skipped with
-  reason "V6 pin file absent — Phase 4 not yet landed". Same for V7
-  (`iso-19450-opd-coherence.txt`) and V8 (`iso-15288-processes.txt`).
-- If a pin file exists but `src/opm/` (resp. `src/15288/`) is absent or
-  empty, V6/V7 (resp. V8) report skipped with reason "source directory
-  absent or empty — no inputs to validate".
+- If `tools/iso-19450-opl.ebnf` is absent, V6 reports skip-gap with
+  reason "pin file absent". Same for V7 (`iso-19450-opd-coherence.txt`)
+  and V8 (`iso-15288-processes.txt`).
+- If a pin file exists but `src/opm/` (resp. `src/15288/`) is absent
+  or empty, V6/V7 (resp. V8) report skip-gap with reason "source
+  directory absent or empty — no inputs to validate".
 - If a pin file exists AND its corresponding source directory has any
   content, the validator runs and enforces normally.
-- Stage 3b/3c are skipped when their source directories are absent or
-  empty; Stages 4e/4f similarly skip when their stage-3 outputs are
-  absent.
+- Stages 3b/3c skip when their source directories are absent or empty;
+  Stages 4e/4f similarly skip when their stage-3 outputs are absent.
 
-The reconciliation gap is bounded: Phase 4's seven steps either land
-in full or are absent in full, but each step lands as a discrete commit
-and the build remains green throughout.
+A `pass` and a `skip-gap` are both acceptable for `validate.sh` to
+exit zero. An `skip-upstream` (caused by an earlier validator's
+failure) is not.
 
 ## Validation property
 
@@ -651,11 +635,13 @@ properties hold:
    and every `image::{key}.svg[]` reference resolves (V3).
 6. A second clean run of `scripts/build.sh` produces byte-identical
    output (Stage 5 idempotence check).
-7. The wiki repo's root contains exactly the post-Phase-4 desired-state
-   file set (12 arc42 chapters, Conceptual-Model.md, four Lifecycle-*.md
-   pages, three wiki-frame files, images/ directory, infrastructure
-   files); during the reconciliation gap, the OPM and 15288 entries
-   are absent and that absence is conformant.
+7. The wiki repo's root contains exactly the desired-state file set
+   (12 arc42 chapters, `Conceptual-Model.md`, four `Lifecycle-*.md`
+   pages, three wiki-frame files, `images/` directory, infrastructure
+   files). If a transcribed-standard pin file or its corresponding
+   source directory is transiently absent under the reconciliation gap
+   discipline, the dependent root files (Conceptual-Model.md,
+   Lifecycle-*.md) are absent and that absence is conformant.
 8. Every `opl.txt` file under `src/opm/<opd-name>/` parses against the
    pinned EBNF (V6).
 9. For every `src/opm/<opd-name>/` subdirectory, the entity name set
@@ -665,9 +651,9 @@ properties hold:
     a section heading in the corresponding `src/15288/<process-group>.adoc`
     file (V8).
 
-Properties 8, 9, 10 hold vacuously during the reconciliation gap (no
-inputs means no violations). After Phase 4 lands fully, all three are
-enforced over non-empty inputs.
+Properties 8, 9, 10 hold vacuously during a reconciliation gap (no
+inputs means no violations); they are enforced over non-empty inputs
+in the normal case.
 
 These ten properties are the wiki's correctness contract.
 </content>

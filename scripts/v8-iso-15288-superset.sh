@@ -20,7 +20,7 @@ readonly LIFECYCLE_DIR="$REPO_ROOT/src/15288"
 readonly RB_SCRIPT="$REPO_ROOT/scripts/v8-iso-15288-superset.rb"
 
 if [ ! -f "$PROCESSES_FILE" ]; then
-    printf 'V8: SKIP (pin file absent — Phase 4 not yet landed: %s)\n' "tools/iso-15288-processes.txt"
+    printf 'V8: SKIP (pin file absent: %s)\n' "tools/iso-15288-processes.txt"
     exit 0
 fi
 if [ ! -d "$LIFECYCLE_DIR" ] || ! find "$LIFECYCLE_DIR" -maxdepth 1 -name '*.adoc' -print -quit | grep -q .; then

@@ -79,8 +79,10 @@ while IFS= read -r opd_name; do
         printf '## %s\n\n' "$title"
         printf '![%s](images/opm-%s.svg)\n\n' "$title" "$opd_name"
         printf '```opl\n'
+        # opl.txt already ends with a newline; emit it verbatim and
+        # close the fence without an extra blank line.
         cat "$opl_file"
-        printf '\n```\n\n'
+        printf '```\n\n'
     } >> "$OUT_FILE"
     emitted=$((emitted + 1))
 done < "$ORDER_FILE"

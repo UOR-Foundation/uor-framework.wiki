@@ -22,7 +22,7 @@ readonly OPM_DIR="$REPO_ROOT/src/opm"
 readonly RB_SCRIPT="$REPO_ROOT/scripts/v7-opd-opl-coherence.rb"
 
 if [ ! -f "$COHERENCE_FILE" ]; then
-    printf 'V7: SKIP (pin file absent — Phase 4 not yet landed: %s)\n' "tools/iso-19450-opd-coherence.txt"
+    printf 'V7: SKIP (pin file absent: %s)\n' "tools/iso-19450-opd-coherence.txt"
     exit 0
 fi
 if [ ! -f "$EBNF_FILE" ]; then

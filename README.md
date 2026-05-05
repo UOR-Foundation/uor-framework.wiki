@@ -74,9 +74,9 @@ Each external tool is pinned. The pin authorities:
 | `pandoc.deb` | version literal + SHA-256 in `scripts/install-tools.sh` and `tools/checksums.txt` |
 | `cmark-gfm` | git tag literal in `scripts/install-tools.sh` |
 | Ruby gems | `Gemfile.lock` |
-| ISO 19450 OPL EBNF | `tools/iso-19450-opl.ebnf` (workspace-authored transcription of Annex A; absent during Phase 4 reconciliation) |
-| ISO 19450 OPD/OPL coherence rule | `tools/iso-19450-opd-coherence.txt` (workspace-authored transcription; absent during Phase 4 reconciliation) |
-| ISO 15288 process catalog | `tools/iso-15288-processes.txt` (workspace-authored transcription of Clause 6; absent during Phase 4 reconciliation) |
+| ISO 19450 OPL EBNF | `tools/iso-19450-opl.ebnf` (workspace-authored transcription of Annex A) |
+| ISO 19450 OPD/OPL coherence rule | `tools/iso-19450-opd-coherence.txt` (workspace-authored transcription) |
+| ISO 15288 process catalog | `tools/iso-15288-processes.txt` (workspace-authored transcription of Clause 6) |
 
 General update procedure (any tool pin):
 
@@ -99,21 +99,22 @@ Transcribed-standard pins (`tools/iso-*.{ebnf,txt}`) are workspace-authored; upd
 | `src/arc42/version.properties` | Spec revision metadata |
 | `src/arc42/images/*.svg` | Output of V3 (Structurizr → SVG); gitignored |
 | `src/c4/workspace.dsl` | Single canonical Structurizr workspace |
-| `src/opm/<opd>/` | Per-OPD: `opl.txt` (canonical OPL) + `opd.svg` (rendering); V7 verifies they agree. Absent during Phase 4 reconciliation. |
+| `src/opm/<opd>/` | Per-OPD: `opl.txt` (canonical OPL) + `opd.svg` (rendering); V7 verifies they agree |
 | `src/opm/opd-order.txt` | Manifest listing OPDs in presentation order |
-| `src/15288/{group}.adoc` | Per-process-group lifecycle chapters (Agreement / Organizational Project-Enabling / Technical Management / Technical). Absent during Phase 4 reconciliation. |
+| `src/15288/{group}.adoc` | Per-process-group lifecycle chapters (Agreement / Organizational Project-Enabling / Technical Management / Technical) |
 | `src/wiki/{Home,Sidebar,Footer}.adoc` | Wiki-frame fragments |
 | `vendor/arc42-generator/` | Pinned submodule. V1 reads upstream chapter manifest from `vendor/arc42-generator/arc42-template/EN/adoc/`. `arc42-template`'s SHA is overridden by `tools/arc42-template-pin.txt`, not by the generator's recorded pin. |
 | `tools/arc42-template-pin.txt` | SHA we want `arc42-template` checked out at; enforced by `install-tools.sh` after submodule init |
 | `tools/checksums.txt` | SHA-256 pins for downloaded binaries (`structurizr.war`, `pandoc.deb`) |
 | `tools/versions.txt` | Resolved version strings; written by `install-tools.sh`, read by `build.sh` Stage 1 |
-| `tools/iso-*.{ebnf,txt}` | Transcribed-standard pin files (V6/V7/V8 authority). Absent during Phase 4 reconciliation. |
+| `tools/iso-*.{ebnf,txt}` | Transcribed-standard pin files (V6/V7/V8 authority) |
+| `tools/opl-to-svg.rb` | One-time bootstrap helper that generates an OPM-style SVG from an OPL file. NOT a build step — `opd.svg` is a source artifact that V7 polices |
 | `scripts/` | All build, validate, and helper scripts (V1–V8 implementations + render-* + stage-to-wiki-root + check-wiki-state) |
 | `scripts/lib/` | Shared Ruby library code: `ebnf_to_treetop.rb` (V6's mechanical EBNF→PEG translator) and `opl_entity_extractor.rb` (V7's parse-tree walker) |
-| `tests/` | Unit tests for the library code, run via `./tests/run-all.sh`. Exercise V6/V7 against synthetic mini-grammars; no dependency on the eventual transcribed-standard pin files |
+| `tests/` | Unit tests for the library code, run via `./tests/run-all.sh`. Exercise V6/V7 against synthetic mini-grammars; no dependency on the transcribed-standard pin files |
 | `Gemfile`, `Gemfile.lock` | Ruby gem pins (Asciidoctor for V1/V8, github-markup + commonmarker for V5, treetop + rexml for V6/V7) |
-| `*.md` at the root | GitHub-rendered output (committed). 12 arc42 chapters + 3 wiki-frame files now; `Conceptual-Model.md` and 4 `Lifecycle-*.md` pages added when Phase 4 source content lands. |
-| `images/` at the root | SVGs referenced by rendered chapters (committed). C4 SVGs now; per-OPD `opm-*.svg` added when OPM source lands. |
+| `*.md` at the root | GitHub-rendered output (committed). 12 arc42 chapters, 3 wiki-frame files, `Conceptual-Model.md`, 4 `Lifecycle-*.md` pages |
+| `images/` at the root | SVGs referenced by rendered chapters (committed). 12 C4 SVGs + 6 per-OPD `opm-*.svg` |
 
 ## What NOT to do
 
