@@ -100,20 +100,9 @@ info "Stage 3a: render wiki-frame"
 scripts/render-wiki-frame.sh
 
 # 3b — ISO 15288 lifecycle pages from src/15288/*.adoc → build/15288/.
-# Skipped when src/15288/ is absent (reconciliation gap).
-if [ -d src/15288 ] && find src/15288 -maxdepth 1 -name '*.adoc' -print -quit | grep -q .; then
-    info "Stage 3b: render ISO 15288 lifecycle pages"
-    mkdir -p build/15288
-    for adoc in src/15288/*.adoc; do
-        base=$(basename "$adoc" .adoc)
-        tmp_xml=$(mktemp -t lifecycle.XXXXXX.xml)
-        bundle exec asciidoctor -b docbook5 -o "$tmp_xml" "$adoc"
-        tools/bin/pandoc -f docbook -t gfm --wrap=none "$tmp_xml" -o "build/15288/$base.md"
-        rm -f "$tmp_xml"
-    done
-else
-    info "Stage 3b: skip (src/15288/ absent — reconciliation gap)"
-fi
+# Skipped internally when src/15288/ is absent (reconciliation gap).
+info "Stage 3b: render ISO 15288 lifecycle pages"
+scripts/render-15288.sh
 
 # 3c — OPM Conceptual Model index. Skipped internally when src/opm/ absent.
 info "Stage 3c: render OPM Conceptual Model index"

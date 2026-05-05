@@ -22,8 +22,10 @@ info() { printf 'check-wiki-state: %s\n' "$*"; }
 info "cloning $REMOTE -> $SCRATCH"
 git clone --quiet --recurse-submodules "$REMOTE" "$SCRATCH"
 
-info "re-running Stage 3 + Stage 4 against committed sources"
+info "re-running Stage 3 (a/b/c) + Stage 4 against committed sources"
 ( cd "$SCRATCH" && bash scripts/render-wiki-frame.sh )
+( cd "$SCRATCH" && bash scripts/render-15288.sh )
+( cd "$SCRATCH" && bash scripts/render-opm-index.sh )
 ( cd "$SCRATCH" && bash scripts/stage-to-wiki-root.sh "$SCRATCH/.staged" )
 
 # Note: Stage 4 above wrote outputs to $SCRATCH/.staged/. The reason we

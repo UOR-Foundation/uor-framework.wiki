@@ -45,22 +45,9 @@ render_frame() {
     scripts/render-wiki-frame.sh 2>>build/validate.err
 }
 render_15288() {
-    # Stage 3b — render src/15288/*.adoc to build/15288/*.md via pandoc.
-    # Skip when src/15288/ is absent.
-    [ -d "src/15288" ] || return 0
-    mkdir -p build/15288
-    local pandoc="$REPO_ROOT/tools/bin/pandoc"
-    [ -x "$pandoc" ] || pandoc="pandoc"
-    for adoc in src/15288/*.adoc; do
-        [ -f "$adoc" ] || continue
-        local base
-        base=$(basename "$adoc" .adoc)
-        local tmp_xml
-        tmp_xml=$(mktemp -t lifecycle.XXXXXX.xml)
-        bundle exec asciidoctor -b docbook5 -o "$tmp_xml" "$adoc" 2>>build/validate.err
-        "$pandoc" -f docbook -t gfm --wrap=none "$tmp_xml" -o "build/15288/$base.md" 2>>build/validate.err
-        rm -f "$tmp_xml"
-    done
+    # Stage 3b — delegate to the shared render-15288.sh helper.
+    # Skips internally when src/15288/ is absent.
+    scripts/render-15288.sh 2>>build/validate.err
 }
 render_opm() {
     # Stage 3c — assemble build/opm/Conceptual-Model.md. Skips internally
