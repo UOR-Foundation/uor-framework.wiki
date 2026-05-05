@@ -109,7 +109,9 @@ Transcribed-standard pins (`tools/iso-*.{ebnf,txt}`) are workspace-authored; upd
 | `tools/versions.txt` | Resolved version strings; written by `install-tools.sh`, read by `build.sh` Stage 1 |
 | `tools/iso-*.{ebnf,txt}` | Transcribed-standard pin files (V6/V7/V8 authority). Absent during Phase 4 reconciliation. |
 | `scripts/` | All build, validate, and helper scripts (V1–V8 implementations + render-* + stage-to-wiki-root + check-wiki-state) |
-| `Gemfile`, `Gemfile.lock` | Ruby gem pins (Asciidoctor for V1/V8, github-markup + commonmarker for V5, treetop for V6/V7) |
+| `scripts/lib/` | Shared Ruby library code: `ebnf_to_treetop.rb` (V6's mechanical EBNF→PEG translator) and `opl_entity_extractor.rb` (V7's parse-tree walker) |
+| `tests/` | Unit tests for the library code, run via `./tests/run-all.sh`. Exercise V6/V7 against synthetic mini-grammars; no dependency on the eventual transcribed-standard pin files |
+| `Gemfile`, `Gemfile.lock` | Ruby gem pins (Asciidoctor for V1/V8, github-markup + commonmarker for V5, treetop + rexml for V6/V7) |
 | `*.md` at the root | GitHub-rendered output (committed). 12 arc42 chapters + 3 wiki-frame files now; `Conceptual-Model.md` and 4 `Lifecycle-*.md` pages added when Phase 4 source content lands. |
 | `images/` at the root | SVGs referenced by rendered chapters (committed). C4 SVGs now; per-OPD `opm-*.svg` added when OPM source lands. |
 

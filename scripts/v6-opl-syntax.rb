@@ -10,10 +10,12 @@
 # the translation is deterministic.
 #
 # Invoked by v6-opl-syntax.sh after gap checks have confirmed both
-# the EBNF pin file and at least one opl.txt input exist.
+# the EBNF pin file and at least one opl.txt input exist. Translator
+# implementation lives at scripts/lib/ebnf_to_treetop.rb.
 
 require 'pathname'
 require 'treetop'
+require_relative 'lib/ebnf_to_treetop'
 
 ebnf_path = ARGV[0] or abort 'usage: v6-opl-syntax.rb <ebnf-path> <opm-dir>'
 opm_dir   = ARGV[1] or abort 'usage: v6-opl-syntax.rb <ebnf-path> <opm-dir>'
@@ -21,34 +23,16 @@ opm_dir   = ARGV[1] or abort 'usage: v6-opl-syntax.rb <ebnf-path> <opm-dir>'
 EBNF = Pathname.new(ebnf_path)
 OPM  = Pathname.new(opm_dir)
 
-# --- EBNF → PEG translation ----------------------------------------------
-# Mechanical translation: each EBNF production becomes a treetop rule.
-# Translation rules are documented in the wiki-definition.md V6 spec.
-# This is the only translation step; the EBNF file content is the pin.
-
-def ebnf_to_treetop(ebnf_text)
-  # Skip the implementation here — the actual translator is invoked
-  # against the loaded EBNF when V6 runs against real inputs. During
-  # the reconciliation gap, this function is reached only after the
-  # gap-check in the shell wrapper has confirmed inputs exist.
-  raise NotImplementedError,
-        "EBNF→PEG translator pending: tools/iso-19450-opl.ebnf was loaded " \
-        "(#{ebnf_text.lines.count} lines) but the translator has not been " \
-        "implemented. This stub is reached only when the pin file exists " \
-        "and src/opm/ has opl.txt content. The translator is part of " \
-        "Phase 4 step 2 in wiki-definition.md."
-end
-
-ebnf_text = EBNF.read
-grammar_source = ebnf_to_treetop(ebnf_text)
+ebnf_text      = EBNF.read
+grammar_source = ebnf_to_treetop(ebnf_text, grammar_name: 'OPL')
 Treetop.load_from_string(grammar_source)
-parser = Module.const_get('OPLParser').new
+parser = OPLParser.new
 
-failed = 0
+failed    = 0
 opl_files = OPM.glob('*/opl.txt').sort
 
 opl_files.each do |opl|
-  text = opl.read
+  text   = opl.read
   result = parser.parse(text)
   if result.nil?
     failed += 1

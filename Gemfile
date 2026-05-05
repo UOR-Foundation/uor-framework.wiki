@@ -13,3 +13,8 @@ gem "commonmarker", "~> 0.23"
 # entities for SVG cross-reference). Declared in Phase 0 even though
 # V6/V7 land in Phase 4 — keeps the Gemfile stable across phases.
 gem "treetop", "~> 1.6"
+
+# rexml: pure-Ruby XML parser used by V7 to read opd.svg files. In
+# Ruby 3.0+ rexml is bundled but no longer a default gem (it must be
+# declared by Gemfile to be loadable from a Bundler context).
+gem "rexml", "~> 3.2"

@@ -410,19 +410,29 @@ contains exactly the entities the OPL declares.
 `scripts/v7-opd-opl-coherence.rb`, a Ruby script that, for each
 `src/opm/<opd-name>/` subdirectory:
 
-1. Parses `opl.txt` using the V6 EBNF parser. From the parse tree,
-   extracts the set of entity names declared by the entity-bearing
-   productions named in `tools/iso-19450-opd-coherence.txt`.
-2. Parses `opd.svg` as XML. From the SVG's `<text>` elements, extracts
+1. Parses `opl.txt` using the V6 EBNF parser (the V6 emitter tags every
+   parse-tree node with the EBNF rule that produced it via a synthetic
+   `__rule__` method, so V7 can identify production-bearing nodes
+   without re-parsing).
+2. Walks the parse tree per the production mappings in
+   `tools/iso-19450-opd-coherence.txt` and collects entity names. The
+   coherence file's format is one mapping per non-comment line:
+   `<entity-introducing-rule> : <name-bearing-rule>` (both names are
+   EBNF rule names from `tools/iso-19450-opl.ebnf`; hyphens are
+   sanitized to underscores at load time). For each parse-tree node
+   tagged with an entity-introducing rule, the implementation walks
+   the subtree to find every descendant tagged with the corresponding
+   name-bearing rule and collects its `text_value` (whitespace-trimmed).
+3. Parses `opd.svg` as XML. From the SVG's `<text>` elements, extracts
    the text content of every element.
-3. The OPL entity set MUST equal the SVG `<text>` content set. The
+4. The OPL entity set MUST equal the SVG `<text>` content set. The
    equality is exact (whitespace-trimmed); no fuzzy matching.
-4. Fails if the two sets are not equal.
+5. Fails if the two sets are not equal.
 
 **Pass condition.** For every per-OPD subdirectory under `src/opm/`, the
-set of entity names declared by `opl.txt` (per the productions listed in
-`tools/iso-19450-opd-coherence.txt`) equals the set of `<text>` content
-strings in `opd.svg`.
+set of entity names declared by `opl.txt` (per the production mappings
+in `tools/iso-19450-opd-coherence.txt`) equals the set of `<text>`
+content strings in `opd.svg`.
 
 **Failure mode.** Per-OPD: the symmetric difference, naming entities
 present in OPL but not SVG, and `<text>` strings present in SVG but not
@@ -584,23 +594,25 @@ reconciliation — is the new work this definition introduces.)
 **Phase 4 — V6/V7/V8 reconciliation.**
 
 The OPM (ISO 19450) and ISO 15288 layers are declared by this
-specification but not yet implemented in the wiki repo. Reconciliation
-toward the declared state proceeds by direct push to the wiki repo,
-in dependency order:
+specification. The validator infrastructure (V6/V7/V8 implementations,
+the EBNF→treetop translator, the OPL entity extractor, the build/
+render/validate pipeline integration, and tests/ unit tests) is in
+place; what remains is authoring the transcribed-standard pin files
+and the OPM/15288 source content. Reconciliation toward the
+declared state proceeds by direct push to the wiki repo, in dependency
+order:
 
 1. Author the transcribed-standard pin files at
    `tools/iso-19450-opl.ebnf`, `tools/iso-19450-opd-coherence.txt`,
    and `tools/iso-15288-processes.txt`.
-2. Author the V6, V7, V8 implementations.
-3. Update `scripts/build.sh` Stages 1d and 1e.
-4. Update `scripts/validate.sh` to invoke V6, V7, V8.
-5. Author the OPM Conceptual Model sources under `src/opm/`.
-6. Author the ISO 15288 lifecycle sources under `src/15288/`.
-7. Author `scripts/render-opm-index.sh` and update Stage 3/Stage 4.
+2. Author the OPM Conceptual Model sources under `src/opm/`.
+3. Author the ISO 15288 lifecycle sources under `src/15288/`.
 
-When all seven steps land, V6, V7, V8 run on every build and the wiki
+When all three steps land, V6, V7, V8 run on every build and the wiki
 state is in conformance with this specification. Until then, the
-wiki is in a known reconciliation gap.
+wiki is in a known reconciliation gap. (Steps that previously listed
+authoring V6/V7/V8 implementations, updating build/validate scripts,
+and authoring `scripts/render-opm-index.sh` are complete.)
 
 **Reconciliation gap handling.** Until Phase 4 lands fully, V6/V7/V8
 and the OPM/15288 build stages are partially absent. The discipline

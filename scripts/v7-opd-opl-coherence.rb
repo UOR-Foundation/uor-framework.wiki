@@ -4,11 +4,14 @@
 # v7-opd-opl-coherence.rb
 #
 # For each src/opm/<opd>/ subdirectory:
-#   1. Parse opl.txt with the V6 EBNF parser, extract the entity-name
-#      set from the productions named in iso-19450-opd-coherence.txt.
+#   1. Parse opl.txt with the V6 EBNF parser. Walk the parse tree and
+#      collect entity names per the production mappings in
+#      tools/iso-19450-opd-coherence.txt.
 #   2. Parse opd.svg as XML, extract the text-content set of every
 #      <text> element.
-#   3. Assert the two sets are equal (whitespace-trimmed).
+#   3. Assert the two sets are equal (whitespace-trimmed). The OPL
+#      set is the canonical source; any difference is a coherence
+#      failure.
 #
 # Invoked by v7-opd-opl-coherence.sh after gap checks have confirmed
 # both pin files and at least one opl.txt input exist.
@@ -16,34 +19,29 @@
 require 'pathname'
 require 'rexml/document'
 require 'set'
+require 'treetop'
+require_relative 'lib/ebnf_to_treetop'
+require_relative 'lib/opl_entity_extractor'
 
 ebnf_path      = ARGV[0] or abort 'usage: v7-opd-opl-coherence.rb <ebnf> <coherence> <opm-dir>'
 coherence_path = ARGV[1] or abort 'usage: v7-opd-opl-coherence.rb <ebnf> <coherence> <opm-dir>'
 opm_dir        = ARGV[2] or abort 'usage: v7-opd-opl-coherence.rb <ebnf> <coherence> <opm-dir>'
 
-EBNF       = Pathname.new(ebnf_path)
-COHERENCE  = Pathname.new(coherence_path)
-OPM        = Pathname.new(opm_dir)
+EBNF      = Pathname.new(ebnf_path)
+COHERENCE = Pathname.new(coherence_path)
+OPM       = Pathname.new(opm_dir)
 
-# The coherence file lists, one per line, the names of OPL productions
-# that introduce entity names in the parse tree. The V6 parser is
-# reused; we walk its parse tree and collect entity strings from those
-# productions.
-ENTITY_PRODUCTIONS = COHERENCE.readlines.map(&:strip).reject { |l| l.empty? || l.start_with?('#') }
+# --- Load V6 parser and coherence map ------------------------------------
 
-# --- Parse helpers --------------------------------------------------------
+grammar_source = ebnf_to_treetop(EBNF.read, grammar_name: 'OPL')
+Treetop.load_from_string(grammar_source)
+parser      = OPLParser.new
+productions = OPLEntityExtractor.parse_coherence(COHERENCE.read)
 
-def opl_entity_names(_opl_text, _productions)
-  # Stub: requires the V6 EBNF→PEG translator from v6-opl-syntax.rb.
-  # Reached only when the pin files exist and src/opm/ has opl.txt
-  # content (the shell wrapper enforces). This is part of Phase 4 step 2.
-  raise NotImplementedError,
-        "OPL entity extraction pending: V6's EBNF→PEG translator is " \
-        "the prerequisite. Phase 4 step 2 of wiki-definition.md."
-end
+# --- SVG <text> extraction -----------------------------------------------
 
 def svg_text_content(svg_text)
-  doc = REXML::Document.new(svg_text)
+  doc   = REXML::Document.new(svg_text)
   texts = []
   doc.each_element('//text') { |el| texts << el.text.to_s.strip if el.text }
   Set.new(texts.reject(&:empty?))
@@ -51,7 +49,7 @@ end
 
 # --- Per-OPD coherence check ---------------------------------------------
 
-failed = 0
+failed   = 0
 opd_dirs = OPM.children.select(&:directory?).sort
 
 opd_dirs.each do |opd|
@@ -64,15 +62,21 @@ opd_dirs.each do |opd|
     next
   end
 
-  opl_entities = Set.new(opl_entity_names(opl_file.read, ENTITY_PRODUCTIONS))
+  parse_tree = parser.parse(opl_file.read)
+  if parse_tree.nil?
+    failed += 1
+    warn "V7: FAIL #{opd.basename}: opl.txt did not parse against the V6 grammar"
+    warn "  parse failure at line #{parser.failure_line}, column #{parser.failure_column}"
+    warn "  rule: #{parser.failure_reason}"
+    next
+  end
+
+  opl_entities = OPLEntityExtractor.entity_names(parse_tree, productions)
   svg_entities = svg_text_content(svg_file.read)
 
   only_in_opl = opl_entities - svg_entities
   only_in_svg = svg_entities - opl_entities
-
-  if only_in_opl.empty? && only_in_svg.empty?
-    next
-  end
+  next if only_in_opl.empty? && only_in_svg.empty?
 
   failed += 1
   warn "V7: FAIL #{opd.basename}"
