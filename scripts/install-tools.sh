@@ -248,7 +248,23 @@ info "ensuring Playwright system libraries are installed (sudo npx ${PLAYWRIGHT_
 sudo npx -y "$PLAYWRIGHT_NPM" install-deps chromium >/dev/null 2>&1 \
     || { err "playwright install-deps chromium failed"; exit 1; }
 
-# ---- 6. Write tools/versions.txt ----------------------------------------
+# ---- 6b. Install Graphviz for tools/opl-to-svg.rb ------------------------
+# Graphviz's `dot` is the renderer behind tools/opl-to-svg.rb, the
+# bootstrap helper that produces an OPM-style SVG from an OPL file.
+# It is a developer aid, not a build dependency: opd.svg is committed
+# as a source artifact, so day-to-day `build.sh` runs do not invoke
+# graphviz. We install it here so `opl-to-svg.rb` is available
+# immediately after install-tools.sh.
+
+if ! command -v dot >/dev/null 2>&1; then
+    info "installing graphviz (sudo apt-get install -y graphviz)"
+    sudo apt-get update -qq >/dev/null 2>&1 || true
+    sudo apt-get install -y graphviz >/dev/null 2>&1 \
+        || { err "apt-get install graphviz failed"; exit 1; }
+fi
+GRAPHVIZ_REPORTED=$(dot -V 2>&1 | head -1)
+
+# ---- 7. Write tools/versions.txt ----------------------------------------
 
 info "writing $VERSIONS_FILE"
 {
@@ -264,6 +280,7 @@ info "writing $VERSIONS_FILE"
     printf 'pandoc\t%s\n'            "$PANDOC_VERSION"
     printf 'pandoc-reported\t%s\n'   "$PANDOC_REPORTED"
     printf 'arc42-template\t%s\n'    "$ARC42_TEMPLATE_PIN"
+    printf 'graphviz-reported\t%s\n' "$GRAPHVIZ_REPORTED"
 } > "$VERSIONS_FILE"
 
 info "done"

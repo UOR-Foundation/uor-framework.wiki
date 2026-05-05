@@ -423,8 +423,13 @@ contains exactly the entities the OPL declares.
    tagged with an entity-introducing rule, the implementation walks
    the subtree to find every descendant tagged with the corresponding
    name-bearing rule and collects its `text_value` (whitespace-trimmed).
-3. Parses `opd.svg` as XML. From the SVG's `<text>` elements, extracts
-   the text content of every element.
+3. Parses `opd.svg` as XML. From the SVG's `<text>` elements that carry
+   `class="opm-entity"` (multi-class membership accepted), extracts the
+   text content of each. Edge-label text (relation phrases like
+   "yields", "consists of") is deliberately untagged in tool-generated
+   SVGs so it does not pollute the entity set; hand-authored SVGs
+   MUST tag entity-name `<text>` elements with the `opm-entity` class
+   for V7 to recognise them.
 4. The OPL entity set MUST equal the SVG `<text>` content set. The
    equality is exact (whitespace-trimmed); no fuzzy matching.
 5. Fails if the two sets are not equal.

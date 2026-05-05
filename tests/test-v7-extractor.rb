@@ -78,6 +78,55 @@ assert_raises('parse_coherence: rejects empty file', /no production mappings/) d
   OPLEntityExtractor.parse_coherence("# only comments\n\n")
 end
 
+# --- svg_entity_text: filtering by class="opm-entity" --------------------
+
+# Single-class text matches.
+svg = <<~SVG
+  <?xml version="1.0"?>
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <text class="opm-entity">Foo</text>
+    <text class="opm-entity">Bar</text>
+  </svg>
+SVG
+assert_eq(OPLEntityExtractor.svg_entity_text(svg), Set['Foo', 'Bar'],
+          'svg_entity_text: single-class entity texts collected')
+
+# Edge labels (unclassed) ignored.
+svg = <<~SVG
+  <?xml version="1.0"?>
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <text class="opm-entity">Foo</text>
+    <text>yields</text>
+    <text class="opm-entity">Bar</text>
+    <text>handles</text>
+  </svg>
+SVG
+assert_eq(OPLEntityExtractor.svg_entity_text(svg), Set['Foo', 'Bar'],
+          'svg_entity_text: unclassed text (edge labels) ignored')
+
+# Multi-class membership.
+svg = <<~SVG
+  <?xml version="1.0"?>
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <text class="legend opm-entity highlighted">Foo</text>
+    <text class="opm-entity">Bar</text>
+  </svg>
+SVG
+assert_eq(OPLEntityExtractor.svg_entity_text(svg), Set['Foo', 'Bar'],
+          'svg_entity_text: multi-class includes opm-entity token')
+
+# Whitespace-trim and empty-text drop.
+svg = <<~SVG
+  <?xml version="1.0"?>
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <text class="opm-entity">  Foo  </text>
+    <text class="opm-entity"></text>
+    <text class="opm-entity">Bar</text>
+  </svg>
+SVG
+assert_eq(OPLEntityExtractor.svg_entity_text(svg), Set['Foo', 'Bar'],
+          'svg_entity_text: whitespace-trim, empty-drop')
+
 # --- entity_names: end-to-end with mini OPL grammar ----------------------
 
 mini_opl = <<~EBNF
@@ -162,14 +211,17 @@ Dir.mktmpdir('v7-fixture') do |tmp|
     process_declaration : entity_name
   COH
 
-  # Coherent OPD: opl.txt declares Foo and Bar; svg labels Foo and Bar.
+  # Coherent OPD: opl.txt declares Foo and Bar; svg labels Foo and Bar
+  # via class="opm-entity" text elements. An unclassed <text> (the
+  # "yields" edge label) is included to verify V7 ignores it.
   Dir.mkdir("#{opm_path}/opd1")
   File.write("#{opm_path}/opd1/opl.txt", 'Foo is an object.Bar is a process.')
   File.write("#{opm_path}/opd1/opd.svg", <<~SVG)
     <?xml version="1.0"?>
     <svg xmlns="http://www.w3.org/2000/svg">
-      <text>Foo</text>
-      <text>Bar</text>
+      <text class="opm-entity">Foo</text>
+      <text class="opm-entity">Bar</text>
+      <text>yields</text>
     </svg>
   SVG
 
@@ -184,14 +236,16 @@ Dir.mktmpdir('v7-fixture') do |tmp|
   end
 
   # Drifted OPD: opl.txt declares Foo and Baz; svg labels Foo and Bar
-  # (Baz only in OPL, Bar only in SVG).
+  # (Baz only in OPL, Bar only in SVG). Edge label "yields" is again
+  # present without the class and must not affect the comparison.
   Dir.mkdir("#{opm_path}/opd2")
   File.write("#{opm_path}/opd2/opl.txt", 'Foo is an object.Baz is a process.')
   File.write("#{opm_path}/opd2/opd.svg", <<~SVG)
     <?xml version="1.0"?>
     <svg xmlns="http://www.w3.org/2000/svg">
-      <text>Foo</text>
-      <text>Bar</text>
+      <text class="opm-entity">Foo</text>
+      <text class="opm-entity">Bar</text>
+      <text>yields</text>
     </svg>
   SVG
 

@@ -4,167 +4,197 @@
 # tools/opl-to-svg.rb
 #
 # Bootstrap helper: generates an OPM-style SVG diagram from an OPL file.
-# This is a one-time / occasional developer aid, NOT part of the build
-# pipeline. The committed `src/opm/<opd>/opd.svg` is a source artifact;
-# V7 verifies coherence between it and the matching `opl.txt`. Run this
-# script to produce an initial SVG when adding a new OPD or to refresh
-# the SVG after editing the OPL; the author may then hand-tune the SVG
-# layout before committing.
+# This is a developer aid, NOT part of the build pipeline. The committed
+# `src/opm/<opd>/opd.svg` is a source artifact; V7 verifies coherence
+# between it and the matching `opl.txt`. Run this script when adding a
+# new OPD or after editing an OPL; the author may then hand-tune the
+# SVG layout (which V7 still polices for entity-name coherence).
 #
 # Usage:
-#   bundle exec ruby tools/opl-to-svg.rb <opl-path> [<svg-path>]
+#   tools/opl-to-svg.rb <opl-path> [<svg-path>]
 #
 # If <svg-path> is omitted, writes to <opl-path>'s sibling `opd.svg`.
 #
-# Layout: a deterministic grid. Objects render as rectangles, processes
-# as ellipses, environmental things with dashed borders. Each entity
-# receives one <text> element whose content equals the entity name
-# (V7's coherence check verifies this set against the OPL declaration
-# set).
+# Implementation:
+#   1. Parse the OPL file into entities + relations.
+#   2. Emit a Graphviz dot description with OPM-style shape conventions
+#      (rectangles for objects, ellipses for processes, dashed borders
+#      for environmental things).
+#   3. Run `dot -Tsvg` to render the dot to SVG.
+#   4. Post-process the SVG: every <text> element inside a <g class="node">
+#      group is tagged with class="opm-entity" so V7 can identify it.
+#      Edge labels (relation phrases) appear as plain <text> without the
+#      class and are not counted by V7.
 #
-# Inference rules for entity kind:
-#   - An entity declared with object-modifiers including "and physical"
-#     or just "environmental" or "physical" alone → object.
-#   - An entity declared with "informatical" alone is structurally
-#     ambiguous in the grammar (object-declaration matches first per PEG
-#     ordered choice), but procedural-link sentences disambiguate at
-#     authoring time: an entity that appears as the subject of "yields",
-#     "consumes", "affects", "requires", "invokes", or "changes" is a
-#     process; an entity that appears as the subject of "handles" is an
-#     object (agent of a process).
-#   - When neither applies, default to object.
+# Required: Graphviz (`dot`) on PATH. The wiki's install-tools.sh
+# installs graphviz alongside its other apt deps.
 
+require 'open3'
 require 'pathname'
+require 'rexml/document'
 require 'set'
 
-opl_path  = ARGV[0] or abort 'usage: opl-to-svg.rb <opl-path> [<svg-path>]'
-svg_path  = ARGV[1] || (Pathname.new(opl_path).dirname + 'opd.svg').to_s
+opl_path = ARGV[0] or abort 'usage: opl-to-svg.rb <opl-path> [<svg-path>]'
+svg_path = ARGV[1] || (Pathname.new(opl_path).dirname + 'opd.svg').to_s
 
 OPL = Pathname.new(opl_path).read
 
-# --- Lex and classify entities -------------------------------------------
+# --- Parse OPL -----------------------------------------------------------
 
-declarations = []  # [name, :object|:process, environmental?]
-process_subjects   = Set.new  # names that are the subject of a process verb
-object_subjects    = Set.new  # names that are the subject of "handles"
+declarations = []  # [name, :object|:process|:ambiguous, environmental?]
+relations    = []  # [subject, predicate, object_or_target] (object_or_target may be nil for state lists)
+process_subjects = Set.new
 
 OPL.each_line do |raw|
   line = raw.strip
   next if line.empty?
-
-  # Strip the trailing period for analysis.
   body = line.chomp('.').rstrip
 
-  # Object/process declaration: "<Name> is [environmental] [and] <essence>."
-  if body =~ /\A(.+?)\s+is\s+(.+)\z/
-    name = Regexp.last_match(1).strip
-    rest = Regexp.last_match(2).strip
-    case rest
-    when /\Aenvironmental\s+and\s+(physical|informatical)\z/
-      essence = Regexp.last_match(1)
-      declarations << [name, essence == 'physical' ? :object : :process_or_object, true]
-      next
-    when /\Aenvironmental\z/
-      declarations << [name, :object, true]
-      next
-    when /\A(physical|informatical)\z/
-      essence = Regexp.last_match(1)
-      declarations << [name, essence == 'physical' ? :object : :process_or_object, false]
-      next
-    end
-  end
-
-  # Procedural links — subject classification.
   case body
-  when /\A(.+?)\s+(?:yields|consumes|affects|requires|invokes|changes)\s+/
-    process_subjects << Regexp.last_match(1).strip
+  # --- Object/process declarations
+  when /\A(.+?)\s+is\s+environmental\s+and\s+(physical|informatical)\z/
+    name, essence = Regexp.last_match(1).strip, Regexp.last_match(2)
+    declarations << [name, essence == 'physical' ? :object : :ambiguous, true]
+  when /\A(.+?)\s+is\s+environmental\z/
+    declarations << [Regexp.last_match(1).strip, :object, true]
+  when /\A(.+?)\s+is\s+(physical|informatical)\z/
+    name, essence = Regexp.last_match(1).strip, Regexp.last_match(2)
+    declarations << [name, essence == 'physical' ? :object : :ambiguous, false]
+
+  # --- Procedural links: process is the subject
+  when /\A(.+?)\s+(yields|consumes|affects|requires|invokes)\s+(.+)\z/
+    subj, verb, obj = Regexp.last_match(1).strip, Regexp.last_match(2), Regexp.last_match(3).strip
+    relations << [subj, verb, obj]
+    process_subjects << subj
+  when /\A(.+?)\s+changes\s+(.+?)\s+from\s+(.+?)\s+to\s+(.+)\z/
+    subj = Regexp.last_match(1).strip
+    obj  = Regexp.last_match(2).strip
+    s1   = Regexp.last_match(3).strip
+    s2   = Regexp.last_match(4).strip
+    relations << [subj, "changes from #{s1} to #{s2}", obj]
+    process_subjects << subj
+
+  # --- Agent: object handles process
   when /\A(.+?)\s+handles\s+(.+)\z/
-    object_subjects  << Regexp.last_match(1).strip
-    process_subjects << Regexp.last_match(2).strip
+    agent, process = Regexp.last_match(1).strip, Regexp.last_match(2).strip
+    relations << [agent, 'handles', process]
+    process_subjects << process
+
+  # --- Structural: aggregation, exhibition
+  when /\A(.+?)\s+consists\s+of\s+(.+)\z/
+    whole, parts = Regexp.last_match(1).strip, Regexp.last_match(2).strip
+    parts.split(/\s*,\s*and\s+|\s*,\s*|\s+and\s+/).each do |p|
+      relations << [whole, 'consists of', p.strip]
+    end
+  when /\A(.+?)\s+exhibits\s+(.+)\z/
+    bearer, features = Regexp.last_match(1).strip, Regexp.last_match(2).strip
+    features.split(/\s*,\s*and\s+|\s*,\s*|\s+and\s+/).each do |f|
+      relations << [bearer, 'exhibits', f.strip]
+    end
+
+  # --- Generalization, classification
+  when /\A(.+?)\s+is\s+an\s+instance\s+of\s+(.+)\z/
+    relations << [Regexp.last_match(1).strip, 'is an instance of', Regexp.last_match(2).strip]
+  when /\A(.+?)\s+is\s+(?:a|an)\s+(.+)\z/
+    relations << [Regexp.last_match(1).strip, 'is a', Regexp.last_match(2).strip]
   end
 end
 
-# Resolve :process_or_object using the subject sets.
+# Resolve :ambiguous declarations using process_subjects.
 entities = declarations.map do |name, kind, env|
-  resolved =
-    case kind
-    when :object  then :object
-    when :process_or_object
-      if process_subjects.include?(name)
-        :process
-      else
-        # Default to :object for entities not used as the subject of a
-        # process-verb sentence (e.g., data-only entities like Trace,
-        # Compiled Executable, Type Vocabulary).
-        :object
-      end
-    end
-  [name, resolved, env]
+  [name, kind == :ambiguous ? (process_subjects.include?(name) ? :process : :object) : kind, env]
 end
 
-# --- Layout ---------------------------------------------------------------
+# --- Emit Graphviz dot ---------------------------------------------------
+
+opd_name = Pathname.new(opl_path).dirname.basename.to_s
+
+# Quote for dot's strict subset (escapes " and \).
+def dot_quote(s)
+  '"' + s.gsub('\\', '\\\\').gsub('"', '\\"') + '"'
+end
+
+dot_lines = []
+dot_lines << "digraph #{dot_quote(opd_name)} {"
+dot_lines << '  rankdir=LR;'
+dot_lines << '  bgcolor="white";'
+dot_lines << '  graph [pad="0.4", nodesep="0.6", ranksep="0.9"];'
+dot_lines << '  node  [fontname="Helvetica", fontsize="11", penwidth="1.5"];'
+dot_lines << '  edge  [fontname="Helvetica", fontsize="9", color="#1f2933", penwidth="1.0"];'
+
+entities.each do |name, kind, env|
+  shape = kind == :process ? 'ellipse' : 'box'
+  fill  = kind == :process ? '#f4ddc7' : '#dce7f4'
+  styles = ['filled']
+  styles << 'dashed' if env
+  attrs = [
+    "shape=#{shape}",
+    "fillcolor=\"#{fill}\"",
+    "style=\"#{styles.join(',')}\"",
+    'color="#1f2933"'
+  ].join(', ')
+  dot_lines << "  #{dot_quote(name)} [#{attrs}];"
+end
+
+# Procedural and structural arrowhead conventions:
+#   - "is a" / "is an instance of"  → onormal (open triangle, OPM gen/cls)
+#   - "consists of" / "exhibits"    → diamond (whole-side; we point at part)
+#   - everything else (procedural)  → normal (default arrow)
+relations.each do |subj, pred, obj|
+  arrowhead =
+    case pred
+    when 'is a', 'is an instance of'           then 'onormal'
+    when 'consists of', 'exhibits'             then 'odiamond'
+    else                                            'normal'
+    end
+  attrs = [
+    "label=#{dot_quote(pred)}",
+    "arrowhead=#{arrowhead}"
+  ].join(', ')
+  dot_lines << "  #{dot_quote(subj)} -> #{dot_quote(obj)} [#{attrs}];"
+end
+
+dot_lines << '}'
+dot_source = dot_lines.join("\n") + "\n"
+
+# --- Render via dot ------------------------------------------------------
+
+svg_raw, stderr_str, status =
+  Open3.capture3('dot', '-Tsvg', stdin_data: dot_source)
+unless status.success?
+  warn "graphviz dot failed (#{status.exitstatus}):"
+  warn stderr_str
+  abort
+end
+
+# --- Post-process: tag entity-name <text> elements with class -----------
 #
-# Grid: 4 columns; row height 100; col width 240; padding 30.
+# Walk the SVG and add class="opm-entity" to every <text> inside
+# <g class="node">. Edge labels (inside <g class="edge">) stay
+# unclassed; V7 ignores them.
 
-cols      = 4
-col_w     = 240
-row_h     = 100
-pad       = 30
-shape_w   = 200
-shape_h   = 60
-
-rows = (entities.size + cols - 1) / cols
-total_w = pad * 2 + cols * col_w
-total_h = pad * 2 + rows * row_h
-
-# --- SVG emission --------------------------------------------------------
-
-def xml_escape(s)
-  s.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+doc = REXML::Document.new(svg_raw)
+doc.each_element('//g[@class="node"]/text') do |t|
+  existing = t.attribute('class')
+  if existing
+    t.add_attribute('class', "#{existing.value} opm-entity")
+  else
+    t.add_attribute('class', 'opm-entity')
+  end
 end
 
-shapes = []
-texts  = []
-
-entities.each_with_index do |(name, kind, env), i|
-  c = i % cols
-  r = i / cols
-  cx = pad + c * col_w + col_w / 2
-  cy = pad + r * row_h + row_h / 2
-  x  = cx - shape_w / 2
-  y  = cy - shape_h / 2
-
-  stroke = '#1f2933'
-  fill   = case kind
-           when :object  then '#dce7f4'  # light blue rectangle
-           when :process then '#f4ddc7'  # light orange ellipse
-           end
-  stroke_dasharray = env ? ' stroke-dasharray="6 4"' : ''
-
-  shape =
-    case kind
-    when :object
-      %(<rect x="#{x}" y="#{y}" width="#{shape_w}" height="#{shape_h}" rx="6" ry="6" ) +
-        %(fill="#{fill}" stroke="#{stroke}" stroke-width="2"#{stroke_dasharray} />)
-    when :process
-      %(<ellipse cx="#{cx}" cy="#{cy}" rx="#{shape_w / 2}" ry="#{shape_h / 2}" ) +
-        %(fill="#{fill}" stroke="#{stroke}" stroke-width="2"#{stroke_dasharray} />)
-    end
-  shapes << shape
-
-  texts << %(<text x="#{cx}" y="#{cy + 5}" text-anchor="middle" ) +
-           %(font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">) +
-           %(#{xml_escape(name)}</text>)
+# Drop the dot-emitted <title> elements inside node/edge groups
+# (tooltips, not displayed, just clutter). REXML's delete_element
+# removes one match per call, so iterate to drain.
+loop do
+  removed = doc.delete_element('//g/title')
+  break if removed.nil?
 end
 
-svg = <<~SVG
-  <?xml version="1.0" encoding="UTF-8"?>
-  <svg xmlns="http://www.w3.org/2000/svg" width="#{total_w}" height="#{total_h}" viewBox="0 0 #{total_w} #{total_h}">
-    <rect x="0" y="0" width="#{total_w}" height="#{total_h}" fill="#ffffff"/>
-    #{shapes.join("\n  ")}
-    #{texts.join("\n  ")}
-  </svg>
-SVG
+# Write the SVG with stable formatting.
+formatter = REXML::Formatters::Default.new
+output = +''
+formatter.write(doc, output)
 
-File.write(svg_path, svg)
-warn "wrote #{svg_path} (#{entities.size} entities)"
+File.write(svg_path, output)
+warn "wrote #{svg_path} (#{entities.size} entities, #{relations.size} relations)"

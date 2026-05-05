@@ -10,3 +10,4 @@ cmark-gfm-reported	cmark-gfm 0.29.0.gfm.13 - CommonMark with GitHub Flavored Mar
 pandoc	3.9.0.2
 pandoc-reported	pandoc 3.9.0.2
 arc42-template	b29e08928644af7ae49f51d729d14313db0d934c
+graphviz-reported	dot - graphviz version 2.43.0 (0)

@@ -17,7 +17,6 @@
 # both pin files and at least one opl.txt input exist.
 
 require 'pathname'
-require 'rexml/document'
 require 'set'
 require 'treetop'
 require_relative 'lib/ebnf_to_treetop'
@@ -37,15 +36,6 @@ grammar_source = ebnf_to_treetop(EBNF.read, grammar_name: 'OPL')
 Treetop.load_from_string(grammar_source)
 parser      = OPLParser.new
 productions = OPLEntityExtractor.parse_coherence(COHERENCE.read)
-
-# --- SVG <text> extraction -----------------------------------------------
-
-def svg_text_content(svg_text)
-  doc   = REXML::Document.new(svg_text)
-  texts = []
-  doc.each_element('//text') { |el| texts << el.text.to_s.strip if el.text }
-  Set.new(texts.reject(&:empty?))
-end
 
 # --- Per-OPD coherence check ---------------------------------------------
 
@@ -72,7 +62,7 @@ opd_dirs.each do |opd|
   end
 
   opl_entities = OPLEntityExtractor.entity_names(parse_tree, productions)
-  svg_entities = svg_text_content(svg_file.read)
+  svg_entities = OPLEntityExtractor.svg_entity_text(svg_file.read)
 
   only_in_opl = opl_entities - svg_entities
   only_in_svg = svg_entities - opl_entities
