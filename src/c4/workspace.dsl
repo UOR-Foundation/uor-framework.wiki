@@ -346,6 +346,17 @@ workspace "Prism" "Architecture specification of the Prism system" {
                 background #dddddd
                 color #000000
             }
+            # In deployment views, every Container Instance otherwise
+            # renders its parent Container's full description — a
+            # paragraph appropriate to L2 but visually overwhelming
+            # in a topology diagram. Hide description and metadata on
+            # container instances; L2 container view still shows both
+            # because that view targets the bare Container element,
+            # not the deployment-time instance.
+            element "Container Instance" {
+                description false
+                metadata false
+            }
         }
     }
 }
