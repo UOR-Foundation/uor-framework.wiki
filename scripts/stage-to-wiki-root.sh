@@ -26,6 +26,9 @@ readonly DEST="${1:-$REPO_ROOT}"
 readonly GEN_OUT="$REPO_ROOT/vendor/arc42-generator/build/EN/gitHubMarkdownMP/plain"
 readonly FRAME_OUT="$REPO_ROOT/build/wiki-frame"
 readonly SRC_IMAGES="$REPO_ROOT/src/arc42/images"
+readonly LIFECYCLE_OUT="$REPO_ROOT/build/15288"
+readonly OPM_OUT="$REPO_ROOT/build/opm"
+readonly OPM_SRC="$REPO_ROOT/src/opm"
 
 err()  { printf 'stage: ERROR: %s\n' "$*" >&2; }
 info() { printf 'stage: %s\n' "$*"; }
@@ -85,11 +88,29 @@ done
 info "staged wiki-frame files"
 
 # ---- 4c. SVGs ----------------------------------------------------------
+# Combines V3-exported C4 SVGs and per-OPD opd.svg files. The opm- prefix
+# on OPD SVGs prevents name collisions with V3 output.
 
+svg_count=0
 if [ -d "$SRC_IMAGES" ] && [ -n "$(ls -A "$SRC_IMAGES" 2>/dev/null | grep -E '\.svg$' || true)" ]; then
     cp "$SRC_IMAGES"/*.svg "$DEST/images/"
+    svg_count=$((svg_count + $(ls "$SRC_IMAGES"/*.svg 2>/dev/null | wc -l)))
+fi
+
+if [ -d "$OPM_SRC" ]; then
+    for opd_dir in "$OPM_SRC"/*/; do
+        [ -d "$opd_dir" ] || continue
+        local_opd_name=$(basename "$opd_dir")
+        if [ -f "$opd_dir/opd.svg" ]; then
+            cp "$opd_dir/opd.svg" "$DEST/images/opm-$local_opd_name.svg"
+            svg_count=$((svg_count + 1))
+        fi
+    done
+fi
+
+if [ "$svg_count" -gt 0 ]; then
     rm -f "$DEST/images/.gitkeep"
-    info "staged $(ls "$DEST/images" | wc -l) SVG(s)"
+    info "staged $svg_count SVG(s)"
 else
     : > "$DEST/images/.gitkeep"
     info "no SVGs to stage; placed images/.gitkeep"
@@ -107,3 +128,35 @@ for md in "$DEST"/[0-9][0-9]-*.md; do
     sed -E -i 's|!\[([^]]*)\]\(([^)]*/)?([^/)]+\.svg)\)|![\1](images/\3)|g' "$md"
 done
 info "rewrote image references"
+
+# ---- 4e. ISO 15288 lifecycle pages ------------------------------------
+# Map src/15288/<group>.adoc → Lifecycle-<TitleCase-Group>-Processes.md.
+# Mapping is a fixed table (no heuristic). Skipped when build/15288/
+# is absent (reconciliation gap).
+
+declare -A LIFECYCLE_MAP=(
+    [agreement]="Lifecycle-Agreement-Processes.md"
+    [organizational-project-enabling]="Lifecycle-Organizational-Project-Enabling-Processes.md"
+    [technical-management]="Lifecycle-Technical-Management-Processes.md"
+    [technical]="Lifecycle-Technical-Processes.md"
+)
+
+if [ -d "$LIFECYCLE_OUT" ]; then
+    lifecycle_count=0
+    for src_basename in "${!LIFECYCLE_MAP[@]}"; do
+        src_md="$LIFECYCLE_OUT/$src_basename.md"
+        if [ -f "$src_md" ]; then
+            cp "$src_md" "$DEST/${LIFECYCLE_MAP[$src_basename]}"
+            lifecycle_count=$((lifecycle_count + 1))
+        fi
+    done
+    [ "$lifecycle_count" -gt 0 ] && info "staged $lifecycle_count lifecycle page(s)"
+fi
+
+# ---- 4f. OPM Conceptual Model index page -------------------------------
+# Skipped when build/opm/Conceptual-Model.md is absent.
+
+if [ -f "$OPM_OUT/Conceptual-Model.md" ]; then
+    cp "$OPM_OUT/Conceptual-Model.md" "$DEST/Conceptual-Model.md"
+    info "staged Conceptual-Model.md"
+fi
