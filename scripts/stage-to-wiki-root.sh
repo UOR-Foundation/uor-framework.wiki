@@ -90,6 +90,13 @@ info "staged wiki-frame files"
 # ---- 4c. SVGs ----------------------------------------------------------
 # Combines V3-exported C4 SVGs and per-OPD opd.svg files. The opm- prefix
 # on OPD SVGs prevents name collisions with V3 output.
+#
+# Wipe c4-* and opm-* SVGs from the destination first so a removed view
+# (or a removed -key.svg companion) does not leave a stale file behind.
+# Other SVGs at $DEST/images/ (hand-authored) are preserved.
+
+find "$DEST/images" -maxdepth 1 -name 'c4-*.svg' -delete 2>/dev/null || true
+find "$DEST/images" -maxdepth 1 -name 'opm-*.svg' -delete 2>/dev/null || true
 
 svg_count=0
 if [ -d "$SRC_IMAGES" ] && [ -n "$(ls -A "$SRC_IMAGES" 2>/dev/null | grep -E '\.svg$' || true)" ]; then

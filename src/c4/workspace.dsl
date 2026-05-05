@@ -224,31 +224,39 @@ workspace "Prism" "Architecture specification of the Prism system" {
     views {
         systemContext prismSystem "c4-l1-system-context" {
             include *
-            autoLayout
+            # Hub-and-spoke (1 system + 3 actors): left-to-right reads
+            # cleanly with the system in the middle.
+            autoLayout lr 200 100
             description "Level 1: Prism in its system context. Three external actors: the application author, the application user, and the Rust toolchain."
         }
 
         container prismSystem "c4-l2-prism-containers" {
             include *
-            autoLayout
+            # Three containers stacked top-to-bottom; tighter node sep
+            # than the default 600 keeps the diagram from spreading.
+            autoLayout tb 250 150
             description "Level 2: Prism's three containers — uor-foundation, prism, prism-verify — and their relationships to the external actors and to each other."
         }
 
         component uorFoundation "c4-l3-foundation-components" {
             include *
-            autoLayout
+            # Densest component view (10 components + boundaries).
+            # Top-bottom with tight rank/node separation fits within
+            # the wiki page width without horizontal scrolling.
+            autoLayout tb 200 120
             description "Level 3: uor-foundation components — enforcement (4 UOR-domain sealed types), mint primitives (cross-crate construction surface), bridge (author traits + wire-format type definitions), kernel, primitives, user, and the three shape proc-macros + ShapeArgs parser (internal proc-macro sub-crate)."
         }
 
         component prism "c4-l3-sdk-components" {
             include *
-            autoLayout
+            autoLayout tb 200 150
             description "Level 3: prism components — pipeline runtime, seal regime (3 Prism-mechanism sealed types), replay (certify_from_trace), operation declaration vocabulary, standard type library, vocabulary re-exports from uor-foundation."
         }
 
         component prismVerify "c4-l3-verify-components" {
             include *
-            autoLayout
+            # Sparse view (2 components); left-right fits the page.
+            autoLayout lr 200 100
             description "Level 3: prism-verify components — re-export of prism's certify_from_trace and re-exports of prism's Certified plus uor-foundation's wire-format types. A thin façade."
         }
 
@@ -259,7 +267,9 @@ workspace "Prism" "Architecture specification of the Prism system" {
             applicationAuthor -> prism "3. Invokes pipeline::run with Validated and (HostTypes, HostBounds, Hasher)"
             prism -> uorFoundation "4. Pipeline calls uor-foundation's mint primitives at the Datum/Triad/Derivation/FreeRank admission stages"
             prism -> applicationAuthor "5. Returns (Grounded<T>, Trace); Hasher invoked exactly once at certificate emission"
-            autoLayout
+            # Sequence flow reads top-to-bottom; tighten node separation
+            # so the per-step labels stay legible.
+            autoLayout tb 220 150
         }
 
         dynamic prismSystem "c4-dynamic-trace-replay" {
@@ -268,7 +278,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             prismVerify -> prism "2. Delegates to prism's replay implementation; reads wire-format definitions (Trace, TraceEvent, Certificate, Hasher) from uor-foundation"
             prism -> prismVerify "3. Returns Certified<GroundingCertificate> or ReplayError (no Hasher invoked, no decider invoked)"
             prismVerify -> applicationUser "4. Returns Certified<GroundingCertificate> or ReplayError"
-            autoLayout
+            autoLayout tb 220 150
         }
 
         dynamic prismSystem "c4-dynamic-uorassembly-enforcement" {
@@ -280,7 +290,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             prism -> applicationAuthor "5. Macro expansions reach the author's crate through prism's vocabulary re-exports of uor-foundation's internal proc-macro sub-crate; emissions still use absolute paths into uor-foundation"
             rustToolchain -> applicationAuthor "6. Checks author's impls and selections against prism's exposed surface (author-side enforcement)"
             rustToolchain -> applicationAuthor "7. Emits compiled executable on success (containing prism's pipeline runtime as compiled code; no UORassembly enforcement code), or halts with type error pointing at violated UORassembly clause"
-            autoLayout
+            autoLayout tb 220 150
         }
 
         dynamic * "c4-dynamic-distribute-and-run" {
@@ -288,20 +298,21 @@ workspace "Prism" "Architecture specification of the Prism system" {
             applicationAuthor -> applicationUser "Publishes executable to distribution channel of author's choosing (Prism does not participate)"
             applicationUser -> prismSystem "Runs executable on local hardware; executable performs Scenario 1 internally"
             prismSystem -> applicationUser "Application's domain logic surfaces produced (Grounded<T>, Trace) per its own UI"
-            autoLayout
+            autoLayout tb 220 150
         }
 
         deployment * "Prism deployment topology" "c4-deployment-application" {
             include authorCompilation
             include userExecution
-            autoLayout
+            # Nested deployment-node hierarchy reads top-to-bottom.
+            autoLayout tb 220 150
             description "Deployment view: how the application reaches the user. The author's compilation environment produces an executable that transits a distribution channel to the user's execution environment."
         }
 
         deployment * "Prism deployment topology" "c4-deployment-verifier" {
             include userExecution
             include userVerification
-            autoLayout
+            autoLayout tb 220 150
             description "Deployment view: how verification runs. The user's verification environment receives a trace from the user's execution environment (or any other source) and runs certify_from_trace locally."
         }
 
