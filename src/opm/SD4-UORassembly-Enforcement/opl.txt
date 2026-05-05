@@ -1,0 +1,17 @@
+Application Author is environmental and physical.
+Rust Toolchain is environmental and informatical.
+Author Source is informatical.
+Substrate is informatical.
+Runtime is informatical.
+UORassembly Contract is informatical.
+Compiled Executable is informatical.
+Compilation is informatical.
+Bound Checking is informatical.
+Application Author handles Compilation.
+Compilation requires Rust Toolchain.
+Compilation requires Author Source.
+Compilation requires Substrate.
+Compilation requires Runtime.
+Compilation invokes Bound Checking.
+Bound Checking requires UORassembly Contract.
+Compilation yields Compiled Executable.

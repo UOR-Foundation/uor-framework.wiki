@@ -1,0 +1,22 @@
+Prism is informatical.
+Substrate is informatical.
+Runtime is informatical.
+Replay Surface is informatical.
+Type Vocabulary is informatical.
+Mint Primitive is informatical.
+Wire Format Type is informatical.
+Pipeline Runtime is informatical.
+Sealed Type is informatical.
+Trace is informatical.
+Certificate is informatical.
+Prism consists of Substrate, Runtime, and Replay Surface.
+Substrate exhibits Type Vocabulary.
+Substrate exhibits Mint Primitive.
+Substrate exhibits Wire Format Type.
+Runtime exhibits Pipeline Runtime.
+Runtime exhibits Sealed Type.
+Replay Surface exhibits Wire Format Type.
+Replay Surface exhibits Sealed Type.
+Pipeline Runtime requires Mint Primitive.
+Pipeline Runtime yields Trace.
+Pipeline Runtime yields Certificate.

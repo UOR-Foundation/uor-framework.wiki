@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="360" viewBox="0 0 1020 360">
+  <rect x="0" y="0" width="1020" height="360" fill="#ffffff"/>
+  <rect x="50" y="50" width="200" height="60" rx="6" ry="6" fill="#dce7f4" stroke="#1f2933" stroke-width="2" stroke-dasharray="6 4" />
+  <rect x="290" y="50" width="200" height="60" rx="6" ry="6" fill="#dce7f4" stroke="#1f2933" stroke-width="2" stroke-dasharray="6 4" />
+  <rect x="530" y="50" width="200" height="60" rx="6" ry="6" fill="#dce7f4" stroke="#1f2933" stroke-width="2" stroke-dasharray="6 4" />
+  <rect x="770" y="50" width="200" height="60" rx="6" ry="6" fill="#dce7f4" stroke="#1f2933" stroke-width="2" />
+  <rect x="50" y="150" width="200" height="60" rx="6" ry="6" fill="#dce7f4" stroke="#1f2933" stroke-width="2" />
+  <rect x="290" y="150" width="200" height="60" rx="6" ry="6" fill="#dce7f4" stroke="#1f2933" stroke-width="2" />
+  <ellipse cx="630" cy="180" rx="100" ry="30" fill="#f4ddc7" stroke="#1f2933" stroke-width="2" />
+  <ellipse cx="870" cy="180" rx="100" ry="30" fill="#f4ddc7" stroke="#1f2933" stroke-width="2" />
+  <ellipse cx="150" cy="280" rx="100" ry="30" fill="#f4ddc7" stroke="#1f2933" stroke-width="2" />
+  <ellipse cx="390" cy="280" rx="100" ry="30" fill="#f4ddc7" stroke="#1f2933" stroke-width="2" />
+  <text x="150" y="85" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Application Author</text>
+  <text x="390" y="85" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Application User</text>
+  <text x="630" y="85" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Distribution Channel</text>
+  <text x="870" y="85" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Compiled Executable</text>
+  <text x="150" y="185" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Trace</text>
+  <text x="390" y="185" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Certified Output</text>
+  <text x="630" y="185" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Publication</text>
+  <text x="870" y="185" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Retrieval</text>
+  <text x="150" y="285" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Execution</text>
+  <text x="390" y="285" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2933">Verification</text>
+</svg>

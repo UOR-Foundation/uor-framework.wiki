@@ -1,0 +1,27 @@
+Application User is environmental and physical.
+Host Bytes is informatical.
+Datum is informatical.
+Compile Unit is informatical.
+Validated Compile Unit is informatical.
+Grounded Output is informatical.
+Trace is informatical.
+Impossibility Witness is informatical.
+Grounding is informatical.
+Compile Unit Construction is informatical.
+Validation is informatical.
+Pipeline Run is informatical.
+Application User handles Grounding.
+Grounding requires Host Bytes.
+Grounding yields Datum.
+Grounding yields Impossibility Witness.
+Grounding invokes Compile Unit Construction.
+Compile Unit Construction requires Datum.
+Compile Unit Construction yields Compile Unit.
+Compile Unit Construction invokes Validation.
+Validation requires Compile Unit.
+Validation yields Validated Compile Unit.
+Validation yields Impossibility Witness.
+Validation invokes Pipeline Run.
+Pipeline Run requires Validated Compile Unit.
+Pipeline Run yields Grounded Output.
+Pipeline Run yields Trace.

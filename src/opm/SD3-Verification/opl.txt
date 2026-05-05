@@ -1,0 +1,32 @@
+Application User is environmental and physical.
+Trace is informatical.
+Hasher Identifier is informatical.
+Hasher Selection is informatical.
+Trace Event is informatical.
+Content Address is informatical.
+Content Fingerprint is informatical.
+Certificate is informatical.
+Certified Output is informatical.
+Replay Error is informatical.
+Trace Reception is informatical.
+Structural Validation is informatical.
+Certificate Reconstruction is informatical.
+Sealing is informatical.
+Trace exhibits Trace Event.
+Trace exhibits Content Fingerprint.
+Trace exhibits Hasher Identifier.
+Certificate exhibits Content Address.
+Application User handles Trace Reception.
+Trace Reception requires Trace.
+Trace Reception requires Hasher Identifier.
+Trace Reception yields Hasher Selection.
+Trace Reception invokes Structural Validation.
+Structural Validation requires Trace.
+Structural Validation invokes Certificate Reconstruction.
+Structural Validation yields Replay Error.
+Certificate Reconstruction requires Trace.
+Certificate Reconstruction requires Hasher Selection.
+Certificate Reconstruction yields Certificate.
+Certificate Reconstruction invokes Sealing.
+Sealing requires Certificate.
+Sealing yields Certified Output.

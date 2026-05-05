@@ -1,0 +1,26 @@
+# src/opm/opd-order.txt
+#
+# Presentation order for the Object-Process Diagrams under src/opm/.
+# Each non-comment, non-blank line names a subdirectory under src/opm/
+# whose opl.txt and opd.svg compose one OPD. The order chosen here
+# matches the architectural exposition: top-level System Diagram first,
+# then in-zoom OPDs in order of increasing detail.
+#
+# The wiki's render-opm-index.sh consumes this file when assembling
+# the Conceptual-Model.md page, embedding each OPD in the listed
+# order.
+#
+# OPD coverage informed by arc42 chapters:
+#   SD                              : top-level system context (chapter 3)
+#   SD1-Prism-Structure             : Prism's three containers (chapter 5)
+#   SD2-Principal-Data-Path         : pipeline stages (chapter 6 scenario 1)
+#   SD3-Verification                : replay surface (chapter 6 scenario 2)
+#   SD4-UORassembly-Enforcement     : compile-time bilateral check (chapter 6 scenario 3)
+#   SD5-Distribute-and-Run          : author-to-user handoff (chapter 6 scenario 4)
+
+SD
+SD1-Prism-Structure
+SD2-Principal-Data-Path
+SD3-Verification
+SD4-UORassembly-Enforcement
+SD5-Distribute-and-Run

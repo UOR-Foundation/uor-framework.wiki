@@ -1,0 +1,17 @@
+Application Author is environmental and physical.
+Application User is environmental and physical.
+Rust Toolchain is environmental and informatical.
+Author Source is informatical.
+Host Bytes is informatical.
+Grounded Output is informatical.
+Trace is informatical.
+Certified Output is informatical.
+Prism is informatical.
+Application Author handles Prism.
+Application User handles Prism.
+Prism requires Rust Toolchain.
+Prism requires Author Source.
+Prism requires Host Bytes.
+Prism yields Grounded Output.
+Prism yields Trace.
+Prism yields Certified Output.

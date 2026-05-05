@@ -1,0 +1,22 @@
+Application Author is environmental and physical.
+Application User is environmental and physical.
+Distribution Channel is environmental and informatical.
+Compiled Executable is informatical.
+Trace is informatical.
+Certified Output is informatical.
+Publication is informatical.
+Retrieval is informatical.
+Execution is informatical.
+Verification is informatical.
+Application Author handles Publication.
+Publication requires Compiled Executable.
+Publication affects Distribution Channel.
+Application User handles Retrieval.
+Retrieval requires Distribution Channel.
+Retrieval yields Compiled Executable.
+Application User handles Execution.
+Execution requires Compiled Executable.
+Execution yields Trace.
+Application User handles Verification.
+Verification requires Trace.
+Verification yields Certified Output.
