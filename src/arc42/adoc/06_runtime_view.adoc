@@ -67,7 +67,7 @@ This scenario satisfies the following normative properties:
 * No invocation of the application author's deciders occurs (constraint TC-05). The verifier walks the trace's recorded data; it does not re-run the operations the trace records.
 * No invocation of any cryptographic hash function occurs (constraint TC-05). The `ContentFingerprint` is data carried by the trace.
 * No external system is contacted. The verification is entirely local.
-* The verification time scales with the trace size, not with the original input size. A trace's event count is bounded by `TRACE_MAX_EVENTS`, so verification has a bounded upper time complexity.
+* The verification time scales with the trace size, not with the original input size. A trace's event count is bounded by the trace event-count ceiling carried by the application's selected `HostBounds`, so verification has a bounded upper time complexity.
 * The round-trip property holds: for every `Grounded<T>` value produced through Scenario 1 with hasher `H`, applying Scenario 2 to the trace using a `Hasher` instance with `H`'s identifier returns a `Certified<GroundingCertificate>` whose `Certificate` is bit-identical to the certificate the original `Grounded<T>` carried.
 
 === Scenario 3: Compile-Time UORassembly Enforcement

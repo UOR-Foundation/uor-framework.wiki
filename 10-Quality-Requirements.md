@@ -129,8 +129,9 @@ the author’s deciders, and does not invoke any cryptographic hash
 function.
 
 **Response measure**: Verification completes in time bounded by the
-trace’s event count (which itself is bounded by `TRACE_MAX_EVENTS`). No
-network operation appears in the verification’s system call profile. No
+trace’s event count (which itself is bounded by the trace event-count
+ceiling carried by the application’s selected `HostBounds`). No network
+operation appears in the verification’s system call profile. No
 invocation of the \`Hasher’s hashing method appears in the
 verification’s call profile.
 

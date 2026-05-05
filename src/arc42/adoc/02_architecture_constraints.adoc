@@ -42,7 +42,7 @@ The architecture admits variation only along the axes listed below. An implement
 | Axis | Substituted by | Constraint on substitution
 
 | `HostTypes` | Application author | Provides the host environment's representations for real-number, opaque-string, and opaque-byte-sequence data. The default is `DefaultHostTypes`. Any substitute MUST satisfy the contract `prism` declares for `HostTypes`.
-| `HostBounds` | Application author | Provides capacity bounds parametric to the host. Any substitute MUST satisfy the contract `prism` declares for `HostBounds`.
+| `HostBounds` | Application author | Provides every capacity bound that varies along the principal data path. The architecture admits no capacity bound outside `HostBounds`. The capacities `HostBounds` carries include — at minimum — the fingerprint output width range (the byte-width range any selected `Hasher` impl produces and the wire format encodes), the trace event-count ceiling (the maximum number of `TraceEvent` values a `Trace` may carry), and the bit-width ceiling for any algebraic level the principal data path computes against. Any substitute MUST satisfy the contract `prism` declares for `HostBounds`. The default is `DefaultHostBounds`.
 | `Hasher` | Application author | Provides a content-addressing function. Any substitute MUST satisfy the contract `prism` declares for `Hasher`. The `Hasher` selection used to produce a `Trace` is identified to the application user out-of-band; the trace alone does not name its hasher.
 |===
 

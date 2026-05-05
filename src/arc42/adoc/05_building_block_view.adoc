@@ -124,7 +124,7 @@ image::c4-l3-foundation-components.svg[Level 3: uor-foundation Components, align
 | Component | Responsibility
 
 | `enforcement`
-| The sealed-type construction surface for the four UOR-domain types. Contains the crate-internal constructors for `Datum`, `Triad`, `Derivation`, `FreeRank`. Sub-modules: `resolver` (foundation-side `Hasher` contract); `calibrations` (`FINGERPRINT_*` constants); `transcendentals` (`TRACE_*` constants); `combinators` (composition of UOR-domain values along the principal data path; the combinators for the three Prism-mechanism types relocate to `prism`'s seal regime). Sealing (constraint TC-02) for these four types is enforced by making constructors `pub(crate)` to `uor-foundation`; cross-crate construction goes through the mint primitives.
+| The sealed-type construction surface for the four UOR-domain types. Contains the crate-internal constructors for `Datum`, `Triad`, `Derivation`, `FreeRank`. Sub-modules: `resolver` (foundation-side `Hasher` contract); `calibrations` (binds substitution-axis selections to capacity bounds carried by the application's selected `HostBounds`); `transcendentals` (foundation-fixed wire-format constants; capacity bounds are not foundation-fixed — see ADR-018); `combinators` (composition of UOR-domain values along the principal data path; the combinators for the three Prism-mechanism types relocate to `prism`'s seal regime). Sealing (constraint TC-02) for these four types is enforced by making constructors `pub(crate)` to `uor-foundation`; cross-crate construction goes through the mint primitives.
 
 | `mint primitives`
 | The cross-crate construction surface. Public functions (`mint_datum`, `mint_triad`, `mint_derivation`, `mint_freerank`, `mint_product_witness`, `mint_coproduct_witness`, `mint_cartesian_witness`) that take type-level-validated inputs and internally call `enforcement`'s `pub(crate)` constructors of the four UOR-domain sealed types. The architectural commitment — not a Rust-language access restriction — is that `prism`'s pipeline is the only sanctioned caller of these primitives (ADR-016).
@@ -192,7 +192,7 @@ image::c4-l3-verify-components.svg[Level 3: prism-verify Components, align="cent
 | The user-facing entry point. A re-export of `prism::replay::certify_from_trace`. Takes a `Trace` and a `Hasher` instantiation; returns `Certified<GroundingCertificate>` or `ReplayError`. The implementation lives in `prism`'s `replay` component (constraint TC-05).
 
 | `Re-exports`
-| Re-exports split between two sources. From `prism`: the Prism-mechanism sealed type `Certified` (and any associated error variants). From `uor-foundation`: the wire-format types (`Trace`, `TraceEvent`, `Certificate`, `CertificateKind`, `GroundingCertificate`, `ContentAddress`, `ContentFingerprint`, `Hasher`, `BindingsTableError`, `ReplayError`, `PrimitiveOp`) and the constants (`FINGERPRINT_MIN_BYTES`, `FINGERPRINT_MAX_BYTES`, `TRACE_MAX_EVENTS`, `TRACE_REPLAY_FORMAT_VERSION`).
+| Re-exports split between two sources. From `prism`: the Prism-mechanism sealed type `Certified` (and any associated error variants). From `uor-foundation`: the wire-format types (`Trace`, `TraceEvent`, `Certificate`, `CertificateKind`, `GroundingCertificate`, `ContentAddress`, `ContentFingerprint`, `Hasher`, `BindingsTableError`, `ReplayError`, `PrimitiveOp`), the `HostBounds` trait surface (whose associated constants carry every capacity bound — section 2, ADR-018), and the wire-format version constant (`TRACE_REPLAY_FORMAT_VERSION`).
 |===
 
 The two components produce an extremely small public surface. The application user's verification code typically consists of a single call to `certify_from_trace` against a deserialized `Trace`, with the user's crate selecting the matching `Hasher` instantiation. Because `prism-verify` re-exports both the verification entry point and the wire-format types the user touches, the user names nothing in `prism` or `uor-foundation` directly.
@@ -220,10 +220,10 @@ The `enforcement` component implements the sealing discipline for the four UOR-d
 | Resolver façades implementing the foundation-side of the substitution-axis contract for `Hasher`. Any `Hasher` impl the application author selects must satisfy the trait this sub-component defines.
 
 | `enforcement::calibrations`
-| Calibration types that bind the substitution-axis selections to specific physical constants (e.g., `FINGERPRINT_MIN_BYTES`, `FINGERPRINT_MAX_BYTES`). These constants bound the Hasher's output width within the foundation's correctness budget.
+| Calibration types that bind the substitution-axis selections to the capacity bounds carried by the application's selected `HostBounds`. The fingerprint output width range, the algebraic-level bit-width ceiling, and any further `HostBounds`-borne capacity surface here for use along the principal data path; foundation does not establish these capacities globally (ADR-018).
 
 | `enforcement::transcendentals`
-| Mathematical constants required by the principal data path that are not derived from the substitution axes (e.g., `TRACE_REPLAY_FORMAT_VERSION`, `TRACE_MAX_EVENTS`). These are fixed at the foundation level and do not vary across implementations.
+| Foundation-level constants of the wire format that are fixed by the format itself rather than carried by any substitution axis. The trace wire-format version (`TRACE_REPLAY_FORMAT_VERSION`) is foundation-fixed because cross-implementation interoperability requires a single shared format identifier. Capacity bounds are not foundation-fixed; they are carried by the application's selected `HostBounds` (ADR-018).
 
 | `enforcement::combinators`
 | Combinator surface for composing values of the four UOR-domain types along the principal data path. The combinators for the three Prism-mechanism types relocate to `prism`'s seal regime; this sub-component handles only UOR-domain composition.
@@ -339,7 +339,7 @@ These two sub-components together specify the data-definition types that constra
 | Sub-component | Responsibility
 
 | `bridge::trace::Trace`
-| The trace value type. Contains a sequence of `TraceEvent` values, the `ContentFingerprint` carried by the trace (computed once by the author's `Hasher` at mint time), the trace format version (`TRACE_REPLAY_FORMAT_VERSION`), and the trace event count (bounded by `TRACE_MAX_EVENTS`). The wire format is specified normatively in section 8.
+| The trace value type. Contains a sequence of `TraceEvent` values, the `ContentFingerprint` carried by the trace (computed once by the author's `Hasher` at mint time), the trace format version (`TRACE_REPLAY_FORMAT_VERSION`), and the trace event count (bounded by the trace event-count ceiling carried by the application's selected `HostBounds`). The wire format is specified normatively in section 8.
 
 | `bridge::trace::TraceEvent`
 | The discriminated union of trace event variants. Each variant records one stage transition along the principal data path. The verifier's structural validation walks this sequence; the validation succeeds if the event sequence forms a well-typed path through the staged transitions.
@@ -351,7 +351,7 @@ These two sub-components together specify the data-definition types that constra
 | The discriminated union of certificate variants. `GroundingCertificate` is the variant produced by `pipeline::run`; other variants exist for certificate-of-certificate composition along the principal data path.
 
 | `bridge::cert::ContentFingerprint`
-| The substitution-axis-substituted content address. Its byte width is bounded by `[FINGERPRINT_MIN_BYTES, FINGERPRINT_MAX_BYTES]`; the substituted `Hasher` selects the actual width within this range.
+| The substitution-axis-substituted content address. Its byte width is the byte-width range carried by the application's selected `HostBounds`; the substituted `Hasher` selects the actual width within that range.
 
 | `bridge::cert::ContentAddress`
 | The fixed-format content address used inside certificates. Wraps a `ContentFingerprint` with the metadata necessary for cross-implementation interoperability (e.g., the `Hasher`-identifier the fingerprint was computed by).

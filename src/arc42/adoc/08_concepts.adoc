@@ -22,7 +22,7 @@ A `Trace` is a tuple of:
 
 | `events`
 | Sequence of `TraceEvent`
-| Length MUST NOT exceed `TRACE_MAX_EVENTS`. The events appear in the order in which the principal data path produced them.
+| Length MUST NOT exceed the trace event-count ceiling carried by the application's selected `HostBounds`. The events appear in the order in which the principal data path produced them.
 
 | `fingerprint`
 | `ContentFingerprint`
@@ -42,7 +42,7 @@ Each `TraceEvent` is one of a fixed set of discriminated variants. The variants 
 
 | `DatumAdmitted`
 | `ContentFingerprint` of the admitted `Datum`
-| Confirm the fingerprint width is in `[FINGERPRINT_MIN_BYTES, FINGERPRINT_MAX_BYTES]`.
+| Confirm the fingerprint width is in the byte-width range carried by the application's selected `HostBounds`.
 
 | `CompileUnitConstructed`
 | `ConstrainedTypeShape` identifier; partial validation phase index
@@ -148,7 +148,7 @@ This discipline is enforced exclusively at the Rust visibility level for both gr
 | Aspect | Specification
 
 | Output width
-| The hasher's output MUST be a fixed number of bytes within the range `[FINGERPRINT_MIN_BYTES, FINGERPRINT_MAX_BYTES]`. The width is a constant of the hasher's implementation; one hasher implementation always produces fingerprints of one fixed width.
+| The hasher's output MUST be a fixed number of bytes within the byte-width range carried by the application's selected `HostBounds`. The width is a constant of the hasher's implementation; one hasher implementation always produces fingerprints of one fixed width. The `HostBounds` selection determines the architectural range; foundation does not fix the range globally.
 
 | Determinism
 | Repeated invocation on the same input MUST produce the same output bytes. The hasher MUST NOT depend on hidden state, time, randomness, or any input not explicitly provided.

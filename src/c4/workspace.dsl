@@ -101,7 +101,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Re-export of prism's certify_from_trace as the user-facing entry point. Implementation lives in prism's replay component; prism-verify is a façade."
                 }
                 reExportsComp = component "Re-exports" {
-                    description "Re-exports of types the user code touches: from prism, the Prism-mechanism sealed type Certified plus associated error variants; from uor-foundation, the wire-format types (Trace, TraceEvent, Certificate, CertificateKind, GroundingCertificate, ContentAddress, ContentFingerprint, Hasher, BindingsTableError, ReplayError, PrimitiveOp) and the FINGERPRINT_* and TRACE_* constants."
+                    description "Re-exports of types the user code touches: from prism, the Prism-mechanism sealed type Certified plus associated error variants; from uor-foundation, the wire-format types (Trace, TraceEvent, Certificate, CertificateKind, GroundingCertificate, ContentAddress, ContentFingerprint, Hasher, BindingsTableError, ReplayError, PrimitiveOp), the HostBounds trait surface (whose associated constants carry every capacity bound — section 2, ADR-018), and the wire-format version constant TRACE_REPLAY_FORMAT_VERSION."
                 }
             }
 

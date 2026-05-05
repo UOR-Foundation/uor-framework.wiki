@@ -60,7 +60,7 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | A data-definition type *defined in* `uor-foundation`'s `bridge::cert` component pairing a `ContentFingerprint` with the `hasher_identifier` that produced it. Used inside certificates to disambiguate addresses across hasher selections.
 
 | `ContentFingerprint`
-| A data-definition type *defined in* `uor-foundation`'s `bridge::cert` component. The substitution-axis-substituted content address. Its byte width is bounded by `[FINGERPRINT_MIN_BYTES, FINGERPRINT_MAX_BYTES]`; the substituted `Hasher` selects the actual width within this range (section 8, Hashing Substrate Contract).
+| A data-definition type *defined in* `uor-foundation`'s `bridge::cert` component. The substitution-axis-substituted content address. Its byte width is the byte-width range carried by the application's selected `HostBounds`; the substituted `Hasher` selects the actual width within that range (section 8, Hashing Substrate Contract).
 
 | `Datum`
 | A sealed type in `uor-foundation` representing a host-byte input that has been admitted to the principal data path. One of the four UOR-domain sealed types (the others are `Triad`, `Derivation`, `FreeRank`); sealed by `pub(crate)` constructors in `uor-foundation`'s `enforcement`. No code outside `uor-foundation` can construct a `Datum` value directly; cross-crate construction goes through `uor-foundation`'s `mint_datum` mint primitive, which the architectural commitment in ADR-016 reserves for `prism`'s pipeline (constraint TC-02).
@@ -76,12 +76,6 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 
 | `enforcement`
 | A component within `uor-foundation` (section 5, Level 2). Contains the crate-internal `pub(crate)` constructors for the four UOR-domain sealed types (`Datum`, `Triad`, `Derivation`, `FreeRank`) and sub-modules `resolver`, `calibrations`, `transcendentals`, and `combinators` (UOR-domain composition only). The cross-crate construction surface for these four types is the separate `mint primitives` component. (Replay machinery relocated to `prism`'s `replay` component, since it produces `Certified` — which is sealed in `prism`.)
-
-| `FINGERPRINT_MAX_BYTES`
-| A constant in `uor-foundation` bounding the maximum width of a `ContentFingerprint`. The application author's selected `Hasher` MUST produce output no wider than this constant (section 8, Hashing Substrate Contract).
-
-| `FINGERPRINT_MIN_BYTES`
-| A constant in `uor-foundation` bounding the minimum width of a `ContentFingerprint`. The application author's selected `Hasher` MUST produce output no narrower than this constant (section 8, Hashing Substrate Contract).
 
 | `FreeRank`
 | A sealed type in `uor-foundation`. One of the four UOR-domain sealed types. Tracks the deficit of unresolved sites in the principal data path's partition algebra: the count of free sites that have not yet been closed by resolution. Decreases monotonically as resolution progresses through the pipeline stages. Constructed via the `mint_freerank` mint primitive.
@@ -102,7 +96,7 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | The runtime input the application author's executable processes. Host bytes enter the principal data path through `Grounding` and become a `Datum` (via `uor-foundation`'s `mint_datum` mint primitive).
 
 | `HostBounds`
-| A trait *defined in* `uor-foundation` parameterizing capacity bounds. One of the three substitution axes (section 2). The bound that any `HostBounds` impl MUST satisfy is declared by `prism`.
+| A trait *defined in* `uor-foundation` carrying every capacity bound that varies along the principal data path: the fingerprint output width range, the trace event-count ceiling, the algebraic-level bit-width ceiling, and any further capacity carried by sealed values. One of the three substitution axes (section 2). The architecture admits no capacity bound outside `HostBounds` (ADR-018). The bound that any `HostBounds` impl MUST satisfy is declared by `prism`. The default is `DefaultHostBounds`.
 
 | `HostTypes`
 | A trait *defined in* `uor-foundation` parameterizing the host environment's data representations. One of the three substitution axes (section 2). The default implementation is `DefaultHostTypes`. The bound that any `HostTypes` impl MUST satisfy is declared by `prism`.
@@ -184,9 +178,6 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 
 | `TraceEvent`
 | A data-definition type *defined in* `uor-foundation`'s `bridge::trace` component. The discriminated-union type whose variants record stage transitions along the principal data path. Each variant carries the data necessary for the verifier to confirm the corresponding transition was well-typed (section 8, Trace Wire Format).
-
-| `TRACE_MAX_EVENTS`
-| A constant in `uor-foundation` bounding the maximum number of `TraceEvent` values a `Trace` may contain. Traces with more events are not well-formed and are rejected by the verifier (section 8, Trace Wire Format).
 
 | `TRACE_REPLAY_FORMAT_VERSION`
 | A constant in `uor-foundation` carrying the version number of the trace wire format. Traces produced by `pipeline::run` carry this version in their `format_version` field; verifiers reject traces whose format version they do not recognize (section 8, Trace Wire Format).

@@ -79,7 +79,7 @@ This chapter records the architecturally significant decisions that shape Prism.
 
 *Status*: Accepted.
 
-*Context*: Prism has three substitution axes: `HostTypes` (host data representations), `HostBounds` (capacity bounds), `Hasher` (content-addressing function). Each axis must be substitutable by the application author, must not introduce runtime variation, and must be enforceable at compile time. Where each axis's contract is defined, where its bounds are declared, and where its implementation is selected determines whether these properties hold.
+*Context*: Prism has three substitution axes: `HostTypes` (host data representations), `HostBounds` (every capacity bound that varies along the principal data path: fingerprint output width range, trace event-count ceiling, the bit-width ceiling for algebraic levels, and any further capacity carried by sealed values), `Hasher` (content-addressing function). Each axis must be substitutable by the application author, must not introduce runtime variation, and must be enforceable at compile time. Where each axis's contract is defined, where its bounds are declared, and where its implementation is selected determines whether these properties hold.
 
 *Decision*: Each substitution axis is allocated across the three crates in a fixed three-position pattern:
 
@@ -115,7 +115,7 @@ This chapter records the architecturally significant decisions that shape Prism.
 
 *Consequences*: The certificate format is fixed across implementations. Two `Grounded<T>` values produced by the same author with different hasher selections produce different `ContentAddress` values, which prevents cross-hasher fingerprint collisions from being treated as equality. The format is forward-compatible by the same length-prefix discipline as the trace.
 
-*Rejected alternative*: Embedding the hasher identifier inside the `ContentFingerprint` rather than carrying it as a sibling field of `ContentAddress`. Rejected because the fingerprint's bit-width is variable within `[FINGERPRINT_MIN_BYTES, FINGERPRINT_MAX_BYTES]`; combining it with a fixed-width identifier in one byte sequence would either fix the fingerprint width (losing one substitution axis) or create an awkward variable-prefix encoding.
+*Rejected alternative*: Embedding the hasher identifier inside the `ContentFingerprint` rather than carrying it as a sibling field of `ContentAddress`. Rejected because the fingerprint's bit-width is variable within the byte-width range carried by the application's selected `HostBounds`; combining it with a fixed-width identifier in one byte sequence would either fix the fingerprint width (collapsing one substitution axis) or create an awkward variable-prefix encoding.
 
 === ADR-010 — Hashing substrate contract specifies determinism, fixed width, and idempotence under truncation
 
@@ -123,7 +123,7 @@ This chapter records the architecturally significant decisions that shape Prism.
 
 *Context*: `Hasher` is one of the three substitution axes. The contract any conforming `Hasher` impl must satisfy determines what kinds of hash functions can be substituted and what guarantees the foundation's content addressing carries.
 
-*Decision*: A conforming `Hasher` impl MUST satisfy four properties (specified in section 8): output is a fixed number of bytes within `[FINGERPRINT_MIN_BYTES, FINGERPRINT_MAX_BYTES]`; output is deterministic (no hidden state, no time, no randomness); the impl carries a `u32` identifier distinct from every other recognized impl; the impl is idempotent under truncation (truncating output to a prefix preserves a useful collision-resistance property at that width).
+*Decision*: A conforming `Hasher` impl MUST satisfy four properties (specified in section 8): output is a fixed number of bytes within the byte-width range carried by the application's selected `HostBounds`; output is deterministic (no hidden state, no time, no randomness); the impl carries a `u32` identifier distinct from every other recognized impl; the impl is idempotent under truncation (truncating output to a prefix preserves a useful collision-resistance property at that width).
 
 *Consequences*: BLAKE3, SHA-256, BLAKE2b, FNV-1a, and similar implementations can be `Hasher` impls if they satisfy these properties; cryptographic hash functions trivially do. The truncation-idempotence property allows the foundation to specify content fingerprints at the substituted width without requiring the hasher to know the width in advance, which simplifies the substitution.
 
@@ -234,3 +234,28 @@ The three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`) ar
 *Rejected alternative 1*: `prism` claims a dedicated IRI namespace (e.g., `urn:uor:prism:...`). Rejected because closure under `uor-foundation` (ADR-013) makes IRIs content-deterministic from constraints, not from a separate namespace; introducing a `prism` namespace would either duplicate the closure-derived addressing or break it.
 
 *Rejected alternative 2*: Specify the standard library catalog in the wiki. Rejected because the catalog is operational content — it grows as application domains surface needs — and pinning it in the wiki would force wiki revisions for every catalog addition. The wiki commits to canonicality; the catalog lives in `prism`'s crate documentation.
+
+=== ADR-018 — `HostBounds` capacity completeness
+
+*Status*: Accepted.
+
+*Context*: ADR-007 allocates `HostBounds` as one of three substitution axes and declares the axis's contract is what `prism` requires. The axis's purpose is to admit per-application variation in capacity bounds without runtime variation. For that purpose to be served, every capacity bound that varies along the principal data path must flow through `HostBounds`. A capacity bound that lives outside `HostBounds` (as a free-standing constant or a closed enum of foundation-controlled variants) collapses the substitution axis at that bound: the application cannot vary the bound, regardless of which `HostBounds` it selects. The architecture treats this as a defect, not a tradeoff.
+
+*Decision*: `HostBounds` carries every capacity bound that varies along the principal data path. The architectural surface admits no capacity bound outside `HostBounds`. Specifically:
+
+* Fingerprint output width range. The byte-width range any selected `Hasher` impl produces, the wire format encodes, and the verifier validates against, is carried by `HostBounds` as associated constants. No foundation-global constants establish the range.
+* Trace event-count ceiling. The maximum number of `TraceEvent` values a `Trace` may carry is carried by `HostBounds`. No foundation-global constant establishes the ceiling.
+* Algebraic level bit-width ceiling. The bit-width ceiling that bounds any algebraic level the principal data path computes against is carried by `HostBounds`. No foundation-global constant or closed enum of foundation-controlled level variants establishes the ceiling.
+* Any further capacity carried by sealed values along the principal data path. New capacity classes added in the future are added to `HostBounds`; they do not appear as free-standing items in the foundation's surface.
+
+Every signature in `prism`'s and `uor-foundation`'s public API that admits a value with a capacity-bounded width parameterizes that width through the application's selected `HostBounds`. `[u8; H::FINGERPRINT_MAX_BYTES]` (or its equivalent) is the canonical pattern; `[u8; FINGERPRINT_MAX_BYTES]` referring to a free-standing constant is non-conforming.
+
+*Consequences*: An application — for example, a Bitcoin Proof-of-Work consumer — that requires specific bit-widths (256-bit fingerprints, a specific algebraic level ceiling, a specific trace ceiling for its operational regime) selects those by providing a `HostBounds` impl that declares them. The principal data path, the seal regime, the trace wire format, the certificate wire format, and the replay surface are all monomorphized against that selection at the application's compile time. The resulting executable is a structure-preserving compile-time specialization of the abstract Prism architecture: every architectural property (TC-01 through TC-06) holds, and every capacity is fitted to the application's needs without runtime variation.
+
+The substrate's role is to define the `HostBounds` trait surface and to carry through the parameterization in every signature that touches a capacity-bounded value. The substrate provides `DefaultHostBounds` as a convenience for applications whose capacities match the default selection; applications with different capacity needs provide their own impl, which the bilateral compile-time UORassembly contract (TC-04) verifies against `prism`'s declared bounds.
+
+*Rejected alternative 1*: Foundation-global capacity constants declared once in `uor-foundation` and referenced by every signature. Rejected because this collapses the `HostBounds` substitution axis at those bounds: the application cannot vary the constant, the selected `HostBounds` does not control it, and applications with capacity needs outside the constant must either accept the foundation's choice or fork the substrate. ADR-007's guarantee that variation is substitutable does not hold under this alternative.
+
+*Rejected alternative 2*: A closed enum of foundation-controlled variants for bit-width selection (e.g., a discrete set of supported levels). Rejected because the enum's variant set is foundation-fixed: applications with bit-width needs not in the enum cannot express their capacity through any substitution axis. The substitution-axis discipline names the application as the locus of variation; a closed enum places the locus at the foundation.
+
+*Rejected alternative 3*: Per-application capacity bounds carried through a fourth substitution axis, leaving `HostBounds` to mean only "the present narrow set of capacities." Rejected because there is no principled distinction between "host bounds" and "other capacity bounds"; a fourth axis would duplicate `HostBounds`'s role and create an opaque allocation rule for which capacities go where. The principled position is that `HostBounds` is the carrier of every capacity, and the trait's associated-constant surface enumerates them.

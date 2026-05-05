@@ -199,9 +199,9 @@ This scenario satisfies the following normative properties:
 - No external system is contacted. The verification is entirely local.
 
 - The verification time scales with the trace size, not with the
-  original input size. A trace’s event count is bounded by
-  `TRACE_MAX_EVENTS`, so verification has a bounded upper time
-  complexity.
+  original input size. A trace’s event count is bounded by the trace
+  event-count ceiling carried by the application’s selected
+  `HostBounds`, so verification has a bounded upper time complexity.
 
 - The round-trip property holds: for every `Grounded<T>` value produced
   through Scenario 1 with hasher `H`, applying Scenario 2 to the trace
