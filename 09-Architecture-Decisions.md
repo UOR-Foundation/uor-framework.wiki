@@ -836,16 +836,24 @@ without re-deriving the result at every reference site.
 impls under the substitution-axis selections; its morphisms are typed
 compositions of `PrimitiveOp` discriminants and `Term::Application`
 constructions. The category supports a **signature endofunctor** F whose
-signature is `PrimitiveOp` + `` Term’s variants. `Term `` is F’s
-**initial algebra**: any well-typed term tree is an element of the free
-term language F generates from its signature. Initiality entails that
-for any F-algebra (any carrier with operations matching the signature),
-there is a **unique** F-algebra homomorphism from `Term` into that
-carrier — the **catamorphism** into the carrier. `pipeline::run` is the
-catamorphism into the runtime carrier; the replay surface is the dual
-**anamorphism** the trace witnesses; the four UOR-domain sealed types
-and the three Prism-mechanism sealed types are **fixed points** of the
-typed pipeline endofunctor. The categorical reading is normative: the
+signature is enriched: first-order algebraic constructors (one per
+`PrimitiveOp` discriminant; one per first-order `Term` variant —
+`Literal`, `Application`, `Lift`, `Project`), plus binding (`Variable`),
+case analysis (`Match`), explicit fixed-point (`Recurse`), explicit
+unfold (`Unfold`), and failure-promote (`Try`). `Term` is F’s **initial
+algebra** in this enriched sense: any well-typed term tree is an element
+of the free term language F generates from its enriched signature, and
+any carrier supporting the same enriched structure admits a unique
+structure-preserving map from `Term`. Initiality entails that for any
+such carrier (any carrier with operations matching the enriched
+signature), there is a **unique** structure-preserving map from `Term`
+into that carrier — the **catamorphism** into the carrier.
+`pipeline::run` is the catamorphism into the runtime carrier (carrier
+parameterized by the substitution axes; see **Consequences**); the
+replay surface is the dual **anamorphism** the trace witnesses; the four
+UOR-domain sealed types and the three Prism-mechanism sealed types are
+**fixed points** of the typed pipeline endofunctor (distinct from F; see
+section 8, Fixed Points). The categorical reading is normative: the
 architecture’s behavior is determined by the structure F + initial
 algebra + catamorphism, and any Prism implementation that admits a
 route, sealed-type construction, or trace replay outside this structure
@@ -865,6 +873,19 @@ than re-establishing them per reference. The vocabulary
 endofunctor, F-algebra, initial algebra, catamorphism, anamorphism,
 fixed point. None of these names a new runtime concern; each names a
 structure already present in the architecture.
+
+The carrier `pipeline::run` evaluates against is parameterized by the
+three substitution axes (`HostTypes`, `HostBounds`, `Hasher`; ADR-007,
+ADR-018). Initiality and uniqueness of the catamorphism hold **within
+each fixed choice of the three axes**: for a given
+`(HostTypes, HostBounds, Hasher)` selection, there is exactly one
+F-algebra homomorphism from `Term` to the corresponding carrier. Across
+selections, the carriers differ as an indexed family, and the
+architecture commits each application’s selection at the application’s
+compile time (TC-04). The categorical statement of ADR-018’s capacity
+completeness is that the indexing of carriers is total over `HostBounds`
+— every capacity-bounded width that varies along the principal data path
+is part of the index.
 
 The substrate-vs-implementor split (ADR-007’s three-position pattern)
 extends naturally: `uor-foundation` defines the signature endofunctor
@@ -886,11 +907,15 @@ stating it once as ADR-019 lets every later commitment cite it.
 **Rejected alternative 2**: State the categorical structure but apply it
 only to the term language, leaving the principal data path’s stage
 transitions and the sealed types' construction discipline outside the
-categorical reading. Rejected because the stage transitions ARE the
-iterated application of F (Datum → Triad → Derivation → FreeRank →
-Grounded is an endofunctor’s iteration to a fixed point) and the sealed
-types' construction discipline is exactly the categorical statement that
-the fixed-point inhabitants are the catamorphism’s images. A partial
+categorical reading. Rejected because the stage transitions are the
+structure of the **typed pipeline endofunctor** (Datum → Triad →
+Derivation → FreeRank → Grounded is its forward sequence; the seven
+sealed types are its fixed points) — distinct from F the signature
+endofunctor but structurally entangled with it: F structures the term
+language the catamorphism consumes, and the catamorphism’s image is the
+pipeline endofunctor’s fixed-point sequence. The sealed types'
+construction discipline is exactly the categorical statement that the
+fixed-point inhabitants are the catamorphism’s images. A partial
 categorical reading would leave the strongest statements (TC-02 sealing,
 TC-03 single-path) unmoored from the reading that gives them their
 precise meaning.
@@ -922,19 +947,50 @@ but not in the code.
 **Decision**: `prism` exposes a public trait `PrismModel` codifying the
 application author’s typed-iso contract. The trait carries three
 associated types — `Input`, `Output`, `Route` — and one method,
-`forward(input: Input) → Grounded<Output>`. `Input` and `Output` are
-`ConstrainedTypeShape` impls declared in foundation vocabulary. `Route`
-is the typed composition that maps `Input` to `Output`, expressed as a
-chain of `Term::Application` compositions over `PrimitiveOp`
-discriminants. The bound that any `Route` MUST satisfy is **closure
-under foundation vocabulary**: every node in the chain is a
-foundation-vocabulary item; no opaque imports. The bound is checked at
-the application’s compile time by UORassembly (TC-04, ADR-006); a
-`Route` that imports a function outside foundation vocabulary fails to
-compile with an unsatisfied bound. `forward` is the catamorphism into
+`forward(input: Input) → Result<Grounded<Output>, PipelineFailure>`
+(signature aligned with `` pipeline::run’s contract). `Input `` and
+`Output` are `ConstrainedTypeShape` impls declared in foundation
+vocabulary. `Route` is a type-level witness of the value-level term tree
+that maps `Input` to `Output`. The witness is emitted by a `prism`-side
+proc-macro (proposed name: `prism_model!`) from the application author’s
+syntactic Route declaration; the macro emits both the type-level witness
+(which the application’s `Route` associated type aliases) and the
+value-level `TermArena` slice `pipeline::run` consumes. The witness’s
+nodes range over the full `Term` enum (the nine variants in
+`foundation::enforcement::Term`); the value-level slice is the arena
+form `pipeline::run` traverses. The bound that any `Route` MUST satisfy
+is **closure under foundation vocabulary**, expressed at the type level
+by a marker trait `prism` declares (proposed name: `FoundationClosed`;
+the architect may settle on a different name). The route-emitting macro
+emits an impl of this trait for the witness it generates if and only if
+every node in the witnessed tree is a foundation-vocabulary item; a
+witness for a tree that imports a function outside foundation vocabulary
+receives no impl, and the application fails to compile with an
+unsatisfied bound on `Route`. The check is performed at the
+application’s compile time by UORassembly (TC-04, ADR-006). `forward` is
+the catamorphism into
 `` pipeline::run’s runtime carrier; the application author does not write `forward’s body — `prism ``
 derives it from the model’s `Route` declaration via initiality of `Term`
-(ADR-019).
+(ADR-019). The trait codifies a hylomorphism-with-verifiable-round-trip
+structure (catamorphism from `Input` to
+`Result<Grounded<Output>, PipelineFailure>`, recoverable anamorphism
+through the trace to `Certified<GroundingCertificate>`); it does not
+realize a standard categorical-optic shape, and the trait’s name derives
+from the implementation crate’s name, not from the categorical **Prism**
+optic.
+
+**Route’s level**: `Route` is exposed as an associated **type**, not a
+value-level constant. The associated-type form admits a trait-bound
+enforcement of closure under foundation vocabulary (the marker trait the
+route-emitting macro produces), which
+`` pipeline::run’s contract requires at the application’s compile time. A value-level alternative (e.g., `const ROUTE: &'static [Term] ``)
+is feasible but would require a separate `const fn` validator or build
+script to enforce closure, since Rust’s const-context evaluation does
+not admit trait-bound checks on values. The "type carries the proof,
+value carries the data" split — the type-level witness proves closure;
+the value-level arena carries the term tree — is the canonical Rust
+idiom for compile-time-checked structured data and is what this trait
+adopts.
 
 The framing exposed at the developer’s reading surface is **Real-Time
 Inference**: input features come in, types route them to output labels,
@@ -954,8 +1010,10 @@ operation under foundation vocabulary (the Route bound checks it);
 zero-cost runtime (the catamorphism is monomorphized at compile time per
 TC-01 and ADR-019); seal coverage of the output (the catamorphism’s
 image is `Grounded<Output>`, sealed via
-`` prism’s seal regime per TC-02 and ADR-011); a `Trace `` paired with
-the `Grounded<Output>` (the anamorphism’s witness object, per ADR-019);
+`` prism’s seal regime per TC-02 and ADR-011); a `Trace ``
+**recoverable** from the `Grounded<Output>` via `derivation().replay()`
+(the anamorphism’s witness object, per ADR-019; the trace is not
+returned alongside the catamorphism’s output but is reachable from it);
 and a `Certified<GroundingCertificate>` reachable from the trace via
 `prism-verify` (the round-trip property, per TC-05 and Scenario 2). The
 trait surfaces the categorical structure as a Rust contract; the type
