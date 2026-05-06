@@ -105,6 +105,20 @@ if [ -d "$IMAGES_DIR" ]; then
     find "$IMAGES_DIR" -maxdepth 1 -name '*.svg' | while read -r svg; do
         sed -i -E 's@<g[^>]*id="j_[0-9]+"[^>]*><g[^>]*id="v-[0-9]+"><text[^>]*><tspan[^>]*>(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), [A-Z][a-z]+ [0-9]+, [0-9]{4} at [0-9]+:[0-9]+ (AM|PM) [^<]+</tspan></text></g></g>@@g' "$svg"
     done
+
+    # Crop each SVG's viewBox to the actual content bounding box plus
+    # padding. Structurizr emits a fixed canvas per view (e.g.,
+    # 2000x2000 for the deployment views) regardless of how much room
+    # the autoLayout actually consumed; tightened layouts produce small
+    # content in the top-left corner of an oversized canvas, rendering
+    # as "jumbled boxes in the corner of the frame" on the wiki. The
+    # crop forces the SVG to size itself to what's actually drawn.
+    info "cropping SVG viewBoxes to content extent"
+    find "$IMAGES_DIR" -maxdepth 1 -name '*.svg' | while read -r svg; do
+        bundle exec ruby -r"$REPO_ROOT/scripts/lib/svg_crop" \
+            -e "SvgCrop.crop_file(ARGV[0])" "$svg" >/dev/null \
+            || { err "viewBox crop failed for $svg"; exit 1; }
+    done
 fi
 
 # ---- Phase 3 + 4: derive view keys from exported SVG filenames ---------
