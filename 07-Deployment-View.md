@@ -42,14 +42,24 @@ networked, or reachable from any other environment. In particular:
   (ADR-004) is external to all three environments. Prism does not
   specify it.
 
+Each environment is shown in its own deployment view below; the topology
+between them — the executable transiting from author to user, the trace
+flowing into verification — is the subject of the dynamic Distribute and
+Run scenario (chapter 6, scenario 4) and the prose above.
+
 <figure>
-<img src="images/c4-deployment-application.svg"
-alt="Deployment view: application execution" />
+<img src="images/c4-deployment-author-compilation.svg"
+alt="Deployment view: author’s compilation environment" />
 </figure>
 
 <figure>
-<img src="images/c4-deployment-verifier.svg"
-alt="Deployment view: verification" />
+<img src="images/c4-deployment-user-execution.svg"
+alt="Deployment view: user’s execution environment" />
+</figure>
+
+<figure>
+<img src="images/c4-deployment-user-verification.svg"
+alt="Deployment view: user’s verification environment" />
 </figure>
 
 ### Infrastructure motivation

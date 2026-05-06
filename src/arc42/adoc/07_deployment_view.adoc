@@ -31,9 +31,13 @@ The three environments are entirely distinct. No environment hosts a Prism-opera
 * The user's verification environment does not need to be reachable from the user's execution environment. The two MAY be the same machine or process; they MAY be different machines under the user's control; they MAY be different in time (verify days after running).
 * The distribution channel by which the executable reaches the user (ADR-004) is external to all three environments. Prism does not specify it.
 
-image::c4-deployment-application.svg[Deployment view: application execution, align="center"]
+Each environment is shown in its own deployment view below; the topology between them — the executable transiting from author to user, the trace flowing into verification — is the subject of the dynamic Distribute and Run scenario (chapter 6, scenario 4) and the prose above.
 
-image::c4-deployment-verifier.svg[Deployment view: verification, align="center"]
+image::c4-deployment-author-compilation.svg[Deployment view: author's compilation environment, align="center"]
+
+image::c4-deployment-user-execution.svg[Deployment view: user's execution environment, align="center"]
+
+image::c4-deployment-user-verification.svg[Deployment view: user's verification environment, align="center"]
 
 ==== Infrastructure motivation
 

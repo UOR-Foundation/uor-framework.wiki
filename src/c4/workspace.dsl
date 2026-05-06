@@ -226,7 +226,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             include *
             # Hub-and-spoke (1 system + 3 actors): left-to-right reads
             # cleanly with the system in the middle.
-            autoLayout lr 200 100
+            autoLayout
             description "Level 1: Prism in its system context. Three external actors: the application author, the application user, and the Rust toolchain."
         }
 
@@ -234,7 +234,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             include *
             # Three containers stacked top-to-bottom; tighter node sep
             # than the default 600 keeps the diagram from spreading.
-            autoLayout tb 250 150
+            autoLayout
             description "Level 2: Prism's three containers — uor-foundation, prism, prism-verify — and their relationships to the external actors and to each other."
         }
 
@@ -243,20 +243,20 @@ workspace "Prism" "Architecture specification of the Prism system" {
             # Densest component view (10 components + boundaries).
             # Top-bottom with tight rank/node separation fits within
             # the wiki page width without horizontal scrolling.
-            autoLayout tb 200 120
+            autoLayout
             description "Level 3: uor-foundation components — enforcement (4 UOR-domain sealed types), mint primitives (cross-crate construction surface), bridge (author traits + wire-format type definitions), kernel, primitives, user, and the three shape proc-macros + ShapeArgs parser (internal proc-macro sub-crate)."
         }
 
         component prism "c4-l3-sdk-components" {
             include *
-            autoLayout tb 200 150
+            autoLayout
             description "Level 3: prism components — pipeline runtime, seal regime (3 Prism-mechanism sealed types), replay (certify_from_trace), operation declaration vocabulary, standard type library, vocabulary re-exports from uor-foundation."
         }
 
         component prismVerify "c4-l3-verify-components" {
             include *
             # Sparse view (2 components); left-right fits the page.
-            autoLayout lr 200 100
+            autoLayout
             description "Level 3: prism-verify components — re-export of prism's certify_from_trace and re-exports of prism's Certified plus uor-foundation's wire-format types. A thin façade."
         }
 
@@ -267,7 +267,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             applicationAuthor -> prism "3. invokes pipeline::run"
             prism -> uorFoundation "4. calls mint primitives"
             prism -> applicationAuthor "5. returns (Grounded, Trace)"
-            autoLayout tb 220 150
+            autoLayout
         }
 
         dynamic prismSystem "c4-dynamic-trace-replay" {
@@ -276,7 +276,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             prismVerify -> prism "2. delegates to replay"
             prism -> prismVerify "3. returns Certified or ReplayError"
             prismVerify -> applicationUser "4. returns Certified or ReplayError"
-            autoLayout tb 220 150
+            autoLayout
         }
 
         dynamic prismSystem "c4-dynamic-uorassembly-enforcement" {
@@ -288,7 +288,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             prism -> applicationAuthor "5. macro expansions reach author"
             rustToolchain -> applicationAuthor "6. checks author against prism's surface"
             rustToolchain -> applicationAuthor "7. emits executable or halts"
-            autoLayout tb 220 150
+            autoLayout
         }
 
         dynamic * "c4-dynamic-distribute-and-run" {
@@ -296,22 +296,32 @@ workspace "Prism" "Architecture specification of the Prism system" {
             applicationAuthor -> applicationUser "publishes executable"
             applicationUser -> prismSystem "runs executable locally"
             prismSystem -> applicationUser "surfaces produced outputs"
-            autoLayout tb 220 150
+            autoLayout
         }
 
-        deployment * "Prism deployment topology" "c4-deployment-application" {
+        # One deployment view per environment. Structurizr's autoLayout
+        # cannot position multiple top-level deployment nodes within a
+        # single view (they anchor at the same coordinate and overlap),
+        # so each environment gets its own view. The author→user→
+        # verifier flow between environments is conveyed in chapter 7
+        # prose (and visually in the dynamic-distribute-and-run view).
+
+        deployment * "Prism deployment topology" "c4-deployment-author-compilation" {
             include authorCompilation
-            include userExecution
-            # Nested deployment-node hierarchy reads top-to-bottom.
-            autoLayout tb 220 150
-            description "Deployment view: how the application reaches the user. The author's compilation environment produces an executable that transits a distribution channel to the user's execution environment."
+            autoLayout
+            description "Deployment view: the application author's compilation environment. The Rust toolchain compiles the author's crate against uor-foundation and prism, emitting the application executable."
         }
 
-        deployment * "Prism deployment topology" "c4-deployment-verifier" {
+        deployment * "Prism deployment topology" "c4-deployment-user-execution" {
             include userExecution
+            autoLayout
+            description "Deployment view: the application user's execution environment. The compiled executable runs on the user's hardware, with prism's runtime + uor-foundation linked statically; runtime input/output is domain-specific."
+        }
+
+        deployment * "Prism deployment topology" "c4-deployment-user-verification" {
             include userVerification
-            autoLayout tb 220 150
-            description "Deployment view: how verification runs. The user's verification environment receives a trace from the user's execution environment (or any other source) and runs certify_from_trace locally."
+            autoLayout
+            description "Deployment view: the application user's verification environment. A verification executable imports prism-verify and invokes certify_from_trace against a Trace and the matching Hasher; runs locally with no service."
         }
 
         styles {
