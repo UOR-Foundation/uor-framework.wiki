@@ -339,12 +339,23 @@ workspace "Prism" "Architecture specification of the Prism system" {
                 color #ffffff
             }
             element "Deployment Node" {
-                background #ffffff
+                # Subtle off-white fill + dark stroke. Pure-white fill
+                # with the Structurizr-default faint stroke disappears
+                # against the wiki page background; this style keeps
+                # the deployment-node boundary visible while leaving
+                # the interior light enough that contained
+                # infrastructure nodes and container instances stay
+                # the visual focus.
+                background #fafafa
                 color #000000
+                stroke #1f2933
+                strokeWidth 4
             }
             element "Infrastructure Node" {
                 background #dddddd
                 color #000000
+                stroke #1f2933
+                strokeWidth 2
             }
             # In deployment views, every Container Instance otherwise
             # renders its parent Container's full description — a
