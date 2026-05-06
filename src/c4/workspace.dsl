@@ -52,14 +52,14 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Compile-time input parser for the shape macros. Validates the input form and extracts identifiers."
                 }
 
-                mintPrimitivesComp -> enforcementComp "Invokes crate-internal constructors of"
-                bridgeComp -> kernelComp "Builds on substitution-axis traits from"
-                bridgeComp -> primitivesComp "References PrimitiveOp discriminants from"
-                enforcementComp -> bridgeComp "References wire-format type definitions from"
-                userComp -> bridgeComp "Builds on author-implemented trait surface from"
-                productShapeMacro -> shapeArgsParser "Invokes for input parsing"
-                coproductShapeMacro -> shapeArgsParser "Invokes for input parsing"
-                cartesianProductShapeMacro -> shapeArgsParser "Invokes for input parsing"
+                mintPrimitivesComp -> enforcementComp "invokes"
+                bridgeComp -> kernelComp "uses"
+                bridgeComp -> primitivesComp "references"
+                enforcementComp -> bridgeComp "references"
+                userComp -> bridgeComp "builds on"
+                productShapeMacro -> shapeArgsParser "parses via"
+                coproductShapeMacro -> shapeArgsParser "parses via"
+                cartesianProductShapeMacro -> shapeArgsParser "parses via"
             }
 
             prism = container "prism" {
@@ -85,10 +85,10 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Re-exports of uor-foundation's type-declaration vocabulary (ConstrainedTypeShape, Grounding, HostTypes, HostBounds, Hasher, the shape proc-macros, the four UOR-domain sealed type definitions Datum/Triad/Derivation/FreeRank, the wire-format types) so application authors import only prism."
                 }
 
-                pipelineComp -> sealRegimeComp "constructs sealed types via"
-                pipelineComp -> vocabularyReExportsComp "references vocabulary via"
-                replayComp -> sealRegimeComp "constructs Certified via"
-                replayComp -> vocabularyReExportsComp "references types via"
+                pipelineComp -> sealRegimeComp "constructs via"
+                pipelineComp -> vocabularyReExportsComp "references"
+                replayComp -> sealRegimeComp "constructs via"
+                replayComp -> vocabularyReExportsComp "references"
                 operationDeclarationComp -> vocabularyReExportsComp "composes from"
                 standardTypeLibraryComp -> vocabularyReExportsComp "built from"
             }
@@ -106,8 +106,8 @@ workspace "Prism" "Architecture specification of the Prism system" {
             }
 
             prism -> uorFoundation "depends on"
-            prismVerify -> prism "re-exports from"
-            prismVerify -> uorFoundation "re-exports from"
+            prismVerify -> prism "re-exports"
+            prismVerify -> uorFoundation "re-exports"
 
             productShapeMacro -> bridgeComp "emits paths into"
             coproductShapeMacro -> bridgeComp "emits paths into"
@@ -116,39 +116,39 @@ workspace "Prism" "Architecture specification of the Prism system" {
             pipelineComp -> mintPrimitivesComp "calls"
             pipelineComp -> kernelComp "uses"
             pipelineComp -> primitivesComp "invokes"
-            vocabularyReExportsComp -> bridgeComp "re-exports from"
-            vocabularyReExportsComp -> enforcementComp "re-exports from"
-            vocabularyReExportsComp -> mintPrimitivesComp "re-exports from"
+            vocabularyReExportsComp -> bridgeComp "re-exports"
+            vocabularyReExportsComp -> enforcementComp "re-exports"
+            vocabularyReExportsComp -> mintPrimitivesComp "re-exports"
             certifyFromTraceReExportComp -> replayComp "re-export of"
-            reExportsComp -> sealRegimeComp "re-exports from"
-            reExportsComp -> bridgeComp "re-exports from"
+            reExportsComp -> sealRegimeComp "re-exports"
+            reExportsComp -> bridgeComp "re-exports"
         }
 
-        applicationAuthor -> prismSystem "imports + provides shapes, Grounding, axes, input"
-        prismSystem -> applicationAuthor "returns sealed outputs + traces"
+        applicationAuthor -> prismSystem "imports + provides"
+        prismSystem -> applicationAuthor "returns sealed outputs"
 
-        applicationUser -> prismSystem "submits Trace + Hasher"
-        prismSystem -> applicationUser "returns Certified or ReplayError"
+        applicationUser -> prismSystem "submits Trace"
+        prismSystem -> applicationUser "returns Certified"
 
         applicationAuthor -> rustToolchain "submits source"
         rustToolchain -> applicationAuthor "returns executable"
 
-        applicationUser -> rustToolchain "submits verifier source"
-        rustToolchain -> applicationUser "returns verifier executable"
+        applicationUser -> rustToolchain "submits source"
+        rustToolchain -> applicationUser "returns executable"
 
-        applicationAuthor -> prism "imports + writes against"
-        applicationAuthor -> prism "invokes pipeline::run"
-        applicationAuthor -> uorFoundation "invokes mint primitives"
-        prism -> applicationAuthor "returns sealed outputs + macro expansions"
-        prism -> uorFoundation "calls mint primitives"
+        applicationAuthor -> prism "imports"
+        applicationAuthor -> prism "invokes"
+        applicationAuthor -> uorFoundation "invokes"
+        prism -> applicationAuthor "returns sealed"
+        prism -> uorFoundation "mint primitives"
 
-        applicationUser -> prismVerify "submits Trace + Hasher"
-        prismVerify -> applicationUser "returns Certified or ReplayError"
+        applicationUser -> prismVerify "submits Trace"
+        prismVerify -> applicationUser "returns Certified"
 
         rustToolchain -> uorFoundation "compiles"
-        rustToolchain -> prism "compiles + checks bounds"
+        rustToolchain -> prism "compiles + checks"
 
-        applicationAuthor -> applicationUser "distributes executable (channel external to Prism)"
+        applicationAuthor -> applicationUser "distributes"
 
         deploymentEnvironment "Prism deployment topology" {
             authorCompilation = deploymentNode "Application Author's Compilation Environment" {
@@ -189,7 +189,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
 
                 executableInstance -> prismLinked "linked"
                 executableInstance -> uorFoundationLinked "linked"
-                executableInstance -> runtimeIO "reads/writes"
+                executableInstance -> runtimeIO "reads"
             }
 
             userVerification = deploymentNode "Application User's Verification Environment" {
@@ -260,42 +260,48 @@ workspace "Prism" "Architecture specification of the Prism system" {
             description "Level 3: prism-verify components — re-export of prism's certify_from_trace and re-exports of prism's Certified plus uor-foundation's wire-format types. A thin façade."
         }
 
+        # Dynamic-view labels: Structurizr auto-numbers each step (renders
+        # as "N: <label>"); the labels here drop a separate "N." prefix
+        # to avoid the "1: 1. ..." double-numbering. Labels are kept short
+        # so Structurizr's auto-sized label boxes contain them — the
+        # surrounding chapter prose carries the detail.
+
         dynamic prismSystem "c4-dynamic-principal-data-path" {
             description "Scenario 1: Principal Data Path Execution. The application author's compiled executable processes input through prism's pipeline::run; pipeline calls uor-foundation's mint primitives at the UOR-domain admission stages."
-            applicationAuthor -> uorFoundation "1. invokes Grounding; receives Datum"
-            applicationAuthor -> prism "2. invokes CompileUnitBuilder; receives Validated"
-            applicationAuthor -> prism "3. invokes pipeline::run"
-            prism -> uorFoundation "4. calls mint primitives"
-            prism -> applicationAuthor "5. returns (Grounded, Trace)"
+            applicationAuthor -> uorFoundation "invokes Grounding"
+            applicationAuthor -> prism "invokes builder"
+            applicationAuthor -> prism "invokes pipeline::run"
+            prism -> uorFoundation "mint primitives"
+            prism -> applicationAuthor "returns Grounded + Trace"
             autoLayout
         }
 
         dynamic prismSystem "c4-dynamic-trace-replay" {
             description "Scenario 2: Trace-Replay Verification. The application user invokes certify_from_trace through prism-verify; the implementation lives in prism's replay component."
-            applicationUser -> prismVerify "1. invokes certify_from_trace"
-            prismVerify -> prism "2. delegates to replay"
-            prism -> prismVerify "3. returns Certified or ReplayError"
-            prismVerify -> applicationUser "4. returns Certified or ReplayError"
+            applicationUser -> prismVerify "invokes certify_from_trace"
+            prismVerify -> prism "delegates to replay"
+            prism -> prismVerify "returns Certified"
+            prismVerify -> applicationUser "returns Certified"
             autoLayout
         }
 
         dynamic prismSystem "c4-dynamic-uorassembly-enforcement" {
             description "Scenario 3: Compile-Time UORassembly Enforcement. The Rust toolchain compiles the application author's source against prism; bilateral checks span uor-foundation/prism and prism/author."
-            applicationAuthor -> rustToolchain "1. invokes cargo build"
-            rustToolchain -> uorFoundation "2. compiles uor-foundation"
-            rustToolchain -> prism "3. compiles prism + checks bounds"
-            rustToolchain -> applicationAuthor "4. halts on bound failure"
-            prism -> applicationAuthor "5. macro expansions reach author"
-            rustToolchain -> applicationAuthor "6. checks author against prism's surface"
-            rustToolchain -> applicationAuthor "7. emits executable or halts"
+            applicationAuthor -> rustToolchain "invokes cargo build"
+            rustToolchain -> uorFoundation "compiles uor-foundation"
+            rustToolchain -> prism "compiles + checks bounds"
+            rustToolchain -> applicationAuthor "halts on bound failure"
+            prism -> applicationAuthor "macro expansions"
+            rustToolchain -> applicationAuthor "checks author"
+            rustToolchain -> applicationAuthor "emits executable"
             autoLayout
         }
 
         dynamic * "c4-dynamic-distribute-and-run" {
             description "Scenario 4: Distribute and Run. The executable transits a distribution channel from author to user; the user runs it locally."
             applicationAuthor -> applicationUser "publishes executable"
-            applicationUser -> prismSystem "runs executable locally"
-            prismSystem -> applicationUser "surfaces produced outputs"
+            applicationUser -> prismSystem "runs locally"
+            prismSystem -> applicationUser "surfaces outputs"
             autoLayout
         }
 
@@ -325,26 +331,52 @@ workspace "Prism" "Architecture specification of the Prism system" {
         }
 
         styles {
+            # Default font sizes (Structurizr's defaults are large enough
+            # that 24px description text overflows the auto-sized boxes
+            # the layout produces; the relationship-label default
+            # similarly overflows tight edge-label boxes). These per-tag
+            # overrides keep title text prominent while dropping the
+            # description and label fonts to sizes that fit the boxes
+            # Structurizr generates.
+            element "Element" {
+                fontSize 28
+            }
             element "Person" {
                 shape person
                 background #08427b
                 color #ffffff
+                fontSize 28
             }
             element "Software System" {
                 background #1168bd
                 color #ffffff
+                fontSize 28
             }
             element "Container" {
                 background #438dd5
                 color #ffffff
+                fontSize 26
             }
             element "Component" {
                 background #85bbf0
                 color #000000
+                fontSize 24
             }
             element "External" {
                 background #999999
                 color #ffffff
+            }
+            relationship "Relationship" {
+                # Structurizr's rect-sizing algorithm undersizes the
+                # bounding box for relationship labels: at 18px even
+                # short two-word labels like "mint primitives" overflow
+                # the auto-sized box's right edge. 14px keeps short
+                # labels (≤18 chars) inside the box; longer labels
+                # need to be re-authored shorter at the source. width
+                # 300 still helps wider boxes Structurizr sizes for
+                # longer labels.
+                fontSize 14
+                width 300
             }
             element "Deployment Node" {
                 # Subtle off-white fill + dark stroke. Pure-white fill
