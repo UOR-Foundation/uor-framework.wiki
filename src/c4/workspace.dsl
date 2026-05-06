@@ -85,12 +85,12 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Re-exports of uor-foundation's type-declaration vocabulary (ConstrainedTypeShape, Grounding, HostTypes, HostBounds, Hasher, the shape proc-macros, the four UOR-domain sealed type definitions Datum/Triad/Derivation/FreeRank, the wire-format types) so application authors import only prism."
                 }
 
-                pipelineComp -> sealRegimeComp "Invokes crate-internal constructors of (for Validated, Grounded, Certified)"
-                pipelineComp -> vocabularyReExportsComp "References ConstrainedTypeShape, Grounding through"
-                replayComp -> sealRegimeComp "Constructs Certified through"
-                replayComp -> vocabularyReExportsComp "References Trace, Certificate, Hasher through"
-                operationDeclarationComp -> vocabularyReExportsComp "Composes PrimitiveOp discriminants from"
-                standardTypeLibraryComp -> vocabularyReExportsComp "Built from"
+                pipelineComp -> sealRegimeComp "constructs sealed types via"
+                pipelineComp -> vocabularyReExportsComp "references vocabulary via"
+                replayComp -> sealRegimeComp "constructs Certified via"
+                replayComp -> vocabularyReExportsComp "references types via"
+                operationDeclarationComp -> vocabularyReExportsComp "composes from"
+                standardTypeLibraryComp -> vocabularyReExportsComp "built from"
             }
 
             prismVerify = container "prism-verify" {
@@ -105,50 +105,50 @@ workspace "Prism" "Architecture specification of the Prism system" {
                 }
             }
 
-            prism -> uorFoundation "Declares bounds against; consumes type-declaration vocabulary, mint primitives, and wire-format type definitions from"
-            prismVerify -> prism "Re-exports certify_from_trace and Certified from"
-            prismVerify -> uorFoundation "Re-exports wire-format type definitions from"
+            prism -> uorFoundation "depends on"
+            prismVerify -> prism "re-exports from"
+            prismVerify -> uorFoundation "re-exports from"
 
-            productShapeMacro -> bridgeComp "Emits absolute-path references into"
-            coproductShapeMacro -> bridgeComp "Emits absolute-path references into"
-            cartesianProductShapeMacro -> bridgeComp "Emits absolute-path references into"
+            productShapeMacro -> bridgeComp "emits paths into"
+            coproductShapeMacro -> bridgeComp "emits paths into"
+            cartesianProductShapeMacro -> bridgeComp "emits paths into"
 
-            pipelineComp -> mintPrimitivesComp "Calls (for Datum, Triad, Derivation, FreeRank construction)"
-            pipelineComp -> kernelComp "Uses substitution-axis traits and algebras from"
-            pipelineComp -> primitivesComp "Invokes primitive operations from"
-            vocabularyReExportsComp -> bridgeComp "Re-exports type-declaration vocabulary from"
-            vocabularyReExportsComp -> enforcementComp "Re-exports UOR-domain sealed type definitions from"
-            vocabularyReExportsComp -> mintPrimitivesComp "Re-exports mint primitives from"
-            certifyFromTraceReExportComp -> replayComp "Re-export of"
-            reExportsComp -> sealRegimeComp "Re-exports Certified from"
-            reExportsComp -> bridgeComp "Re-exports wire-format types from"
+            pipelineComp -> mintPrimitivesComp "calls"
+            pipelineComp -> kernelComp "uses"
+            pipelineComp -> primitivesComp "invokes"
+            vocabularyReExportsComp -> bridgeComp "re-exports from"
+            vocabularyReExportsComp -> enforcementComp "re-exports from"
+            vocabularyReExportsComp -> mintPrimitivesComp "re-exports from"
+            certifyFromTraceReExportComp -> replayComp "re-export of"
+            reExportsComp -> sealRegimeComp "re-exports from"
+            reExportsComp -> bridgeComp "re-exports from"
         }
 
-        applicationAuthor -> prismSystem "Imports prism; provides ConstrainedTypeShape declarations, Grounding impls, HostTypes / HostBounds / Hasher selections, and runtime input"
-        prismSystem -> applicationAuthor "Returns sealed pipeline outputs (Validated, Grounded, Certified, Triad, Derivation, FreeRank, Datum), Trace values, and typed impossibility witnesses"
+        applicationAuthor -> prismSystem "imports + provides shapes, Grounding, axes, input"
+        prismSystem -> applicationAuthor "returns sealed outputs + traces"
 
-        applicationUser -> prismSystem "Provides Trace and matching Hasher selection identifier"
-        prismSystem -> applicationUser "Returns Certified<GroundingCertificate> on successful replay, or typed ReplayError"
+        applicationUser -> prismSystem "submits Trace + Hasher"
+        prismSystem -> applicationUser "returns Certified or ReplayError"
 
-        applicationAuthor -> rustToolchain "Submits Rust source for compilation"
-        rustToolchain -> applicationAuthor "Returns compiled WASM or native executable"
+        applicationAuthor -> rustToolchain "submits source"
+        rustToolchain -> applicationAuthor "returns executable"
 
-        applicationUser -> rustToolchain "Submits Rust verification source for compilation"
-        rustToolchain -> applicationUser "Returns compiled verification executable"
+        applicationUser -> rustToolchain "submits verifier source"
+        rustToolchain -> applicationUser "returns verifier executable"
 
-        applicationAuthor -> prism "Imports; writes ConstrainedTypeShape declarations, Grounding impls, and substitution-axis selections against (prism re-exports uor-foundation's vocabulary)"
-        applicationAuthor -> prism "Indirectly invokes pipeline::run from compiled executable; receives sealed outputs and Trace values from"
-        applicationAuthor -> uorFoundation "Indirectly invokes mint primitives from compiled executable (via the author's Grounding impl, before pipeline entry)"
-        prism -> applicationAuthor "Returns sealed outputs (Grounded<T>, Trace, Certified<GroundingCertificate>) at runtime; macro expansions reach author's crate through prism's vocabulary re-exports of uor-foundation's internal proc-macro sub-crate at compile time"
-        prism -> uorFoundation "Calls mint primitives at the Datum/Triad/Derivation/FreeRank admission stages of pipeline::run"
+        applicationAuthor -> prism "imports + writes against"
+        applicationAuthor -> prism "invokes pipeline::run"
+        applicationAuthor -> uorFoundation "invokes mint primitives"
+        prism -> applicationAuthor "returns sealed outputs + macro expansions"
+        prism -> uorFoundation "calls mint primitives"
 
-        applicationUser -> prismVerify "Imports; submits Trace and Hasher to; receives Certified<GroundingCertificate> or ReplayError from"
-        prismVerify -> applicationUser "Returns Certified<GroundingCertificate> or ReplayError at runtime"
+        applicationUser -> prismVerify "submits Trace + Hasher"
+        prismVerify -> applicationUser "returns Certified or ReplayError"
 
-        rustToolchain -> uorFoundation "Compiles; publishes surface to dependents"
-        rustToolchain -> prism "Compiles against uor-foundation; checks bounds (foundation-side UORassembly enforcement)"
+        rustToolchain -> uorFoundation "compiles"
+        rustToolchain -> prism "compiles + checks bounds"
 
-        applicationAuthor -> applicationUser "Distributes compiled executable through a channel of the author's choosing (Prism does not participate)"
+        applicationAuthor -> applicationUser "distributes executable (channel external to Prism)"
 
         deploymentEnvironment "Prism deployment topology" {
             authorCompilation = deploymentNode "Application Author's Compilation Environment" {
@@ -168,10 +168,10 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     technology "WASM or native binary"
                 }
 
-                rustToolchainInstance -> authorCrateSource "Compiles"
-                rustToolchainInstance -> uorFoundationDep "Compiles"
-                rustToolchainInstance -> prismDep "Compiles against uor-foundation"
-                rustToolchainInstance -> outputExecutable "Emits"
+                rustToolchainInstance -> authorCrateSource "compiles"
+                rustToolchainInstance -> uorFoundationDep "compiles"
+                rustToolchainInstance -> prismDep "compiles"
+                rustToolchainInstance -> outputExecutable "emits"
             }
 
             userExecution = deploymentNode "Application User's Execution Environment" {
@@ -187,9 +187,9 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Domain-specific input the user provides; sealed values, traces, certificates the executable produces."
                 }
 
-                executableInstance -> prismLinked "Linked statically against; invokes pipeline::run"
-                executableInstance -> uorFoundationLinked "Linked statically against; pipeline calls mint primitives in"
-                executableInstance -> runtimeIO "Reads / writes"
+                executableInstance -> prismLinked "linked"
+                executableInstance -> uorFoundationLinked "linked"
+                executableInstance -> runtimeIO "reads/writes"
             }
 
             userVerification = deploymentNode "Application User's Verification Environment" {
@@ -209,15 +209,15 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "The Trace value being verified, deserialized from the wire format."
                 }
 
-                verificationExecutable -> prismVerifyLinked "Imports; invokes certify_from_trace re-export"
-                verificationExecutable -> prismLinkedInVerify "Linked statically against (prism-verify re-exports certify_from_trace from)"
-                verificationExecutable -> uorFoundationVerifyLinked "Linked statically against (prism-verify re-exports wire-format types from)"
-                verificationExecutable -> hasherInstance "Provides to verifier for identifier match"
-                verificationExecutable -> traceInput "Verifies"
+                verificationExecutable -> prismVerifyLinked "imports + invokes"
+                verificationExecutable -> prismLinkedInVerify "linked"
+                verificationExecutable -> uorFoundationVerifyLinked "linked"
+                verificationExecutable -> hasherInstance "uses"
+                verificationExecutable -> traceInput "verifies"
             }
 
-            authorCompilation -> userExecution "Distributes executable (channel external to Prism)"
-            userExecution -> userVerification "Optionally produces traces verified locally"
+            authorCompilation -> userExecution "distributes executable"
+            userExecution -> userVerification "produces traces"
         }
     }
 
@@ -262,42 +262,40 @@ workspace "Prism" "Architecture specification of the Prism system" {
 
         dynamic prismSystem "c4-dynamic-principal-data-path" {
             description "Scenario 1: Principal Data Path Execution. The application author's compiled executable processes input through prism's pipeline::run; pipeline calls uor-foundation's mint primitives at the UOR-domain admission stages."
-            applicationAuthor -> uorFoundation "1. Invokes Grounding impl on host bytes; receives Datum via uor-foundation's mint_datum primitive (or impossibility witness)"
-            applicationAuthor -> prism "2. Invokes CompileUnitBuilder (prism vocabulary); receives Validated<CompileUnit, Phase>"
-            applicationAuthor -> prism "3. Invokes pipeline::run with Validated and (HostTypes, HostBounds, Hasher)"
-            prism -> uorFoundation "4. Pipeline calls uor-foundation's mint primitives at the Datum/Triad/Derivation/FreeRank admission stages"
-            prism -> applicationAuthor "5. Returns (Grounded<T>, Trace); Hasher invoked exactly once at certificate emission"
-            # Sequence flow reads top-to-bottom; tighten node separation
-            # so the per-step labels stay legible.
+            applicationAuthor -> uorFoundation "1. invokes Grounding; receives Datum"
+            applicationAuthor -> prism "2. invokes CompileUnitBuilder; receives Validated"
+            applicationAuthor -> prism "3. invokes pipeline::run"
+            prism -> uorFoundation "4. calls mint primitives"
+            prism -> applicationAuthor "5. returns (Grounded, Trace)"
             autoLayout tb 220 150
         }
 
         dynamic prismSystem "c4-dynamic-trace-replay" {
             description "Scenario 2: Trace-Replay Verification. The application user invokes certify_from_trace through prism-verify; the implementation lives in prism's replay component."
-            applicationUser -> prismVerify "1. Invokes certify_from_trace(trace, hasher_instance) (re-exported entry point)"
-            prismVerify -> prism "2. Delegates to prism's replay implementation; reads wire-format definitions (Trace, TraceEvent, Certificate, Hasher) from uor-foundation"
-            prism -> prismVerify "3. Returns Certified<GroundingCertificate> or ReplayError (no Hasher invoked, no decider invoked)"
-            prismVerify -> applicationUser "4. Returns Certified<GroundingCertificate> or ReplayError"
+            applicationUser -> prismVerify "1. invokes certify_from_trace"
+            prismVerify -> prism "2. delegates to replay"
+            prism -> prismVerify "3. returns Certified or ReplayError"
+            prismVerify -> applicationUser "4. returns Certified or ReplayError"
             autoLayout tb 220 150
         }
 
         dynamic prismSystem "c4-dynamic-uorassembly-enforcement" {
             description "Scenario 3: Compile-Time UORassembly Enforcement. The Rust toolchain compiles the application author's source against prism; bilateral checks span uor-foundation/prism and prism/author."
-            applicationAuthor -> rustToolchain "1. Invokes cargo build on author's crate"
-            rustToolchain -> uorFoundation "2. Compiles uor-foundation; publishes its surface"
-            rustToolchain -> prism "3. Compiles prism against uor-foundation; checks each bound (foundation-side enforcement)"
-            rustToolchain -> applicationAuthor "4. Halts with type error if uor-foundation does not satisfy prism's bounds"
-            prism -> applicationAuthor "5. Macro expansions reach the author's crate through prism's vocabulary re-exports of uor-foundation's internal proc-macro sub-crate; emissions still use absolute paths into uor-foundation"
-            rustToolchain -> applicationAuthor "6. Checks author's impls and selections against prism's exposed surface (author-side enforcement)"
-            rustToolchain -> applicationAuthor "7. Emits compiled executable on success (containing prism's pipeline runtime as compiled code; no UORassembly enforcement code), or halts with type error pointing at violated UORassembly clause"
+            applicationAuthor -> rustToolchain "1. invokes cargo build"
+            rustToolchain -> uorFoundation "2. compiles uor-foundation"
+            rustToolchain -> prism "3. compiles prism + checks bounds"
+            rustToolchain -> applicationAuthor "4. halts on bound failure"
+            prism -> applicationAuthor "5. macro expansions reach author"
+            rustToolchain -> applicationAuthor "6. checks author against prism's surface"
+            rustToolchain -> applicationAuthor "7. emits executable or halts"
             autoLayout tb 220 150
         }
 
         dynamic * "c4-dynamic-distribute-and-run" {
             description "Scenario 4: Distribute and Run. The executable transits a distribution channel from author to user; the user runs it locally."
-            applicationAuthor -> applicationUser "Publishes executable to distribution channel of author's choosing (Prism does not participate)"
-            applicationUser -> prismSystem "Runs executable on local hardware; executable performs Scenario 1 internally"
-            prismSystem -> applicationUser "Application's domain logic surfaces produced (Grounded<T>, Trace) per its own UI"
+            applicationAuthor -> applicationUser "publishes executable"
+            applicationUser -> prismSystem "runs executable locally"
+            prismSystem -> applicationUser "surfaces produced outputs"
             autoLayout tb 220 150
         }
 

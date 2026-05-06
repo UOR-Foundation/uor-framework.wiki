@@ -91,19 +91,22 @@ if [ -d "$IMAGES_DIR" ]; then
     info "post-processing exported SVGs"
     find "$IMAGES_DIR" -maxdepth 1 -name '*-key.svg' -delete
 
-    # Strip the structurizr-injected timestamp footer. The whole block
-    # is on a single line in structurizr's SVG output and looks like:
+    # Strip the structurizr-injected metadata footer (timestamp, title,
+    # and description). All three live in the same shape:
     #
-    #   <g id="j_87" transform="..."><g id="v-896"><text ...><tspan ...>
-    #     Tuesday, May 5, 2026 at 6:16 PM Coordinated Universal Time
-    #   </tspan></text></g></g>
+    #   <g id="j_87" transform="..."><g id="v-896"><text ...font-size="X">
+    #     <tspan ...>TEXT</tspan></text></g></g>
     #
-    # The inner tspan's date pattern is the discriminator (the diagram
-    # title and description live in identically-shaped wrappers but
-    # don't match the date). Removing the OUTER <g id="j_..."> wrapper
-    # keeps the SVG well-formed (no orphan empty <g>s).
+    # font-size 24px is the description (prose, multi-line — also the
+    # timestamp; same font); font-size 36px is the title. Diagram nodes
+    # use different font sizes (33.6px for deployment-node titles,
+    # 16.8px for technology labels, 14px for relationship labels).
+    # The metadata sits at the bottom of structurizr's original canvas
+    # regardless of content extent, so it produces wasted vertical
+    # space when autoLayout has compacted the diagram. Strip all three
+    # blocks; the chapter prose already carries title and description.
     find "$IMAGES_DIR" -maxdepth 1 -name '*.svg' | while read -r svg; do
-        sed -i -E 's@<g[^>]*id="j_[0-9]+"[^>]*><g[^>]*id="v-[0-9]+"><text[^>]*><tspan[^>]*>(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), [A-Z][a-z]+ [0-9]+, [0-9]{4} at [0-9]+:[0-9]+ (AM|PM) [^<]+</tspan></text></g></g>@@g' "$svg"
+        sed -i -E 's@<g[^>]*id="j_[0-9]+"[^>]*><g[^>]*id="v-[0-9]+"><text[^>]*font-size="(24px|36px)"[^>]*><tspan[^>]*>[^<]+</tspan></text></g></g>@@g' "$svg"
     done
 
     # Crop each SVG's viewBox to the actual content bounding box plus
