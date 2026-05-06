@@ -286,6 +286,73 @@ Why a `pub` mint primitive rather than `pub(crate)` plus a friend-module re-expo
 
 This contrasts with the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`), which are sealed in `prism` itself. For those, the constructors are `pub(crate)` to `prism` and there is no cross-crate construction surface — `prism`'s pipeline and replay are the *only* callers because they are the only code in `prism` that needs to construct these types. No architectural commitment beyond Rust's visibility is required for that group; the cross-crate commitment is needed only for the UOR-domain four.
 
+=== Foundation as a Signature Category
+
+The architectural commitments stated separately as Closure Under uor-foundation (ADR-013), Operation Declaration as composition of `PrimitiveOp` discriminants, and the principal data path's stage transitions admit a single, more compact reading: `uor-foundation` is the *signature category* of Prism's vocabulary. This subsection states the categorical structure explicitly. The reading is normative because the user-facing surface (`PrismModel`, the next subsection) takes the structure as its precondition.
+
+==== Signature Endofunctor
+
+Take the category whose objects are foundation-typed shapes — `ConstrainedTypeShape` impls under the substitution-axis selections — and whose morphisms are typed routes: compositions of `PrimitiveOp` discriminants and `Term::Application` constructions that map one shape's site structure into another's. Algebraic closure (ADR-013) is the categorical statement that this category is closed under composition: every morphism factors entirely within the category, with no escape to opaque imports. The *signature endofunctor* F is the self-map this category supports: it takes a shape to a shape and a route to a route, preserving identities and composition.
+
+F's signature is read off the foundation primitives. Each `PrimitiveOp` discriminant — the dihedral generators `Neg`, `Bnot`, `Succ`, `Pred`, `Add`, `Sub`, `Mul`, `Xor`, `And`, `Or` — contributes a constructor to F's signature; each `Term` variant — `Literal`, `Application`, and the others — contributes a node shape. F's signature is closed exactly when the primitive set is closed (TC-01, ADR-013); these are not two properties but one.
+
+==== Initial Algebra
+
+`Term` is the *initial algebra* of F. Concretely: any well-typed `Term` tree is an element of F's free term language, generated from the signature constructors by application. The initiality property states that for any F-algebra (any carrier with operations matching F's signature), there is a *unique* F-algebra homomorphism from `Term` into that carrier. This unique homomorphism is what compiles a foundation-vocabulary expression into machine code, into a verifier's structural-validation walk, into a `ContentFingerprint`, or into any other interpretation of the term tree. The tree itself is independent of any interpretation; the interpretations are the algebras.
+
+==== Catamorphism (`pipeline::run`)
+
+`pipeline::run` is the *catamorphism* into the runtime carrier: the unique F-algebra homomorphism from a `Validated<CompileUnit, FinalPhase>` (whose `root_term` is an element of `Term`) to the runtime value (a `Grounded<T>` paired with a `Trace`). Initiality discharges existence and uniqueness simultaneously: existence because every `Term` admits exactly one homomorphism to any given F-algebra; uniqueness because that homomorphism is determined entirely by the term's structure and the algebra's operations. There is no extra-algebraic content in the pipeline's behavior, which is the categorical statement of TC-03 (the principal data path is exercised exactly once, with no alternate path producing a `Grounded<T>`).
+
+==== Anamorphism (Replay)
+
+The replay surface — `prism`'s `replay` component re-exported through `prism-verify` — is the *anamorphism* dual to the catamorphism: the unique morphism from the runtime carrier back into the term language, walking the trace's typed derivation. The trace is the witness *of the anamorphism*: it records the structural steps the catamorphism took, and the anamorphism walks them in reverse to construct a `Certified<GroundingCertificate>` without re-evaluating the deciders (TC-05). The catamorphism + anamorphism pair makes a prism application a categorical *prism* (the optic): an iso between an input feature shape and an output label shape, with the trace as the witness object the iso projects through.
+
+==== Fixed Points
+
+The four UOR-domain sealed types (`Datum`, `Triad`, `Derivation`, `FreeRank`) and the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`) are *fixed points* of the typed pipeline endofunctor — least fixed points (`μF`) for stage outputs that admit construction, greatest fixed points (`νF`) where co-induction over the trace structure applies. Sealing (TC-02, ADR-011) is the type-system enforcement that no path other than the catamorphism reaches these fixed points: their constructors are `pub(crate)`; only the unique homomorphism produces them. The architectural commitment "sealed values arise only along the principal data path" is the categorical statement that the sealed types' fixed-point inhabitants are exactly the catamorphism's images.
+
+==== Why This Reading Matters
+
+The categorical reading is not decorative. It is the structure that lets the compiler discharge a Prism application into hardware-speed code without a runtime layer. Specifically: closure under foundation vocabulary (ADR-013) is the precondition that makes F's signature complete; completeness lets the compiler generate the catamorphism's image entirely at the application's compile time (TC-04, UORassembly), with no runtime indirection through opaque imports. TC-01 (zero-cost runtime) is then the *consequence* of the categorical structure, not an independent property. The wiki has historically stated TC-01 and ADR-013 as separate commitments; the signature-category reading shows they are two halves of the same theorem (ADR-019).
+
+=== PrismModel
+
+`PrismModel` is `prism`'s user-facing surface for declaring an application as a typed iso between input features and output labels. It is the developer's contract for the structure described by the signature-category reading above; it surfaces the categorical content in vocabulary a developer can act on without learning the underlying mathematics.
+
+==== Contract
+
+A `PrismModel` declaration carries three associated types and one method:
+
+[cols="1,3"]
+|===
+| Member | Role
+
+| `Input`
+| The shape of the application's input features. A `ConstrainedTypeShape` impl declared in foundation vocabulary; the application author authors this shape (or chooses one from `prism`'s standard library). Site structure is finite and substitution-axis-parameterized.
+
+| `Output`
+| The shape of the application's output labels. A `ConstrainedTypeShape` impl declared in foundation vocabulary. Site structure is finite and substitution-axis-parameterized.
+
+| `Route`
+| The typed composition that maps `Input` to `Output`. An F-algebra over the signature endofunctor, expressed as a chain of `Term::Application` compositions over `PrimitiveOp` discriminants. The bound that any `Route` satisfies is *closure under foundation vocabulary*: every node in the chain is a foundation-vocabulary item; no opaque imports.
+
+| `forward(input: Input) -> Grounded<Output>`
+| The inference: the unique homomorphism from `Input` to `Grounded<Output>` induced by `Route`. Implemented by `prism::pipeline::run` against the model's term tree. The author does not write `forward`'s body; it is generated by the catamorphism.
+|===
+
+==== Compilation as Monomorphism
+
+When the application author selects concrete types for `Input`, `Output`, and `Route`, the Rust toolchain monomorphizes `forward` into a single concrete machine-code form for the triple. The monomorphization is *complete* — no late-binding, no trait-object dispatch, no runtime indirection — because `Route`'s closure bound is checked at the application's compile time (TC-04, UORassembly): a `Route` that imports a function outside foundation vocabulary fails to compile with an unsatisfied bound. This is the precise sense in which "a compiled prism application is a monomorphism": it is the unique map induced by the initial F-algebra into the target machine-code carrier, and unique-induced maps are mono in any category where the carrier is an embedding.
+
+==== Real-Time Inference
+
+The framing the developer reads is: "input features come in; types route them to output labels; the pipeline is the route's compiled form; runtime cost is the cost of executing the route." The framing the architecture supports is: "every step is a foundation-vocabulary morphism; the route is an F-algebra homomorphism; the compilation is the unique map induced by initiality; the runtime form is monomorphized native code." The two framings are the same statement at two levels of abstraction. *Real-time inference* names the operational behavior — features arrive at runtime, the route runs at hardware speed, output labels are sealed `Grounded` values — without requiring the developer to learn the categorical vocabulary; the categorical vocabulary is the foundation chapter's content.
+
+==== Replay Side
+
+A `PrismModel` produces both a `Grounded<Output>` and a `Trace`. The trace is the witness of the catamorphism — the typed derivation steps that produced the output. The application user (or any third party) takes the trace through `prism-verify`'s `certify_from_trace` to obtain a `Certified<GroundingCertificate>` (TC-05, Scenario 2). This is the anamorphism direction of the iso: the trace lets a verifier reconstruct the certificate without invoking the application author's deciders or any cryptographic hasher beyond identifier matching. The model + trace pair is what makes the application a categorical prism rather than just a function: both directions of the iso are witnessed.
+
 // ----------------------------------------------------------------------------
 // The three H2 sections below are retained from the arc42 upstream chapter as
 // placeholder headings to satisfy V1's structural-superset check. The actual

@@ -14,6 +14,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | Application user
 | A person who runs the application author's executable on local hardware and, optionally, verifies its produced outputs locally by invoking `prism-verify`. May be the same person as the application author. One of the three external actors at Prism's Level 1 system boundary (section 3).
 
+| Anamorphism
+| The unique morphism *into* a final coalgebra of an endofunctor — categorically dual to the catamorphism. In Prism, the replay surface (`certify_from_trace`) is the anamorphism dual to `pipeline::run`'s catamorphism: it walks the trace's typed derivation steps to reconstruct a `Certified<GroundingCertificate>` without re-evaluating the application author's deciders (section 8, Foundation as a Signature Category; ADR-019; constraint TC-05).
+
 | `bridge`
 | A component within `uor-foundation` (section 5, Level 2). Hosts the author-implemented trait surface (`ConstrainedTypeShape`, `Grounding`, the observable surface) and the wire-format type definitions (certificate types, trace types, resolver façades). The wire-format type definitions are data definitions consumed by `prism` (which produces values of these types) and `prism-verify` (which re-exports them for the user).
 
@@ -25,6 +28,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 
 | `CartesianProductShape`
 | A marker trait *defined in* `uor-foundation` whose implementations identify types as Cartesian-partition products `A ⊠ B`. Emitted by the `cartesian_product_shape!` proc-macro in `uor-foundation`'s internal proc-macro sub-crate; emissions land in author crates.
+
+| Catamorphism
+| The unique F-algebra homomorphism *from* an initial algebra of an endofunctor F into any other F-algebra. In Prism, `pipeline::run` is the catamorphism into the runtime carrier: the unique map from `Term` (F's initial algebra) to a `Grounded<T>` paired with a `Trace`, induced by initiality and determined entirely by the term's structure and the runtime carrier's operations (section 8, Foundation as a Signature Category; ADR-019).
 
 | `Certificate`
 | A data-definition type *defined in* `uor-foundation`'s `bridge::cert` component representing a certificate value. Wraps `CertificateKind` and a sequence of `ContentAddress` references. Sealed inside `Certified<C>` (which is itself sealed in `prism`). Re-exported by `prism-verify` for the application user.
@@ -77,6 +83,12 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | `enforcement`
 | A component within `uor-foundation` (section 5, Level 2). Contains the crate-internal `pub(crate)` constructors for the four UOR-domain sealed types (`Datum`, `Triad`, `Derivation`, `FreeRank`) and sub-modules `resolver`, `calibrations`, `transcendentals`, and `combinators` (UOR-domain composition only). The cross-crate construction surface for these four types is the separate `mint primitives` component. (Replay machinery relocated to `prism`'s `replay` component, since it produces `Certified` — which is sealed in `prism`.)
 
+| F-algebra
+| A coined term referring to an algebra over an endofunctor F: a carrier (a type, in Prism's instantiation) together with operations whose signature matches F's. In Prism, a `PrismModel`'s `Route` associated type is an F-algebra over the signature endofunctor; the runtime carrier `pipeline::run` evaluates routes against is an F-algebra; sealing's per-stage typed transitions are F-algebra structure. The category-theoretic name for the structure that ADR-013's closure property satisfies (section 8, Foundation as a Signature Category; ADR-019).
+
+| Fixed point
+| The value to which an iterated endofunctor application converges. In Prism, the four UOR-domain sealed types and the three Prism-mechanism sealed types are fixed points of the typed pipeline endofunctor — least fixed points (`μF`) for stage outputs that admit construction, greatest fixed points (`νF`) where co-induction over the trace structure applies. Sealing (TC-02, ADR-011) is the type-system enforcement that no path other than the catamorphism reaches these fixed points (section 8, Foundation as a Signature Category; ADR-019).
+
 | `FreeRank`
 | A sealed type in `uor-foundation`. One of the four UOR-domain sealed types. Tracks the deficit of unresolved sites in the principal data path's partition algebra: the count of free sites that have not yet been closed by resolution. Decreases monotonically as resolution progresses through the pipeline stages. Constructed via the `mint_freerank` mint primitive.
 
@@ -103,6 +115,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 
 | Impossibility witness
 | A coined term naming the structured value the principal data path returns when a candidate input does not satisfy the application author's `ConstrainedTypeShape` constraints. The witness is sealed (constraint TC-02); it identifies the violated constraint and the position of the violation (section 8, Error Model).
+
+| Initial algebra
+| The "freest" F-algebra — the carrier from which a unique F-algebra homomorphism (the catamorphism) extends into any other F-algebra. In Prism, `Term` is the initial algebra of the signature endofunctor `uor-foundation` defines: any well-typed `Term` tree is an element of F's free term language, and `pipeline::run` is the unique catamorphism into the runtime carrier (section 8, Foundation as a Signature Category; ADR-019).
 
 | `kernel`
 | A component within `uor-foundation` (section 5, Level 2). Contains the substitution-axis machinery: the `HostTypes` and `HostBounds` trait definitions; the address, carry, convergence, and operad algebras the principal data path uses.
@@ -152,17 +167,26 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | `prism-verify`
 | One of the three crates that realize Prism. The replay surface: a thin façade re-exporting `prism`'s `certify_from_trace` and `Certified`, and `uor-foundation`'s wire-format type definitions. Carries no implementation; the verification machinery lives in `prism`'s `replay` component. Published from the `UOR-Foundation/Prism` repository.
 
+| `PrismModel`
+| A trait *defined in* `prism` codifying the application author's typed-iso contract: `Input`, `Output`, `Route` associated types and a `forward(input: Input) -> Grounded<Output>` method (ADR-020, section 8, PrismModel). The application author implements `PrismModel` for their application; `Route`'s closure bound is checked at the application's compile time (UORassembly, TC-04, ADR-006); `forward` is implemented by the catamorphism `prism` derives from the model's `Route` declaration via initiality of `Term` (ADR-019). The developer's expression of the categorical iso `uor-foundation`'s signature category formalizes; surfaces the architecture's "compiled prism application is a monomorphism defined as an isomorphism between two typed parameters" property as a Rust trait the author implements.
+
 | `replay`
 | A component within `prism` (section 5, Level 2). Houses `certify_from_trace`. Calls `prism`'s seal regime to construct `Certified`. Exposed publicly so `prism-verify` can re-export it.
 
 | `ReplayError`
 | A typed error variant defined in `uor-foundation`, returned by `prism`'s `certify_from_trace` (re-exported via `prism-verify`) when re-derivation does not succeed. The verifier returns either `Certified<GroundingCertificate>` or `ReplayError`; both outcomes are structured values with no ambiguity.
 
+| Real-Time Inference
+| The framing under which a `PrismModel`'s `forward` method appears at the developer's reading surface: input features arrive at runtime, types route them to output labels, the pipeline is the route's compiled form, runtime cost is the cost of executing the route. The framing the architecture supports underneath is the categorical iso (catamorphism + anamorphism witnessed by the trace; section 8, Foundation as a Signature Category); the two framings are the same statement at two levels of abstraction. *Real-Time Inference* names the operational behavior without requiring the developer to learn the categorical vocabulary (ADR-020, section 8, PrismModel).
+
 | Rust toolchain
 | The `cargo` plus `rustc` ecosystem. One of the three external actors at Prism's Level 1 system boundary (section 3). Prism delegates compilation to the Rust toolchain; Prism does not perform compilation.
 
 | `seal regime`
 | A component within `prism` (section 5, Level 2). Contains the `pub(crate)` constructors for the three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`). Reachable from outside `prism` only via `pipeline::run` return values or via the `replay` component's `certify_from_trace`.
+
+| Signature endofunctor
+| The endofunctor F generated by `uor-foundation`'s vocabulary: each `PrimitiveOp` discriminant contributes a constructor to F's signature; each `Term` variant contributes a node shape. F is the self-map of the category whose objects are foundation-typed shapes and whose morphisms are typed routes. F's signature is closed exactly when the primitive set is closed (TC-01, ADR-013); these are not two properties but one (ADR-019). The structure under which `Term` is the initial algebra and `pipeline::run` is the catamorphism (section 8, Foundation as a Signature Category).
 
 | Sealed type
 | A coined term referring to a type whose values cannot be constructed by code outside the type's owning crate, where construction is gated through a single sanctioned path. Prism seals seven types in two crates: four UOR-domain types in `uor-foundation` (`Datum`, `Triad`, `Derivation`, `FreeRank`; cross-crate construction via mint primitives reserved for `prism`'s pipeline by ADR-016); three Prism-mechanism types in `prism` (`Validated`, `Grounded`, `Certified`; reachable from outside `prism` only via `pipeline::run` or `certify_from_trace`). (Constraint TC-02; ADR-011, ADR-016.)

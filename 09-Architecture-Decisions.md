@@ -815,3 +815,196 @@ bounds"; a fourth axis would duplicate
 `` HostBounds’s role and create an opaque allocation rule for which capacities go where. The principled position is that `HostBounds ``
 is the carrier of every capacity, and the trait’s associated-constant
 surface enumerates them.
+
+## ADR-019 — Foundation is a closed signature endofunctor; `Term` is its initial algebra; `pipeline::run` is the catamorphism
+
+**Status**: Accepted.
+
+**Context**: ADR-013 commits Prism to closure under
+`` uor-foundation’s vocabulary: every type `prism `` exposes derives
+from
+`` uor-foundation’s type-declaration vocabulary; every operation declaration composes `uor-foundation::PrimitiveOp ``
+discriminants. TC-01 commits Prism to a zero-cost runtime: no Prism
+runtime layer mediates the function call into `pipeline::run`. The two
+have been stated as separate properties. They are not separate; they are
+two halves of one categorical theorem, and stating that theorem in its
+native vocabulary lets the rest of the architecture compose against it
+without re-deriving the result at every reference site.
+
+**Decision**:
+`` uor-foundation’s vocabulary is the signature category of Prism’s typed routes. The category’s objects are `ConstrainedTypeShape ``
+impls under the substitution-axis selections; its morphisms are typed
+compositions of `PrimitiveOp` discriminants and `Term::Application`
+constructions. The category supports a **signature endofunctor** F whose
+signature is `PrimitiveOp` + `` Term’s variants. `Term `` is F’s
+**initial algebra**: any well-typed term tree is an element of the free
+term language F generates from its signature. Initiality entails that
+for any F-algebra (any carrier with operations matching the signature),
+there is a **unique** F-algebra homomorphism from `Term` into that
+carrier — the **catamorphism** into the carrier. `pipeline::run` is the
+catamorphism into the runtime carrier; the replay surface is the dual
+**anamorphism** the trace witnesses; the four UOR-domain sealed types
+and the three Prism-mechanism sealed types are **fixed points** of the
+typed pipeline endofunctor. The categorical reading is normative: the
+architecture’s behavior is determined by the structure F + initial
+algebra + catamorphism, and any Prism implementation that admits a
+route, sealed-type construction, or trace replay outside this structure
+is non-conforming.
+
+**Consequences**: The closure property (ADR-013) and the zero-cost
+runtime (TC-01) are two halves of one theorem: closure is the
+precondition that makes F’s signature complete; completeness lets the
+catamorphism be discharged entirely at the application’s compile time
+(TC-04, UORassembly), with no runtime indirection through opaque
+imports; TC-01 follows. Stating the theorem in its native vocabulary
+lets later commitments — `PrismModel` (ADR-020), the relationship
+between trace and certificate, the seal regime’s coverage of fixed
+points — compose against initiality, completeness, and uniqueness rather
+than re-establishing them per reference. The vocabulary
+\`uor-foundation’s public surface gains is editorial: signature
+endofunctor, F-algebra, initial algebra, catamorphism, anamorphism,
+fixed point. None of these names a new runtime concern; each names a
+structure already present in the architecture.
+
+The substrate-vs-implementor split (ADR-007’s three-position pattern)
+extends naturally: `uor-foundation` defines the signature endofunctor
+and the initial algebra; `prism` declares the bound (the F-algebra
+contract any application’s `Route` MUST satisfy, and the catamorphism
+that compiles it); the application author selects the F-algebra by
+writing the model. The categorical reading is the deeper expression of
+the same pattern that allocates `HostTypes`/`HostBounds`/`Hasher` across
+the three crates.
+
+**Rejected alternative 1**: Continue stating closure (ADR-013) and
+zero-cost runtime (TC-01) as separate, independently-derived properties.
+Rejected because the architecture’s higher commitments
+(`` PrismModel’s monomorphism-via-compilation in ADR-020; the trace’s role as the anamorphism’s witness; the standard library’s status as canonical UOR addresses in ADR-017) all rely on initiality of `Term ``
+against a closed signature. Re-deriving initiality at every reference
+site is editorially costly and obscures the load-bearing structure;
+stating it once as ADR-019 lets every later commitment cite it.
+
+**Rejected alternative 2**: State the categorical structure but apply it
+only to the term language, leaving the principal data path’s stage
+transitions and the sealed types' construction discipline outside the
+categorical reading. Rejected because the stage transitions ARE the
+iterated application of F (Datum → Triad → Derivation → FreeRank →
+Grounded is an endofunctor’s iteration to a fixed point) and the sealed
+types' construction discipline is exactly the categorical statement that
+the fixed-point inhabitants are the catamorphism’s images. A partial
+categorical reading would leave the strongest statements (TC-02 sealing,
+TC-03 single-path) unmoored from the reading that gives them their
+precise meaning.
+
+**Rejected alternative 3**: Adopt the categorical reading but call it
+something other than what it is (e.g., "data flow algebra," "type
+pipeline structure"). Rejected because the structures **are** signature
+endofunctor + initial algebra + catamorphism + anamorphism + fixed
+point; renaming them would introduce a parallel vocabulary with no
+compensating clarity, and would prevent the wiki from connecting to the
+existing literature on free-monad-style program structures. The
+mathematical names are normative.
+
+## ADR-020 — `PrismModel` is the application author’s contract for declaring a typed iso between input features and output labels
+
+**Status**: Accepted.
+
+**Context**: ADR-019 establishes that a Prism application’s compiled
+form is the catamorphism induced by initiality of `Term` against
+`` prism’s declared F-algebra carrier. The structure is correct, but a developer reading the wiki for the first time and starting to build an application has no surface that names "the model I am declaring." Foundation owns the categorical machinery (ADR-019); `prism’s job is to surface it as the developer’s contract. Without that contract, the structure exists but is not actionable: the developer assembles `ConstrainedTypeShape ``
+impls, picks substitution-axis selections, and writes hand-rolled Rust
+to compose them, with no type system enforcing that the composition is
+the unique homomorphism the architecture demands. Real-world Prism
+applications observed in the field exhibit exactly this failure mode:
+the operations are foundation-vocabulary; the composition is hand-rolled
+outside the type system; the categorical iso exists in the documentation
+but not in the code.
+
+**Decision**: `prism` exposes a public trait `PrismModel` codifying the
+application author’s typed-iso contract. The trait carries three
+associated types — `Input`, `Output`, `Route` — and one method,
+`forward(input: Input) → Grounded<Output>`. `Input` and `Output` are
+`ConstrainedTypeShape` impls declared in foundation vocabulary. `Route`
+is the typed composition that maps `Input` to `Output`, expressed as a
+chain of `Term::Application` compositions over `PrimitiveOp`
+discriminants. The bound that any `Route` MUST satisfy is **closure
+under foundation vocabulary**: every node in the chain is a
+foundation-vocabulary item; no opaque imports. The bound is checked at
+the application’s compile time by UORassembly (TC-04, ADR-006); a
+`Route` that imports a function outside foundation vocabulary fails to
+compile with an unsatisfied bound. `forward` is the catamorphism into
+`` pipeline::run’s runtime carrier; the application author does not write `forward’s body — `prism ``
+derives it from the model’s `Route` declaration via initiality of `Term`
+(ADR-019).
+
+The framing exposed at the developer’s reading surface is **Real-Time
+Inference**: input features come in, types route them to output labels,
+the pipeline is the route’s compiled form, runtime cost is the cost of
+executing the route. The framing the architecture supports underneath —
+the route is an F-algebra, the compilation is the unique homomorphism
+induced by initiality, the runtime form is monomorphized native code —
+lives in foundation’s chapter (section 8, Foundation as a Signature
+Category). The two framings are the same statement at two levels of
+abstraction; \`PrismModel’s public-API documentation states the
+developer-facing one and cross-references the categorical one.
+
+**Consequences**: An application author who implements `PrismModel` for
+their application receives, by virtue of the trait’s compile-time
+enforcement, the following without further action: closure of every
+operation under foundation vocabulary (the Route bound checks it);
+zero-cost runtime (the catamorphism is monomorphized at compile time per
+TC-01 and ADR-019); seal coverage of the output (the catamorphism’s
+image is `Grounded<Output>`, sealed via
+`` prism’s seal regime per TC-02 and ADR-011); a `Trace `` paired with
+the `Grounded<Output>` (the anamorphism’s witness object, per ADR-019);
+and a `Certified<GroundingCertificate>` reachable from the trace via
+`prism-verify` (the round-trip property, per TC-05 and Scenario 2). The
+trait surfaces the categorical structure as a Rust contract; the type
+system is what the developer writes against, and the architectural
+commitments hold by the trait’s enforcement.
+
+A "compiled prism application is a monomorphism defined as an
+isomorphism between two typed parameters" reads, under this trait, as:
+`forward` is the unique map induced by the initial F-algebra into the
+target machine-code carrier (mono in the embedding category); the
+`Input ↔ Output × Trace` iso is the spec the trait codifies
+(catamorphism + anamorphism witnessed by the trace). The "two typed
+parameters" are `Input` and `Output`; the "monomorphism" is `forward`
+after monomorphization; the iso is the `PrismModel` declaration as a
+whole.
+
+**Rejected alternative 1**: Document the categorical structure without
+surfacing a trait. Rejected because documentation alone does not enforce
+closure: a developer can read the wiki, understand the iso framing, and
+still write a hand-rolled Rust composition that escapes foundation
+vocabulary. The bound on `Route` is the load-bearing enforcement;
+without it, the architecture’s commitments hold by author discipline
+rather than by type-system check. ADR-006 (bilateral compile-time
+UORassembly) requires that the contract be enforceable through Rust’s
+type system; `` PrismModel’s `Route `` bound is the type-level
+expression of that enforcement for the model declaration as a whole.
+
+**Rejected alternative 2**: Surface the trait under a different name
+than `PrismModel` (e.g., `Prism`, `Model`, `Inference`, `Route`).
+Rejected for `Prism` because `prism` is already the crate name and
+"Prism" with a capital P is the categorical-optic concept the trait
+realizes — overloading the bare name would conflate the implementation
+crate, the optic, and the trait. Rejected for `Model` alone because the
+term carries machine-learning connotations (parameterized weights,
+training) that conflict with the architecture’s compile-time-determined,
+zero-cost-runtime commitments — a `PrismModel` has no learned
+parameters; its behavior is type-determined. Rejected for `Inference`
+because the trait names **what is declared** (the model) rather than
+**what happens to declarations** (inference); inference is the runtime
+behavior of a `forward` call. Rejected for `Route` because `Route` is
+one of the trait’s associated types, not the trait itself; the trait
+carries the iso, of which the route is one component.
+
+**Rejected alternative 3**: Make `PrismModel` a type alias rather than a
+trait. Rejected because a type alias cannot carry an associated-type
+bound that enforces algebraic closure on `Route`; the closure check is
+the load-bearing enforcement, and Rust’s type aliases do not support
+trait-level bounds on their parameters in a way the application author’s
+code is monomorphized against. The trait form admits the bound; the
+alias form does not. (A type alias for the canonical instantiation
+pattern — e.g., `type SimpleModel<I, O, R> = …​` over `PrismModel` — may
+be added as ergonomic sugar later without superseding the trait.)
