@@ -48,6 +48,9 @@ workspace "Prism" "Architecture specification of the Prism system" {
                 cartesianProductShapeMacro = component "cartesian_product_shape!" {
                     description "Procedural macro emitting ConstrainedTypeShape impl, CartesianProductShape marker impl, and mint_cartesian_witness helper for the UOR Cartesian-partition product A ⊠ B. Lives in uor-foundation's internal proc-macro sub-crate."
                 }
+                outputShapeMacro = component "output_shape!" {
+                    description "Procedural macro emitting ConstrainedTypeShape, __sdk_seal::Sealed, GroundedShape, and IntoBindingValue impls for application-declared custom Output shapes used as PrismModel::Output (ADR-027). Lives in uor-foundation's internal proc-macro sub-crate."
+                }
                 shapeArgsParser = component "ShapeArgs parser" {
                     description "Compile-time input parser for the shape macros. Validates the input form and extracts identifiers."
                 }
@@ -60,6 +63,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
                 productShapeMacro -> shapeArgsParser "parses via"
                 coproductShapeMacro -> shapeArgsParser "parses via"
                 cartesianProductShapeMacro -> shapeArgsParser "parses via"
+                outputShapeMacro -> shapeArgsParser "parses via"
             }
 
             prism = container "prism" {
@@ -76,7 +80,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Houses certify_from_trace. Takes Trace and Hasher; performs structural validation; passes ContentFingerprint through unchanged; returns Certified<GroundingCertificate> or ReplayError. Constructs Certified through the seal regime; calls no Hasher and no decider. Exposed publicly so prism-verify can re-export it."
                 }
                 operationDeclarationComp = component "operation declaration" {
-                    description "The vocabulary application authors use to declaratively express operations. prism ships the vocabulary, not operations themselves. Operation declarations compose uor-foundation::PrimitiveOp discriminants (closure under uor-foundation, ADR-013)."
+                    description "The vocabulary application authors use to declaratively express operations. prism ships the vocabulary, not operations themselves. Operation declarations compose uor-foundation::PrimitiveOp discriminants (ADR-013) under the seven prism-layer operators (compose, parallel_compose, fold_n, tree_fold, first_admit, partition_product, partition_coproduct; ADR-026). Surfaced through the SDK proc-macros prism_model! (route declarations), verb! (named compositions), use_verbs! (cross-implementation imports) — ADR-022, ADR-024."
                 }
                 standardTypeLibraryComp = component "standard type library" {
                     description "Pre-declared types built from uor-foundation's type-declaration vocabulary. Available to application authors as a starting point; expressible solely through the same vocabulary the author would use directly."
@@ -112,6 +116,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
             productShapeMacro -> bridgeComp "emits paths into"
             coproductShapeMacro -> bridgeComp "emits paths into"
             cartesianProductShapeMacro -> bridgeComp "emits paths into"
+            outputShapeMacro -> bridgeComp "emits paths into"
 
             pipelineComp -> mintPrimitivesComp "calls"
             pipelineComp -> kernelComp "uses"
