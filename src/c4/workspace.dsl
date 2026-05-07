@@ -331,36 +331,47 @@ workspace "Prism" "Architecture specification of the Prism system" {
         }
 
         styles {
-            # Default font sizes (Structurizr's defaults are large enough
-            # that 24px description text overflows the auto-sized boxes
-            # the layout produces; the relationship-label default
-            # similarly overflows tight edge-label boxes). These per-tag
-            # overrides keep title text prominent while dropping the
-            # description and label fonts to sizes that fit the boxes
-            # Structurizr generates.
+            # Element font + box sizing. Structurizr's defaults render
+            # 24-33px text in 450x300 boxes that are too small for the
+            # content the wiki carries — title + technology + multi-line
+            # description routinely overflow. Two compounding fixes:
+            # (1) explicit width/height on each element class, larger
+            # than Structurizr's defaults so descriptions actually fit;
+            # (2) explicit fontSize so the title (Structurizr scales it
+            # 1.4x of fontSize) does not blow past the box width.
             element "Element" {
-                fontSize 28
+                fontSize 22
+                width 500
+                height 350
             }
             element "Person" {
                 shape person
                 background #08427b
                 color #ffffff
-                fontSize 28
+                fontSize 22
+                width 350
+                height 400
             }
             element "Software System" {
                 background #1168bd
                 color #ffffff
-                fontSize 28
+                fontSize 22
+                width 500
+                height 350
             }
             element "Container" {
                 background #438dd5
                 color #ffffff
-                fontSize 26
+                fontSize 22
+                width 600
+                height 400
             }
             element "Component" {
                 background #85bbf0
                 color #000000
-                fontSize 24
+                fontSize 20
+                width 550
+                height 350
             }
             element "External" {
                 background #999999
@@ -368,15 +379,18 @@ workspace "Prism" "Architecture specification of the Prism system" {
             }
             relationship "Relationship" {
                 # Structurizr's rect-sizing algorithm undersizes the
-                # bounding box for relationship labels: at 18px even
-                # short two-word labels like "mint primitives" overflow
-                # the auto-sized box's right edge. 14px keeps short
-                # labels (≤18 chars) inside the box; longer labels
-                # need to be re-authored shorter at the source. width
-                # 300 still helps wider boxes Structurizr sizes for
-                # longer labels.
+                # bounding box for relationship labels regardless of
+                # font size — even single-word labels at 14px overflow
+                # by 15-22%. In compact diagrams, that overflow runs
+                # into adjacent boxes' content. The only reliable
+                # mitigation in Structurizr's static-SVG-export mode
+                # is to drop the labels entirely. The arrows still
+                # convey direction; the chapter prose carries the
+                # semantics of each relationship.
                 fontSize 14
-                width 300
+                color #1f2933
+                thickness 2
+                description false
             }
             element "Deployment Node" {
                 # Subtle off-white fill + dark stroke. Pure-white fill
