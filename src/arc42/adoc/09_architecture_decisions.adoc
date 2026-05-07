@@ -301,3 +301,57 @@ A "compiled prism application is a monomorphism defined as an isomorphism betwee
 *Rejected alternative 2*: Surface the trait under a different name than `PrismModel` (e.g., `Prism`, `Model`, `Inference`, `Route`). Rejected for `Prism` because `prism` is already the crate name and "Prism" with a capital P is the categorical-optic concept the trait realizes — overloading the bare name would conflate the implementation crate, the optic, and the trait. Rejected for `Model` alone because the term carries machine-learning connotations (parameterized weights, training) that conflict with the architecture's compile-time-determined, zero-cost-runtime commitments — a `PrismModel` has no learned parameters; its behavior is type-determined. Rejected for `Inference` because the trait names *what is declared* (the model) rather than *what happens to declarations* (inference); inference is the runtime behavior of a `forward` call. Rejected for `Route` because `Route` is one of the trait's associated types, not the trait itself; the trait carries the iso, of which the route is one component.
 
 *Rejected alternative 3*: Make `PrismModel` a type alias rather than a trait. Rejected because a type alias cannot carry an associated-type bound that enforces algebraic closure on `Route`; the closure check is the load-bearing enforcement, and Rust's type aliases do not support trait-level bounds on their parameters in a way the application author's code is monomorphized against. The trait form admits the bound; the alias form does not. (A type alias for the canonical instantiation pattern — e.g., `type SimpleModel<I, O, R> = ...` over `PrismModel` — may be added as ergonomic sugar later without superseding the trait.)
+
+=== ADR-021 — V&V framework alignment under the hylomorphism framing
+
+*Status*: Accepted.
+
+*Context*: ADR-019 + ADR-020 reframed Prism's architectural commitments in categorical vocabulary: the catamorphism `pipeline::run` produces sealed `Grounded<T>` from foundation-vocabulary routes; the anamorphism `prism-verify::certify_from_trace` produces `Certified<GroundingCertificate>` by walking the trace; together they form a hylomorphism with verifiable round-trip witnessed by the trace (section 8, Foundation as a Signature Category; ADR-020). The verification + validation framework Prism is conformed to needs to align with this framing rather than treating V&V as a parallel concern.
+
+The six-layer V&V framework Prism adopts — ASME V&V 40 (context of use, intended-use rigor budget), NASA-STD-7009A (model M&S credibility), Oberkampf-Roy (code verification), DO-330 (tool qualification), OntoClean + OOPS! (ontology QA), IEEE 1012 (V&V plan structure with integrity-level grading) — leaves four decisions open at framework selection: (1) the Context of Use (CoU); (2) the external referent for validation; (3) the V/IV&V independence model; (4) the IEEE 1012 integrity level (IL). The ADR-019/020 reframing sharpens each of the four; this ADR records the resolutions.
+
+*Decision*: The four V&V decisions resolve as follows under the hylomorphism framing.
+
+*Decision 1 — Context of Use*: The CoU is "UOR Framework as a production substrate for compiled prism applications, with the catamorphism + anamorphism pair providing internal round-trip verification." The published UOR Foundation mathematics is in scope as the *validation referent* (Decision 2), not as a separate CoU. ADR-019's normative statement — "any Prism implementation that admits a route, sealed-type construction, or trace replay outside this structure is non-conforming" — is a CoU statement in V&V 40 vocabulary: it specifies what the framework is for (applications) and the conformance bar (the structure).
+
+*Decision 2 — External referent for validation*: Validation is stratified, not substituted. The external referent is the published UOR Foundation mathematics (ring on `Z/(2^n)Z`, Witt-tower theory): it governs *spec faithfulness* — whether the wiki's `src/` and the implementation faithfully encode the mathematics, verified by Oberkampf-Roy code-verification activities plus the Lean 4 corpus's zero-`sorry` proofs of mathematical identities. The internal referent is the trace as anamorphism witness: it governs *implementation reproducibility* — every `Grounded<T>` produced by the catamorphism MUST replay through `prism-verify` to a `Certified<GroundingCertificate>`. The trace-replay round-trip is elevated to a first-class IEEE 1012 V&V activity, not a behavior test fixture: the reading is normative — round-trip closure is an architectural property the implementation MUST satisfy.
+
+*Decision 3 — Independence (V vs IV&V)*: Independence is *structural and built-in*. The hylomorphism's two halves divide between two distinct agents: `prism` is the V agent (the catamorphism produces `Grounded` from foundation-vocabulary routes; correctness measured against term-language semantics); `prism-verify` is the IV&V agent (the anamorphism produces `Certified` by walking the trace, without re-evaluating the application author's deciders or invoking any cryptographic hasher beyond identifier matching, per TC-05). The trace is the artifact crossing the V/IV&V boundary. This is independence-by-construction — the verifier cannot cheat by re-running the catamorphism, because the anamorphism's contract is to walk the trace structurally. ADR-016's "prism's pipeline is the only sanctioned caller of the mint primitives" + ADR-019's normative split together establish that the catamorphism and anamorphism are distinct surfaces; IEEE 1012's technical-independence dimension is satisfied structurally. External IV&V (a third-party assurance organization re-implementing `prism-verify` against the trace and checking the round-trip independently) is *additional, not substitute* — the architecture's own split establishes the property.
+
+*Decision 4 — Integrity Level*: A single global IL is inappropriate; the V&V plan parameterizes deliverables by IL per consumer class. The PRISM-substrate floor is *IL 3*. Justification: TC-01's compile-time-determined zero-cost-runtime commitment plus the seal-regime + content-addressing embedding property (section 8, Compilation as Monomorphism) lower the dynamic-validation burden compared to systems that reach IL 3 through dynamic monitoring. Consumer-class bands:
+
+[cols="1,2,1"]
+|===
+| Consumer class | Example | IL band
+
+| Entertainment / educational
+| Toy demonstrators
+| IL 1
+
+| Financial-substrate
+| Bitcoin proof-of-work consumers
+| IL 3
+
+| Cryptographic-substrate
+| Fully-homomorphic-encryption integrations
+| IL 3-4
+
+| Safety-of-life
+| Not currently in scope
+| IL 4
+|===
+
+IL 3 deliverable set: V&V plan + concept-of-operations document (IEEE 1012 §5); requirements traceability matrix from `src/` to source; code-verification artifacts (Oberkampf-Roy + the Lean 4 corpus); the round-trip property as a normative behavior (Decision 2); tool qualification for the codegen pipeline (DO-330). IL 4 adds: independent assurance review, formal arguments per GSN Community Standard v3, and explicit hazard analysis per the consumer's safety-of-life requirements.
+
+*Consequences*: V&V activities Prism's wiki commits to executing are now grounded in named architectural mechanisms rather than restated as parallel quality concerns. The wiki's existing V&V apparatus already realizes much of the structure: the eight wiki validators (V1–V8) are the structural-conformance activities; the Lean 4 corpus is the formal-spec verification; `cargo test` + the conformance suite are the code-verification + behavioral-test activities; `prism-verify` is the structural IV&V agent; the trace is the witness object the V/IV&V boundary uses. ADR-021 names these as the V&V framework's instantiation rather than introducing new mechanisms. Future V&V plan documents (chapter 7, technical lifecycle Verification + Validation sections; potentially a new `vv/` directory) author against ADR-021's resolved decisions rather than re-litigating them.
+
+The IL parameterization means a single Prism deliverable is not "IL N" globally; consumer-class-specific assurance arguments cite the relevant IL band for their context. A Bitcoin-substrate consumer's V&V plan cites IL 3; an FHE consumer's V&V plan cites IL 3-4 with the cryptographic-substrate justification; a hypothetical safety-of-life consumer would have to add explicit hazard analysis and independent assurance review per IL 4 themselves.
+
+*Rejected alternative 1*: Treat the published UOR Foundation mathematics as the sole CoU, with the production-substrate framing as a downstream concern. Rejected because the architecture's catamorphism + anamorphism + sealed types are realized in the production substrate, not in the foundational mathematics; conformance is checked at the substrate level, and that's what the CoU statement should name. The mathematics remains the validation referent (Decision 2).
+
+*Rejected alternative 2*: Single-referent validation against the published mathematics, with the trace-replay round-trip captured only as a behavior-test fixture in the conformance suite. Rejected because the round-trip is an architectural property normatively committed by ADR-019 (initiality + uniqueness) and by TC-05 (replayability without re-evaluating deciders); demoting it to a test fixture obscures that it carries the architecture's own internal V&V mechanism, distinct from external validation against the mathematics.
+
+*Rejected alternative 3*: Engage an external IV&V organization as the sole independence mechanism, treating `prism-verify`'s replay surface as an internal verification convenience. Rejected because the catamorphism + anamorphism split *is* the V/IV&V split structurally — the trace is the artifact crossing the boundary, and `prism-verify`'s contract precludes it from re-running the catamorphism. External IV&V remains valuable as an additional check (a third party re-implementing `prism-verify` against the trace strengthens the architectural claim) but is not the load-bearing independence mechanism.
+
+*Rejected alternative 4*: Specify a single global IL for the framework. Rejected because the framework spans consumer classes from entertainment-grade demonstrators (IL 1) to safety-of-life systems (IL 4); a single IL would either over-burden low-criticality consumers with unwarranted assurance overhead or under-specify high-criticality consumers' rigor requirements. The per-consumer-class parameterization is the principled position.
+

@@ -100,7 +100,7 @@ The result of integration is the application author’s compiled executable, whi
 
 ## Verification
 
-Prism’s instance: the wiki’s validator scripts plus the codebase’s `cargo test`, `lake build`, and conformance suite.
+Prism’s instance: the wiki’s validator scripts plus the codebase’s `cargo test`, `lake build`, and conformance suite — `prism` as the V agent in the structural V/IV&V split (ADR-021).
 
 The 15288 Verification process provides objective evidence that a system or system element fulfills its specified requirements and characteristics. Prism’s verification is layered:
 
@@ -108,11 +108,13 @@ The 15288 Verification process provides objective evidence that a system or syst
 
 - The codebase’s `cargo test` verifies that the rustdoc-claimed behaviors hold (each architectural claim has an executable doctest).
 
-- The Lean library (`lake build`) verifies that the wiki’s mathematical claims hold under a zero-`sorry` discipline.
+- The Lean library (`lake build`) verifies that the wiki’s mathematical claims hold under a zero-`sorry` discipline. Lean is the formal artifact for the **external referent** — the published UOR Foundation mathematics that validation is ultimately measured against (ADR-021, Decision 2).
 
 - The conformance suite verifies end-to-end behavioral claims (pipeline replay equivalence, certificate idempotence, hasher contract conformance).
 
 Verification is mechanical and reproducible: every artifact is either passing or failing the relevant gate, with no human judgment absorbing ambiguity. The wiki cross-references the codebase’s verification artifacts by source-side identifier; a reviewer reads the wiki and the codebase together to confirm the artifact exists and says what the wiki claims it says.
+
+The `prism` runtime is the catamorphism direction of the hylomorphism (section 8, Foundation as a Signature Category): it produces sealed `Grounded<T>` from foundation-vocabulary routes. The V activity verifies that \`prism’s catamorphism is correct against the term-language semantics (initiality + uniqueness; ADR-019). The IV&V activity (Validation, below) verifies the dual direction.
 
 ## Transition
 
@@ -124,11 +126,15 @@ The Rust toolchain’s compilation of the executable is not a transition in the 
 
 ## Validation
 
-Prism’s instance: `prism-verify` (the replay surface) and constraint TC-05.
+Prism’s instance: `prism-verify` (the replay surface) and constraint TC-05 — `prism-verify` as the IV&V agent in the structural V/IV&V split (ADR-021).
 
 The 15288 Validation process provides objective evidence that the system, when in use, fulfills its business or mission objectives and stakeholder requirements, achieving its intended use in its intended operational environment. Prism’s validation is a first-class architectural concern: every produced `Grounded<T>` is accompanied by a `Trace` (constraint TC-05), and the application user (or any third party they trust) validates the produced output by invoking `prism-verify::certify_from_trace` against the trace and the matching `Hasher`.
 
 The validation is local-by-construction (ADR-003): the user’s verification environment requires no service from the application author and no cryptographic hash function invocation (the fingerprint is data carried by the trace). The validation surface is minimal: a `Trace`, a `Hasher` instance, and a `Certified` return type. The implementation lives in `` prism’s `replay `` component; `prism-verify` is the facade re-exporting it.
+
+`prism-verify` is the anamorphism direction of the hylomorphism (section 8, Foundation as a Signature Category): it produces `Certified<GroundingCertificate>` by walking the `Trace` structurally, without re-evaluating the application author’s deciders or invoking any cryptographic hasher beyond identifier matching. This is independence-by-construction — the IV&V agent cannot cheat by re-running the catamorphism, because the anamorphism’s contract is to walk the trace’s typed derivation steps. The trace is the artifact crossing the V/IV&V boundary (ADR-021, Decision 3); it is the **internal** validation referent governing implementation reproducibility (ADR-021, Decision 2), distinct from the external referent (the published UOR Foundation mathematics) that governs spec faithfulness.
+
+The round-trip property — every `Grounded<T>` produced by `pipeline::run` MUST replay through `prism-verify::certify_from_trace` to a `Certified<GroundingCertificate>` — is normative under ADR-021 (Decision 2). It is an IEEE 1012 V&V activity, not a behavior-test fixture: a Prism implementation that cannot demonstrate round-trip closure on every produced `Grounded<T>` is non-conforming. The conformance suite (`cargo run --bin uor-conformance`) exercises the round-trip on the standard test corpus; an application’s V&V plan exercises it on the application’s own production corpus per the consumer-class IL band (ADR-021, Decision 4).
 
 ## Operation
 
