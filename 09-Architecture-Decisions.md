@@ -953,19 +953,24 @@ associated types — `Input`, `Output`, `Route` — and one method,
 `Output` are `ConstrainedTypeShape` impls declared in foundation
 vocabulary. `Route` is a type-level witness of the value-level term tree
 that maps `Input` to `Output`. The witness is emitted by a `prism`-side
-proc-macro (proposed name: `prism_model!`) from the application author’s
-syntactic Route declaration; the macro emits both the type-level witness
-(which the application’s `Route` associated type aliases) and the
-value-level `TermArena` slice `pipeline::run` consumes. The witness’s
-nodes range over the full `Term` enum (the nine variants in
-`foundation::enforcement::Term`); the value-level slice is the arena
+proc-macro `prism_model!` (per ADR-022 D3; emitted from
+`uor-foundation-sdk` per ADR-015’s bundling) from the application
+author’s syntactic Route declaration; the macro emits both the
+type-level witness (which the application’s `Route` associated type
+aliases) and the value-level `TermArena` slice `pipeline::run` consumes.
+The witness’s nodes range over the full `Term` enum (the nine variants
+in `foundation::enforcement::Term`); the value-level slice is the arena
 form `pipeline::run` traverses. The bound that any `Route` MUST satisfy
 is **closure under foundation vocabulary**, expressed at the type level
-by a marker trait `prism` declares (proposed name: `FoundationClosed`;
-the architect may settle on a different name). The route-emitting macro
-emits an impl of this trait for the witness it generates if and only if
-every node in the witnessed tree is a foundation-vocabulary item; a
-witness for a tree that imports a function outside foundation vocabulary
+by the `FoundationClosed` trait `prism` declares. The trait carries one
+method, `fn arena_slice() → &'static [Term]`, that returns the route’s
+term-tree slice (the value-level state the macro emits alongside the
+impl); `pipeline::run_route` reads
+`<M::Route as FoundationClosed>::arena_slice()` to populate the
+`` CompileUnit’s `root_term ``. The route-emitting macro emits an impl
+of `FoundationClosed` for the witness it generates if and only if every
+node in the witnessed tree is a foundation-vocabulary item; a witness
+for a tree that imports a function outside foundation vocabulary
 receives no impl, and the application fails to compile with an
 unsatisfied bound on `Route`. The check is performed at the
 application’s compile time by UORassembly (TC-04, ADR-006). `forward` is
@@ -1010,12 +1015,12 @@ enforcement, the following without further action: closure of every
 operation under foundation vocabulary (the Route bound checks it);
 zero-cost runtime (the catamorphism is monomorphized at compile time per
 TC-01 and ADR-019); seal coverage of the output (the catamorphism’s
-image is `Grounded<Output>`, sealed via
-`` prism’s seal regime per TC-02 and ADR-011); a `Trace ``
-**recoverable** from the `Grounded<Output>` via `derivation().replay()`
-(the anamorphism’s witness object, per ADR-019; the trace is not
-returned alongside the catamorphism’s output but is reachable from it);
-and a `Certified<GroundingCertificate>` reachable from the trace via
+image is `Grounded<Output>`, sealed via the `prism` seal regime per
+TC-02 and ADR-011); a `Trace` **recoverable** from the
+`Grounded<Output>` via `derivation().replay()` (the anamorphism’s
+witness object, per ADR-019; the trace is not returned alongside the
+catamorphism’s output but is reachable from it); and a
+`Certified<GroundingCertificate>` reachable from the trace via
 `prism-verify` (the round-trip property, per TC-05 and Scenario 2). The
 trait surfaces the categorical structure as a Rust contract; the type
 system is what the developer writes against, and the architectural
@@ -1028,8 +1033,8 @@ ADR-022, D4). The `FoundationClosed` marker uses the standard ecosystem
 seal idiom — a \#\[doc(hidden)\] pub mod \_\_sdk_seal { pub trait Sealed
 {} } in `prism` that the `prism_model!` proc-macro can name when
 emitting impls (ADR-022, D1). The catamorphism’s call-site is
-`prism::pipeline::run_route<H, B, A, Self>(input)`, which
-`` forward’s body invokes after the macro emits it; the lower-level `pipeline::run ``
+`prism::pipeline::run_route<H, B, A, Self>(input)`, which the `forward`
+body invokes after the macro emits it; the lower-level `pipeline::run`
 API remains for callers that construct the `CompileUnit` themselves
 (ADR-022, D5).
 
@@ -1287,15 +1292,22 @@ impl TermArena {
 ```
 
 The `prism_model!` macro emits a
-`const ROUTE_SLICE: &'static [Term] = &[Term::…, …]` containing the term
-tree, plus a
-`const ROUTE: TermArena = TermArena::from_slice(ROUTE_SLICE)` wrapping
-it. The catamorphism (`pipeline::run_route`, D5 below) consumes
-`&'static TermArena`. The existing `&mut self` `push` API on `TermArena`
-is preserved for runtime constructions; `from_slice` is purely additive.
-(Equivalent const constructors — `from_array`, `from_const_iter`, etc. —
-are admissible alternatives; `from_slice` is named as the canonical form
-for the macro to emit. Foundation’s implementor may add others.)
+`const ROUTE_TERMS_FOR_<MODEL>: &'static [Term] = &[Term::…, …]`
+containing the term tree, and the route witness’s
+`FoundationClosed::arena_slice()` (D6 below) returns it. The
+catamorphism (`pipeline::run_route`, D5 below) consumes
+`&'static [Term]` via `arena_slice()`. The `TermArena<CAP>::from_slice`
+const constructor remains available for callers that explicitly want the
+`TermArena` form (e.g., test harnesses that need the arena’s
+`as_slice()` accessor or its capacity tracking); the macro’s own
+emission uses the bare slice to avoid threading the arena’s `CAP`
+const-generic through the `FoundationClosed` trait surface. On stable
+Rust without `generic_const_exprs`, the slice form is the architectural
+equivalent of the `&'static TermArena<CAP>` form: both expose the term
+tree as a static, fully-`const` value the catamorphism reads at the
+application’s compile time. The existing `&mut self` `push` API on
+`TermArena` is preserved for runtime constructions; `from_slice` is
+purely additive.
 
 **D3 — Route declaration syntax**: The `prism_model!` macro accepts a
 closure-bodied `route` function inside the model’s declaration:
@@ -1321,15 +1333,144 @@ the macro recognizes (the `PrimitiveOp` discriminants and the
 `Term::Application` shapes). A call to a function the macro does not
 recognize is a closure-violation; the macro emits a compile error
 pointing at the offending call site rather than emitting an unsealed
-impl. The closure body’s Rust syntax is restricted to the subset the
-macro parses: literals, foundation-vocabulary function calls, `let`
-bindings (mapped to `Term::Variable`), `match` (mapped to
-`Term::Match`), recursion guarded by descent measure (mapped to
-`Term::Recurse`), unfolds (mapped to `Term::Unfold`), and `try` / `?`
-(mapped to `Term::Try`). The closure body never executes as Rust — it is
-consumed at macro time, mapped to the term-tree representation, and the
-macro emits both the term tree and the closure-checked
-`FoundationClosed` impl.
+impl. The closure body’s Rust syntax is the grammar enumerated below
+(G1–G11). Each form names the accepted Rust syntax, the emitted `Term`
+variant (or binding-table action), and any per-form restrictions. A Rust
+construct outside G1–G11 is a closure violation: the macro emits a
+compile error pointing at the offending span with text identifying the
+rejected construct and the G1–G11 enumeration as the recognized set. The
+closure body never executes as Rust at runtime; it is consumed at macro
+time, mapped to the term-tree representation and the binding table, and
+the macro emits the term tree (as the value the route witness’s
+`arena_slice()` returns), the binding-table edits, and the
+closure-checked `FoundationClosed` impl together.
+
+Two reserved name-index sentinels appear in the grammar:
+`name_index = 0` is reserved for the route’s `input` parameter (G2);
+`name_index = u32::MAX` is reserved for the wildcard arm in `match` (G6)
+and for the default-propagation handler in `try` (G9). All other
+`name_index` values are assigned by the macro in declaration order to
+`let`-introduced bindings and to the closure parameters of `recurse` and
+`unfold` (G7, G8, G10).
+
+**G1 — Integer literals**. Rust syntax: any integer literal parseable as
+`u64`. Emitted:
+`Term::Literal { value: <parsed>, level: WittLevel::W8 }`. The Witt
+level is fixed at `W8` for the literal path; routes that require wider
+literals use `lift::<W{n}>` (G4) to widen explicitly.
+
+**G2 — The `input` parameter**. Rust syntax: the bare identifier `input`
+(the route function’s sole parameter, by macro convention). Emitted:
+`Term::Variable { name_index: 0 }`.
+
+**G3 — `PrimitiveOp` function calls**. Rust syntax: a bare-identifier
+call to one of the ten lowercase `PrimitiveOp` names: `add`, `sub`,
+`mul`, `xor`, `and`, `or` (binary); `neg`, `bnot`, `succ`, `pred`
+(unary). Emitted:
+`Term::Application { operator: PrimitiveOp::<…>, args: TermList { start, len } }`
+with `args` a contiguous block in the arena. Arity mismatches are
+closure violations.
+
+**G4 — `Lift` (canonical injection)**. Rust syntax:
+`lift::<W{n}>(operand_expr)` where `n ∈ {16, 24, 32}` names the target
+Witt level. Emitted:
+`Term::Lift { operand_index: <operand_term_idx>, target: WittLevel::W{n} }`.
+The target level MUST be strictly greater than the operand’s level
+(lossless injection); a downward `lift` is a closure violation. `lift`
+is a reserved macro-vocabulary identifier — foundation does not export a
+Rust function `lift`, and the macro consumes the form.
+
+**G5 — `Project` (canonical surjection)**. Rust syntax:
+`project::<W{n}>(operand_expr)` where `n ∈ {8, 16, 24}` names the target
+Witt level. Emitted:
+`Term::Project { operand_index: <operand_term_idx>, target: WittLevel::W{n} }`.
+The target level MUST be strictly less than the operand’s level (lossy
+surjection); an upward `project` is a closure violation. `project` is a
+reserved macro-vocabulary identifier (parallel to `lift`).
+
+**G6 — `match`**. Rust syntax: \`match \<scrutinee_expr\> { \<pat1\> =\>
+\<arm_expr1\>, \<pat2\> =\> \<arm_expr2\>, …, \_ =\> \<default_expr\>
+}\`. Emitted:
+`Term::Match { scrutinee_index: <scrutinee_term_idx>, arms: TermList { start, len } }`
+where `arms` references a contiguous block of `2 * num_arms` terms in
+the arena, alternating pattern terms and arm-body terms. Accepted
+patterns: integer literal patterns (mapped to
+`Term::Literal { value, level: WittLevel::W8 }`) and the wildcard \`\_\`
+(mapped to `Term::Variable { name_index: u32::MAX }` as the wildcard
+sentinel). Identifier patterns, tuple patterns, struct patterns, enum
+patterns, reference patterns, and range patterns are closure violations.
+The match MUST end with a wildcard arm (\`\_ =\> \<default_expr\>\`);
+non-exhaustive matches are closure violations. The pattern-arm
+alternation in the arms slice is the convention foundation’s
+catamorphism reads to dispatch.
+
+**G7 — `Recurse` (well-founded recursion)**. Rust syntax: the
+macro-recognized form
+`recurse(<measure_expr>, <base_expr>, |<self_ident>| <step_expr>)` where
+`<measure_expr>` is the descent measure (a term evaluating to a
+non-negative integer that decreases each step), `<base_expr>` is the
+base case (taken when the measure reaches zero), and `<step_expr>` is
+the recursive case with `<self_ident>` bound to the recursive-call
+placeholder. Emitted:
+`Term::Recurse { measure_index: <measure_term_idx>, base_index: <base_term_idx>, step_index: <step_term_idx> }`.
+The `<self_ident>` parameter is assigned a fresh `name_index`
+(next-available, per the binding-table convention); references to
+`<self_ident>` inside the step body emit
+`Term::Variable { name_index: <self_idx> }`, and foundation’s
+catamorphism interprets references to that variable index within an
+enclosing
+`` Term::Recurse’s step subtree as the recursive call. `recurse `` is a
+reserved macro-vocabulary identifier.
+
+**G8 — `Unfold` (anamorphism)**. Rust syntax:
+`unfold(<seed_expr>, |<state_ident>| <step_expr>)` where `<seed_expr>`
+produces the initial state and `<step_expr>` is the per-step
+transformation with `<state_ident>` bound to the current state. Emitted:
+`Term::Unfold { seed_index: <seed_term_idx>, step_index: <step_term_idx> }`.
+The `<state_ident>` parameter is assigned a fresh `name_index` (parallel
+to G7’s `<self_ident>` mechanism). `unfold` is a reserved
+macro-vocabulary identifier.
+
+**G9 — `Try` (failure-promote)**. Rust syntax: the postfix `?` operator
+on a sub-expression, `<expr>?`. Emitted:
+`Term::Try { body_index: <expr_term_idx>, handler_index: u32::MAX }`
+where `u32::MAX` is the default-propagation sentinel: foundation’s
+catamorphism interprets `handler_index = u32::MAX` as "propagate the
+failure unchanged through `PipelineFailure`." The `try { … }` block
+syntax (unstable Rust) is not in scope; only the `?` postfix form. The
+sentinel-based handler representation leaves the alternative encoding (a
+real arena index in `handler_index`) syntactically reachable for
+foundation’s carrier to interpret, so the encoding does not foreclose
+richer handling architectures.
+
+**G10 — `let` bindings**. Rust syntax:
+`let <ident> = <value_expr>; <body_expr>` inside the closure body. The
+macro assigns `<ident>` a fresh `name_index` (the next available;
+indices 1, 2, … in declaration order, with index 0 reserved for `input`
+per G2 and `u32::MAX` reserved per G6 / G9). Emitted: the
+`` <value_expr>’s term tree is appended to the arena; a binding-table entry is registered associating the new `name_index ``
+with the value’s term-tree root index; references to `<ident>` inside
+`<body_expr>` emit `Term::Variable { name_index: <assigned> }`. The
+`let` itself does not emit a Term variant; it modifies the binding-table
+mapping the macro assembles. Shadowing (declaring two
+`` let`s with the same identifier in the same scope) is a closure violation. Sequential `let`s in a block are accepted; the bindings stack with each `let’s `<ident> ``
+in scope through the remainder of the block.
+
+**G11 — Block expressions and parentheses (transparent grouping)**. Rust
+syntax: `{ <stmts>; <tail_expr> }` and `(<expr>)`. The macro descends
+into them without emitting a Term variant. Block expressions MUST end
+with an expression statement (no trailing `;`); a trailing-`;` block is
+a closure violation ("expected an expression, got a statement-terminated
+block"). Parens are pure grouping with no semantic content.
+
+Any Rust construct not enumerated in G1–G11 — including but not limited
+to: closures, `if`/`else`, `loop`/`while`/`for`, `return`, references
+and dereferences, method calls, field access, struct literals, array
+literals, tuple literals, type ascription, casts, range expressions,
+unsafe blocks, and any function call to an identifier not enumerated in
+G3, G4, G5, G7, or G8 — is a closure violation. The error message text
+identifies the rejected construct and the G1–G11 enumeration as the
+recognized set.
 
 The closure-body syntax was chosen over the alternatives — explicit
 `Term::Application { … }` literal arena (verbose, alien to Rust
@@ -1338,9 +1479,12 @@ obscures the term-tree structure), and a custom DSL (cognitively
 expensive, requires its own grammar) — because it is the maximally
 Rust-native form: developers who can write Rust expressions can declare
 routes; closure-violations are caught at compile time pointing at the
-offending call site; the macro’s input grammar is documented by
-reference to the Rust expression subset rather than a separate DSL
-specification.
+offending span; the macro’s input grammar is documented as the G1–G11
+subset of Rust expression syntax above. Five reserved macro-vocabulary
+identifiers (`lift`, `project`, `recurse`, `unfold`, plus the
+route-function-name `route` itself) are the only departures from the
+"any Rust function" pattern: foundation does not export Rust functions
+with these names, and the macro consumes them as syntactic forms.
 
 **D4 — Substitution-axis selection at the model declaration**: The
 `PrismModel` trait is parameterized by the three substitution axes, not
@@ -1349,8 +1493,8 @@ by adding three associated types:
 ``` rust
 pub trait PrismModel<H: HostTypes, B: HostBounds, A: Hasher>
 where Self: __sdk_seal::Sealed {
-    type Input:  ConstrainedTypeShape<H, B>;
-    type Output: ConstrainedTypeShape<H, B>;
+    type Input:  ConstrainedTypeShape + IntoBindingValue;
+    type Output: ConstrainedTypeShape + GroundedShape;
     type Route:  FoundationClosed;
     fn forward(input: Self::Input) -> Result<Grounded<Self::Output>, PipelineFailure>;
 }
@@ -1389,8 +1533,11 @@ where H: HostTypes, B: HostBounds, A: Hasher,
 The `prism_model!`-emitted `forward` body calls
 `prism::pipeline::run_route::<H, B, A, Self>(input)`. `run_route`
 constructs the `Validated<CompileUnit, FinalPhase>` from the model’s
-`Route` (whose const `TermArena` slice is the term tree) plus the input,
-and invokes `pipeline::run` against it. The lower-level
+`Route` (whose `&'static [Term]` arena slice is read via
+`<M::Route as FoundationClosed>::arena_slice()`, per D6) plus the input
+value (serialized to a transient `BindingEntry` via the
+`IntoBindingValue` trait, per ADR-023), and invokes `pipeline::run`
+against it. The lower-level
 `pipeline::run<T, P, H>(unit: Validated<CompileUnit, P>)` API remains
 for callers that want to construct the `CompileUnit` themselves (e.g.,
 test harnesses, conformance suites, alternative SDK surfaces); the
@@ -1407,15 +1554,47 @@ higher-level surface keeps the architectural layer correct: the
 substrate exposes `run_route`; the SDK’s macro emits `forward` body that
 calls `run_route`; the application author writes `model.forward(input)`.
 
-**Consequences**: Together the five resolutions specify enough of the
+**D6 — `FoundationClosed` trait surface**: The trait’s full surface is:
+
+``` rust
+pub trait FoundationClosed: __sdk_seal::Sealed {
+    fn arena_slice() -> &'static [Term];
+}
+```
+
+`arena_slice()` returns the route witness’s term-tree slice — the
+value-level term arena the `prism_model!` macro emits alongside the
+impl. `pipeline::run_route` reads it via
+`<M::Route as FoundationClosed>::arena_slice()` to populate the
+`` CompileUnit’s `root_term `` (D5). The foundation-sanctioned identity
+route (`ConstrainedTypeInput`) implements the method returning `&[]` —
+the empty term tree, no transformation. The route-emitting macro emits
+an impl returning the parsed closure body’s term tree as a `const`
+static slice (D3).
+
+The method-on-trait form was chosen over alternatives: an associated
+constant (`const ARENA: &'static [Term]`) would carry the same
+information but `const`-trait-items have surface-area issues with Rust’s
+const-evaluation ordering; a separate trait (`RouteTerms` carrying the
+method, with `FoundationClosed` as a pure marker) would split the
+closure-witness role across two traits without enabling any additional
+checks; an associated type with a fixed-capacity `TermArena` would
+require trait-level const generics (rejected per D2). The single trait
+with one method is the surface that makes `run_route::<…, M>(input)`
+resolve at the application’s compile time without further
+infrastructure.
+
+**Consequences**: Together the six resolutions specify enough of the
 implementation surface that the foundation + `prism` + `prism_model!`
 proc-macro can be built without further architectural decision. The
 trait’s contract (ADR-020) plus the axis parameterization (D4) plus the
 call-site (D5) plus the syntax (D3) plus the seal (D1) plus the
-const-construction primitive (D2) collectively determine: what the trait
-surface is, how the author declares a model, how the macro generates
-code, what the macro’s emitted impls look like, what the catamorphism’s
-entry point is, and how the closure check is enforced at compile time.
+const-construction primitive (D2) plus the `FoundationClosed` surface
+(D6) collectively determine: what the trait surface is, how the author
+declares a model, how the macro generates code, what the macro’s emitted
+impls look like, what the catamorphism’s entry point is, how the closure
+check is enforced at compile time, and how the catamorphism reads the
+route’s term tree at runtime.
 
 The `[H: HostTypes, B: HostBounds, A: Hasher]` parameterization on the
 trait makes the H-indexed family (ADR-019) a literal feature of the type
@@ -1465,3 +1644,111 @@ macro. Rejected — couples the macro to foundation’s `CompileUnit`
 internals, breaking the substrate-vs-SDK boundary. Foundation’s
 `pipeline::run_route` higher-level entry point keeps the macro’s emitted
 code at the architectural layer the wiki commits to.
+
+**Rejected alternative (D2)**: Have `FoundationClosed` expose the term
+tree as `&'static TermArena<CAP>` (associated constant or method) rather
+than as `&'static [Term]`. Rejected because Rust’s trait-level const
+generics on the form needed to make `CAP` a per-impl quantity require
+`generic_const_exprs` (unstable); fixing `CAP` at the trait level would
+force every route in a workspace to share a capacity ceiling. The slice
+form admits per-route term-count variation without trait-level const
+generics and exposes the static, fully-`const` term tree the
+catamorphism consumes. The slice form is the canonical surface; the
+`TermArena::from_slice` constructor remains available for callers that
+explicitly want the arena form (test harnesses needing the arena’s
+`as_slice()` accessor or capacity tracking).
+
+## ADR-023 — `M::Input` value flow into the `CompileUnit` binding table
+
+**Status**: Accepted.
+
+**Context**: ADR-022 D5 specifies that
+`pipeline::run_route<H, B, A, M>(input: M::Input)` constructs the
+`Validated<CompileUnit, FinalPhase>` "from the model’s `Route` …​ plus
+the input." The Route part is realized by reading
+`<M::Route as FoundationClosed>::arena_slice()` (D5 + D6). The input
+part is unspecified: an `M::Input` value of arbitrary
+`ConstrainedTypeShape` cannot flow into the `CompileUnit` binding table
+(`foundation::enforcement::BindingsTable`) without a serialization
+mechanism, because the `BindingEntry::bytes` field has type
+`&'static [u8]` — content-addressed static bytes — and an `M::Input`
+value supplied at runtime is not static. The
+`Term::Variable { name_index: 0 }` references the macro emits for the
+route’s `input` parameter therefore have no runtime resolution
+mechanism. ADR-022 was silent on this; the absence is an architectural
+gap that blocks correct catamorphism execution for any non-empty
+`Input`.
+
+**Decision**: Foundation declares a trait, `IntoBindingValue`, that any
+`ConstrainedTypeShape` used as a `PrismModel::Input` MUST implement. The
+trait surface is:
+
+``` rust
+pub trait IntoBindingValue: ConstrainedTypeShape {
+    /// Serialize this input value into the binding-table form.
+    /// `out` is a fixed-capacity buffer the call-site provides;
+    /// the implementation writes the canonical content-addressable
+    /// byte sequence and returns the written length.
+    fn into_binding_bytes(&self, out: &mut [u8]) -> Result<usize, ShapeViolation>;
+
+    /// Maximum byte length any value of this shape can produce.
+    /// Used by `pipeline::run_route` to size the on-stack buffer
+    /// and reject inputs that would overflow.
+    const MAX_BYTES: usize;
+}
+```
+
+`pipeline::run_route` calls `input.into_binding_bytes(&mut buf)` with a
+`[u8; <M::Input as IntoBindingValue>::MAX_BYTES]` buffer, hashes the
+result with the selected `Hasher` to produce a `ContentAddress`, and
+constructs a transient `BindingEntry` for
+`Term::Variable { name_index: 0 }`. The transient binding lives in the
+`CompileUnit` via a `Cow<[BindingEntry]>`-shaped slot (existing static
+bindings from `Grounding::bindings()` plus the per-call entry for the
+route’s input).
+
+The foundation-sanctioned identity route (`ConstrainedTypeInput`)
+implements `IntoBindingValue` returning zero bytes (`MAX_BYTES = 0`);
+`into_binding_bytes` writes nothing and returns `Ok(0)`. The macro adds
+the trait bound to `` PrismModel’s `Input `` associated type when
+emitting impls (so author-declared inputs carry the bound).
+
+**Consequences**: Routes that reference the `input` parameter resolve
+the `Term::Variable { name_index: 0 }` reference at runtime to the input
+value’s content-addressable byte sequence, which the catamorphism then
+reads through the standard binding-table lookup path
+(`Grounded::get_binding` and friends). The author writes
+`into_binding_bytes` once per `ConstrainedTypeShape` they use as an
+`Input`; for shape-derived inputs (those produced by `product_shape!`,
+`coproduct_shape!`, `cartesian_product_shape!`) the SDK macros emit the
+`IntoBindingValue` impl alongside the `ConstrainedTypeShape` impl, so
+the author writes nothing.
+
+The trait is sealed via the same \_\_sdk_seal::Sealed supertrait as
+`FoundationClosed` and `PrismModel`: only foundation and the SDK macros
+emit impls, preserving the architectural commitment that closure-bound
+values flow through sanctioned constructors only.
+
+**Rejected alternative 1**: Serialize the input via a generic
+`serde::Serialize` impl. Rejected — `serde` is a heavyweight dependency
+for foundation; the canonical-byte-sequence requirement
+(content-addressing demands a single canonical serialization) is
+stricter than
+`` serde’s "any serializable form" contract; a `serde ``-driven path
+would invite the `bincode`/`postcard`/`json`-style debate that
+foundation’s compile-time-zero-cost discipline rules out. The dedicated
+trait surface is foundation-internal and has one canonical
+implementation per shape.
+
+**Rejected alternative 2**: Make `pipeline::run_route` accept binding
+bytes directly (`run_route<…, M>(input_bytes: &[u8])`) rather than a
+typed `M::Input`. Rejected — pushes the serialization burden onto every
+caller, breaks the "developer writes \`model.forward(input)\`" surface
+ADR-020 commits to, and makes type-system enforcement of input-shape
+conformance impossible (the bytes are opaque to the type system).
+
+**Rejected alternative 3**: Defer input-binding until a future ADR.
+Rejected — the gap blocks correct catamorphism execution for non-empty
+inputs; the architecture must specify the mechanism for the trait
+surface to be complete. Currently only `ConstrainedTypeInput` (empty
+shape) works, which is insufficient for any real application.
