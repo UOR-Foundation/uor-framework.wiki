@@ -292,7 +292,7 @@ The substrate-vs-implementor split (ADR-007's three-position pattern) extends na
 
 The framing exposed at the developer's reading surface is *Real-Time Inference*: input features come in, types route them to output labels, the pipeline is the route's compiled form, runtime cost is the cost of executing the route. The framing the architecture supports underneath — the route is an F-algebra, the compilation is the unique homomorphism induced by initiality, the runtime form is monomorphized native code — lives in foundation's chapter (section 8, Foundation as a Signature Category). The two framings are the same statement at two levels of abstraction; `PrismModel`'s public-API documentation states the developer-facing one and cross-references the categorical one.
 
-*Consequences*: An application author who implements `PrismModel` for their application receives, by virtue of the trait's compile-time enforcement, the following without further action: closure of every operation under foundation vocabulary (the Route bound checks it); zero-cost runtime (the catamorphism is monomorphized at compile time per TC-01 and ADR-019); seal coverage of the output (the catamorphism's image is `Grounded<Output>`, sealed via `prism`'s seal regime per TC-02 and ADR-011); a `Trace` *recoverable* from the `Grounded<Output>` via `derivation().replay()` (the anamorphism's witness object, per ADR-019; the trace is not returned alongside the catamorphism's output but is reachable from it); and a `Certified<GroundingCertificate>` reachable from the trace via `prism-verify` (the round-trip property, per TC-05 and Scenario 2). The trait surfaces the categorical structure as a Rust contract; the type system is what the developer writes against, and the architectural commitments hold by the trait's enforcement.
+*Consequences*: An application author who implements `PrismModel` for their application receives, by virtue of the trait's compile-time enforcement, the following without further action: closure of every operation under foundation vocabulary (the Route bound checks it); zero-cost runtime (the catamorphism is monomorphized at compile time per TC-01 and ADR-019); seal coverage of the output (the catamorphism's image is `Grounded<Output>`, sealed via `prism`'s seal regime per TC-02 and ADR-011); a `Trace` *recoverable* from the `Grounded<Output>` via `derivation().replay()` (the anamorphism's witness object, per ADR-019; the trace is not returned alongside the catamorphism's output but is reachable from it); and a `Certified<GroundingCertificate>` reachable from the trace via `prism-verify` (the round-trip property, per TC-05 and Scenario 2). The trait surfaces the categorical structure as a Rust contract; the type system is what the developer writes against, and the architectural commitments hold by the trait's enforcement. The trait is parameterized by the three substitution axes (`PrismModel<H: HostTypes, B: HostBounds, A: Hasher>`); the application author selects the axes at the `impl` site, and each `impl` is one member of the H-indexed family of carriers (ADR-019, *Consequences*; ADR-022, D4). The `FoundationClosed` marker uses the standard ecosystem seal idiom — a ++#[doc(hidden)] pub mod __sdk_seal { pub trait Sealed {} }++ in `prism` that the `prism_model!` proc-macro can name when emitting impls (ADR-022, D1). The catamorphism's call-site is `prism::pipeline::run_route<H, B, A, Self>(input)`, which `forward`'s body invokes after the macro emits it; the lower-level `pipeline::run` API remains for callers that construct the `CompileUnit` themselves (ADR-022, D5).
 
 A "compiled prism application is a monomorphism defined as an isomorphism between two typed parameters" reads, under this trait, as: `forward` is the unique map induced by the initial F-algebra into the target machine-code carrier (mono in the embedding category); the `Input ↔ Output × Trace` iso is the spec the trait codifies (catamorphism + anamorphism witnessed by the trace). The "two typed parameters" are `Input` and `Output`; the "monomorphism" is `forward` after monomorphization; the iso is the `PrismModel` declaration as a whole.
 
@@ -354,4 +354,92 @@ The IL parameterization means a single Prism deliverable is not "IL N" globally;
 *Rejected alternative 3*: Engage an external IV&V organization as the sole independence mechanism, treating `prism-verify`'s replay surface as an internal verification convenience. Rejected because the catamorphism + anamorphism split *is* the V/IV&V split structurally — the trace is the artifact crossing the boundary, and `prism-verify`'s contract precludes it from re-running the catamorphism. External IV&V remains valuable as an additional check (a third party re-implementing `prism-verify` against the trace strengthens the architectural claim) but is not the load-bearing independence mechanism.
 
 *Rejected alternative 4*: Specify a single global IL for the framework. Rejected because the framework spans consumer classes from entertainment-grade demonstrators (IL 1) to safety-of-life systems (IL 4); a single IL would either over-burden low-criticality consumers with unwarranted assurance overhead or under-specify high-criticality consumers' rigor requirements. The per-consumer-class parameterization is the principled position.
+
+=== ADR-022 — `PrismModel` implementation surface decisions
+
+*Status*: Accepted.
+
+*Context*: ADR-020 specifies the `PrismModel` contract — `Input`, `Output`, `Route` associated types; `forward(input) -> Result<Grounded<Output>, PipelineFailure>` method; `Route` carries a `FoundationClosed` marker bound checked at the application's compile time; the route-emitting proc-macro (`prism_model!`) generates the type-level witness and the value-level `TermArena` slice. Five implementation-surface concerns the ADR-020 text either leaves to the implementation or contradicts the foundation source require explicit architectural resolution before the implementation can land. Two are contradictions (the foundation source as currently written cannot satisfy ADR-020's commitments); three are gaps (the architectural decision is currently delegated to the implementation by silence).
+
+*Decision*: Five resolutions, each binding on the foundation/prism implementation.
+
+*D1 — `FoundationClosed` seal mechanism*: The seal is implemented by the standard ecosystem idiom for cross-crate-extensible-but-controlled traits: a ++#[doc(hidden)] pub mod __sdk_seal { pub trait Sealed {} }++ in `prism`, with `FoundationClosed` declaring `Sealed` as a supertrait. The module is `pub` (so the proc-macro crate can name ++prism::__sdk_seal::Sealed++ in the impls it emits) but `#[doc(hidden)]` (so it does not appear in rustdoc and is not part of the publicly-discoverable API surface). The proc-macro crate emits ++impl prism::__sdk_seal::Sealed for <RouteWitness>++ alongside `impl prism::FoundationClosed for <RouteWitness>`. External crates that name ++__sdk_seal::Sealed++ are technically permitted by Rust's visibility rules but architecturally non-conforming; the doc-hidden + naming-convention pair is the ecosystem-standard signal of "for the SDK only." A purely `pub(crate)` seal would prevent the SDK proc-macro from emitting impls (which is the contradiction this resolution closes); a fully-public seal would lose the architectural commitment that only the SDK macro emits the impl.
+
+*D2 — `TermArena` const construction*: Foundation adds a const constructor to the `TermArena` public API:
+
+[source,rust]
+----
+impl TermArena {
+    pub const fn from_slice(slice: &'static [Term]) -> Self { /* ... */ }
+}
+----
+
+The `prism_model!` macro emits a `const ROUTE_SLICE: &'static [Term] = &[Term::…, …]` containing the term tree, plus a `const ROUTE: TermArena = TermArena::from_slice(ROUTE_SLICE)` wrapping it. The catamorphism (`pipeline::run_route`, D5 below) consumes `&'static TermArena`. The existing `&mut self` `push` API on `TermArena` is preserved for runtime constructions; `from_slice` is purely additive. (Equivalent const constructors — `from_array`, `from_const_iter`, etc. — are admissible alternatives; `from_slice` is named as the canonical form for the macro to emit. Foundation's implementor may add others.)
+
+*D3 — Route declaration syntax*: The `prism_model!` macro accepts a closure-bodied `route` function inside the model's declaration:
+
+[source,rust]
+----
+prism_model! {
+    pub struct MyModel;
+    impl PrismModel<MyHostTypes, MyHostBounds, MyHasher> for MyModel {
+        type Input  = MyInputShape;
+        type Output = MyOutputShape;
+        fn route(input: Self::Input) -> Self::Output {
+            // closure body — Rust expression syntax, parsed by the
+            // macro into a Term tree at expansion time.
+            sha256d(serialize_header(input.template_prefix, input.nonce))
+        }
+    }
+}
+----
+
+The macro parses the `route` function's body as a Rust expression tree; every function call is resolved against the foundation-vocabulary names the macro recognizes (the `PrimitiveOp` discriminants and the `Term::Application` shapes). A call to a function the macro does not recognize is a closure-violation; the macro emits a compile error pointing at the offending call site rather than emitting an unsealed impl. The closure body's Rust syntax is restricted to the subset the macro parses: literals, foundation-vocabulary function calls, `let` bindings (mapped to `Term::Variable`), `match` (mapped to `Term::Match`), recursion guarded by descent measure (mapped to `Term::Recurse`), unfolds (mapped to `Term::Unfold`), and `try` / `?` (mapped to `Term::Try`). The closure body never executes as Rust — it is consumed at macro time, mapped to the term-tree representation, and the macro emits both the term tree and the closure-checked `FoundationClosed` impl.
+
+The closure-body syntax was chosen over the alternatives — explicit `Term::Application { … }` literal arena (verbose, alien to Rust developers), builder-pattern (`route().then(…).then(…)`, ergonomic but obscures the term-tree structure), and a custom DSL (cognitively expensive, requires its own grammar) — because it is the maximally Rust-native form: developers who can write Rust expressions can declare routes; closure-violations are caught at compile time pointing at the offending call site; the macro's input grammar is documented by reference to the Rust expression subset rather than a separate DSL specification.
+
+*D4 — Substitution-axis selection at the model declaration*: The `PrismModel` trait is parameterized by the three substitution axes, not by adding three associated types:
+
+[source,rust]
+----
+pub trait PrismModel<H: HostTypes, B: HostBounds, A: Hasher>
+where Self: __sdk_seal::Sealed {
+    type Input:  ConstrainedTypeShape<H, B>;
+    type Output: ConstrainedTypeShape<H, B>;
+    type Route:  FoundationClosed;
+    fn forward(input: Self::Input) -> Result<Grounded<Self::Output>, PipelineFailure>;
+}
+----
+
+The model author selects the axes at the `impl` site: `impl PrismModel<DefaultHostTypes, MyHostBounds, Sha256dHasher> for MyModel { … }`. The trait itself stays at three associated types (Input, Output, Route), preserving ADR-020's contract surface. The axis-as-trait-parameter form expresses the H-indexed family (ADR-019, *Consequences*) directly: each `impl` block names the family member. An application that uses two distinct axis selections has two `impl PrismModel<…> for MyModel` blocks (one per selection); each is a distinct member of the indexed family and produces its own monomorphized `forward`.
+
+The axis-as-trait-parameter form was chosen over the alternatives: adding three more associated types (would inflate the trait's surface to six associated types, harder to teach, conflates "what the model is" with "where it runs"); macro parameters (would push axis selection out of the type system into the macro grammar, breaking the type-system-as-enforcement story); default-only convention (would prevent applications from selecting non-default axes, contradicting ADR-007's substitution discipline).
+
+*D5 — Catamorphism call-site*: Foundation exposes a higher-level entry point that takes the route directly and constructs the `CompileUnit` internally:
+
+[source,rust]
+----
+pub fn run_route<H, B, A, M>(input: M::Input) -> Result<Grounded<M::Output>, PipelineFailure>
+where H: HostTypes, B: HostBounds, A: Hasher,
+      M: PrismModel<H, B, A>,
+      <M as PrismModel<H, B, A>>::Route: AsRef<&'static TermArena>;
+----
+
+The `prism_model!`-emitted `forward` body calls `prism::pipeline::run_route::<H, B, A, Self>(input)`. `run_route` constructs the `Validated<CompileUnit, FinalPhase>` from the model's `Route` (whose const `TermArena` slice is the term tree) plus the input, and invokes `pipeline::run` against it. The lower-level `pipeline::run<T, P, H>(unit: Validated<CompileUnit, P>)` API remains for callers that want to construct the `CompileUnit` themselves (e.g., test harnesses, conformance suites, alternative SDK surfaces); the higher-level `run_route` is what `PrismModel::forward` calls and what the wiki commits to as the canonical model-execution surface.
+
+The higher-level entry point was chosen over inline `CompileUnit` construction in the macro (would require the macro to know foundation's `CompileUnit` internals, coupling the SDK macro to the substrate's private structure) and over exposing only `pipeline::run` (would force every model author to construct `CompileUnit` themselves, surfacing a stage-transition implementation detail at the application layer). The higher-level surface keeps the architectural layer correct: the substrate exposes `run_route`; the SDK's macro emits `forward` body that calls `run_route`; the application author writes `model.forward(input)`.
+
+*Consequences*: Together the five resolutions specify enough of the implementation surface that the foundation + `prism` + `prism_model!` proc-macro can be built without further architectural decision. The trait's contract (ADR-020) plus the axis parameterization (D4) plus the call-site (D5) plus the syntax (D3) plus the seal (D1) plus the const-construction primitive (D2) collectively determine: what the trait surface is, how the author declares a model, how the macro generates code, what the macro's emitted impls look like, what the catamorphism's entry point is, and how the closure check is enforced at compile time.
+
+The `[H: HostTypes, B: HostBounds, A: Hasher]` parameterization on the trait makes the H-indexed family (ADR-019) a literal feature of the type signature: every `impl PrismModel<…> for …` is one member of the family, and applications can declare multiple impls for distinct selections. The macro's closure-bodied `route` function body is processed at expansion time and the body never runs as Rust at runtime; the term tree the macro emits is what `pipeline::run_route` evaluates via the catamorphism. Foundation's `TermArena::from_slice` const constructor enables the macro to emit a fully-`const` route declaration, which is what ADR-020's "monomorphization is complete" commitment requires.
+
+The ++__sdk_seal::Sealed++ doc-hidden public module is the ecosystem-standard form for the closure check: external crates can technically write `impl Sealed for …` but doing so is a non-conforming act flagged by the documentation and the naming convention. The architecture commits the `prism_model!` proc-macro as the only sanctioned emitter of these impls, in the same spirit as ADR-016's commitment that `prism`'s pipeline is the only sanctioned caller of the mint primitives.
+
+*Rejected alternative (D1)*: Use `pub(crate)` Sealed in `prism::pipeline`. Rejected — the `prism_model!` proc-macro lives outside `prism`'s `pipeline` module (typically in a sibling proc-macro crate `prism-macros` or a `prism::macros` module published as a separate compilation unit) and so cannot name a `pub(crate)` supertrait. The doc-hidden public module preserves the architectural commitment without violating Rust's visibility rules.
+
+*Rejected alternative (D3)*: Accept `Term::Application { … }` literal-arena syntax. Rejected — verbose to write, alien to Rust developers, and the closure-bodied form is what the architecture wants developers to read as "this is just a function." Hundreds of nested `Term::Application` constructors per model would replicate the prism-btc-shaped failure mode: the architecture's intent gets lost behind hand-rolled term-tree literals that no one reads.
+
+*Rejected alternative (D4)*: Six associated types on `PrismModel` (`Input`, `Output`, `Route` plus `HostTypes`, `HostBounds`, `Hasher`). Rejected — conflates two distinct concerns: what the model declares (Input, Output, Route) vs what the family member is parameterized by (H, B, A). The trait's surface should name only the former; the latter is a per-impl-block selection that lives in the impl's type parameters.
+
+*Rejected alternative (D5)*: Inline `CompileUnit` construction in the macro. Rejected — couples the macro to foundation's `CompileUnit` internals, breaking the substrate-vs-SDK boundary. Foundation's `pipeline::run_route` higher-level entry point keeps the macro's emitted code at the architectural layer the wiki commits to.
 
