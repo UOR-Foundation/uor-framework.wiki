@@ -32,6 +32,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | Catamorphism
 | The unique F-algebra homomorphism *from* an initial algebra of an endofunctor F into any other F-algebra. In Prism, `pipeline::run` is the catamorphism into the runtime carrier: the unique map from `Term` (F's initial algebra) to a `Grounded<T>`, induced by initiality and determined entirely by the term's structure and the runtime carrier's operations. The `Trace` is the *anamorphism's* witness, recoverable from `Grounded<T>` via `derivation().replay()`; it is not part of the catamorphism's codomain. F is enriched (binding, well-founded recursion, unfold, failure-promote); "F-algebra homomorphism" in the Prism instantiation means the structure-preserving map in this enriched sense (see section 8, Foundation as a Signature Category, Signature Endofunctor). (Section 8, Foundation as a Signature Category; ADR-019.)
 
+| Categorical X regime split
+| A coined term (ADR-025) referring to the n_bits=4 transition in the gauge-tower endomorphism family `after_op for op ∈ Γ = {+, −, ×, ÷, ^}`. Below the threshold (n_bits < 4), the address space cannot host the T=3 triality cycle and the emission rule is a "bit-0 star" with popcount-2 AffineK couplings. At and above the threshold (n_bits ≥ 4), bits {0,1,2} close the triality cycle and the bit-1 anchor establishes; the emission rule routes cross-bit couplings through the anchor as popcount-3 AffineK. The constants T=3 (triality dimension) and O=8 (Hurwitz bound for normed division algebras) are theorem-grounded and inherited from the algebraic structure of the gauge tower; the derived constant `pent = O − T = 5` is the first width past the triality cycle with the anchor established. The arithmetic-tower endomorphism rules at any HostBounds selection MUST exhibit the regime split.
+
 | `Certificate`
 | A data-definition type *defined in* `uor-foundation`'s `bridge::cert` component representing a certificate value. Wraps `CertificateKind` and a sequence of `ContentAddress` references. Sealed inside `Certified<C>` (which is itself sealed in `prism`). Re-exported by `prism-verify` for the application user.
 
@@ -47,8 +50,20 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | `certify_from_trace`
 | A function in `prism`'s `replay` component (was previously hosted in `uor-foundation::enforcement::replay`; relocated to `prism` because it produces `Certified`, which is sealed in `prism`). Re-exported by `prism-verify` as the user-facing entry point. Takes a `Trace` and a `Hasher`; returns `Certified<GroundingCertificate>` or `ReplayError`. Calls no `Hasher` invocation and no decider invocation (constraint TC-05).
 
+| Closure (across layers)
+| A coined term naming the architectural property (ADR-024) that the framework has three layers of algebraic closure — substrate, prism, implementation — each with its own operator set and closure check, with operators at each layer taking operands from the layer below. Substrate closure subsumes ADR-013's closure commitment (the type-and-operation half) and ADR-025's substrate operator set (the operator half). Prism closure is specified by ADR-026's operator set. Implementation closure is the verb-pattern commitment from ADR-024 (verbs declared via the `verb!` SDK macro; acyclicity through non-`recurse` operators; cross-implementation imports through the `use_verbs!` macro).
+
+| Closure (prism)
+| A coined term naming the architectural property (ADR-024, ADR-026) that every route reachable at prism level decomposes under the prism operator set (`compose`, `parallel_compose`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`, `partition_coproduct`) into substrate-closed primitives. The closure check is performed at the application's compile time by the `prism_model!` macro's `FoundationClosed` impl emission (ADR-020, ADR-022 D1).
+
+| Closure (substrate)
+| A coined term naming the architectural property (ADR-024, ADR-025) that every algebra reachable at substrate level decomposes under the substrate operator set (`×` partition_product, `+` partition_coproduct, `after_op` for `op ∈ Γ`) into irreducibles drawn from foundation's primitive vocabulary. The PT_1 disambiguator distinguishes `×`-decomposable algebras from Betti-additive irreducibles. The catalog and transition tables at any committed snapshot are conformance test vectors for substrate closure's predictions.
+
 | Closure (under `uor-foundation`)
 | A coined term naming the architectural property (ADR-013) that every type `prism` exposes is derived from `uor-foundation`'s type-declaration vocabulary, and every operation declaration `prism`'s vocabulary admits composes `uor-foundation::PrimitiveOp` discriminants. `prism` introduces no primitive types or primitive operations of its own; the substrate's vocabulary is the full primitive vocabulary of any conforming Prism implementation.
+
+| `compose`
+| A prism-layer operator (ADR-026) that performs sequential function composition. Takes two routes `f: A → B` and `g: B → C` and produces a route `A → C`. Lowers via sub-tree substitution at the macro's expansion time. The closure-body grammar G12 (ADR-026's extension of ADR-022 D3) recognizes `compose` as nested function-call expressions: `f(g(input))` lowers to `compose(f, g)` applied to `input`.
 
 | `CompileUnitBuilder`
 | A type provided through `prism`'s vocabulary that the principal data path uses to produce a `Validated<CompileUnit, Phase>` from input data. Called from inside the principal data path (in `prism`'s pipeline) after `Datum` admission. One of the gated steps along the principal data path (constraint TC-03).
@@ -86,14 +101,26 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | F-algebra
 | A coined term referring to an algebra over an endofunctor F: a carrier (a type, in Prism's instantiation) together with operations whose signature matches F's. In Prism, a `PrismModel`'s `Route` associated type is an F-algebra over the signature endofunctor; the runtime carrier `pipeline::run` evaluates routes against is an F-algebra; sealing's per-stage typed transitions are F-algebra structure. The category-theoretic name for the structure that ADR-013's closure property satisfies (section 8, Foundation as a Signature Category; ADR-019).
 
+| `first_admit`
+| A prism-layer operator (ADR-026) that performs first-admission search over a parametric finite ring. Takes a domain (a HostBounds-derivable finite ring — typically a `WittLevel`-indexed ring or a partition-product / partition-coproduct of such rings) and a predicate; produces either the first admitting index in canonical successor order or a typed exhaustion failure. The macro lowers `first_admit` to a structural declaration; the runtime that evaluates the declaration is implementation-provided per the three-way responsibility split (substrate primitives, prism operator declaration, implementation runtime). The closure-body grammar G16 (ADR-026's extension of ADR-022 D3) recognizes `first_admit(<domain_type>, |idx| <predicate_body>)`.
+
 | Fixed point
 | The value to which an iterated endofunctor application converges. In Prism, the four UOR-domain sealed types and the three Prism-mechanism sealed types are fixed points of the *typed pipeline endofunctor* — least fixed points (denoted μ) for stage outputs that admit construction, greatest fixed points (denoted ν) where co-induction over the trace structure applies. The pipeline endofunctor is distinct from the signature endofunctor F; the signature endofunctor structures the term language (with `Term` as its initial algebra), while the pipeline endofunctor structures the typed sequence the catamorphism produces. Sealing (TC-02, ADR-011) is the type-system enforcement that no path other than the catamorphism reaches these fixed points (section 8, Foundation as a Signature Category; ADR-019).
+
+| `fold_n`
+| A prism-layer operator (ADR-026) that performs bounded linear iteration. Takes a compile-time-known iteration count `n` (const literal, substitution-axis-derived constant, or route-parameter), an initial state, and a step closure binding the current state and the iteration index. Lowers to either an unrolled `Term::Application` chain (for `n` at or below the foundation-fixed `pipeline::FOLD_UNROLL_THRESHOLD`) or `Term::Recurse` with descent measure `n − idx` (for `n` above the threshold or parametric). The closure-body grammar G14 (ADR-026's extension of ADR-022 D3) recognizes `fold_n(<count_expr>, <init_expr>, |state, idx| <step_body>)`.
+
+| `FOLD_UNROLL_THRESHOLD`
+| A foundation-fixed `pub const usize` (ADR-026 G14) governing the `prism_model!` macro's lowering choice for `fold_n(n, init, |state, idx| step)` declarations. When `n` is a const literal at or below the threshold, the macro emits an unrolled `Term::Application` chain; when `n` exceeds the threshold or is parametric, the macro emits `Term::Recurse { measure_index, base_index, step_index }` with descent measure `n − idx`. The architectural commitment is to the threshold's existence and to the lowering rule's determinism (same `n` value in the same compilation produces the same Term-tree shape); the threshold's specific numeric value is a foundation parameter, not architecture.
 
 | `FoundationClosed`
 | A trait *defined in* `prism` whose impls witness that a type-level `Route` encoding ranges entirely over foundation-vocabulary items and expose the route's term-tree slice. The trait carries one method, `fn arena_slice() -> &'static [Term]`, returning the route's term tree as a static slice for `pipeline::run_route` to read (ADR-022 D6). The `prism_model!` proc-macro emits an impl of this trait for a route witness if and only if every node in the witnessed term tree is a foundation-vocabulary item; the trait bound on `Route` in `PrismModel` is the type-level expression of the closure-under-foundation-vocabulary commitment (ADR-013, ADR-020). Checked at the application's compile time by UORassembly (TC-04, ADR-006). The trait is sealed via the standard ecosystem idiom ++#[doc(hidden)] pub mod __sdk_seal { pub trait Sealed {} }++ in `prism` — the supertrait `Sealed` is namespaced inside a doc-hidden public module so the SDK proc-macro can emit `impl Sealed for <RouteWitness>` while external crates that name the module are flagged as architecturally non-conforming (ADR-022, D1).
 
 | `FreeRank`
 | A sealed type in `uor-foundation`. One of the four UOR-domain sealed types. Tracks the deficit of unresolved sites in the principal data path's partition algebra: the count of free sites that have not yet been closed by resolution. Decreases monotonically as resolution progresses through the pipeline stages. Constructed via the `mint_freerank` mint primitive.
+
+| Gauge-tower arithmetic operator set (`Γ`)
+| The subset of `PrimitiveOp` covered by the Categorical X regime split (ADR-025): `Γ = {+, −, ×, ÷, ^}` — the field operations of the gauge tower's normed-division-algebra extensions. The bitwise operations (`Xor`, `And`, `Or`, `Bnot`) are PrimitiveOps but are not in `Γ` because the Categorical X theorem framework is grounded in normed-division-algebra structure that does not extend to bitwise operations. Substrate-level endomorphism operators `after_op` are defined for `op ∈ Γ` only; bitwise operations remain reachable as `Term::Application` operators at the term-language level (G3 in the closure-body grammar) but do not generate substrate-level endomorphism kinds.
 
 | `Grounded<T>`
 | A sealed type in `prism` representing a value that is the result of `pipeline::run` on a `Validated<CompileUnit, Phase>`. The type parameter `T` is the application-specific shape. One of the three Prism-mechanism sealed types; sealed by `pub(crate)` constructors in `prism`'s seal regime. Every `Grounded<T>` is accompanied by a `Trace` (constraint TC-05).
@@ -149,6 +176,21 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | Operation declaration
 | A coined term naming the application author's act of declaratively expressing an operation using `prism`'s operation-declaration vocabulary. `prism` ships the vocabulary; the author writes the declaration; `rustc` enforces the well-typedness (ADR-014). Operation declarations compose `uor-foundation::PrimitiveOp` discriminants (closure under `uor-foundation`, ADR-013); `prism` does not ship operations, only the vocabulary in which authors declare them.
 
+| `output_shape!`
+| An SDK macro (ADR-027) for declaring custom Output shapes used as `PrismModel::Output`. The macro emits the `ConstrainedTypeShape` impl, the ++__sdk_seal::Sealed++ impl, the `GroundedShape` impl, and the `IntoBindingValue` impl alongside each other for the application-named output struct. Parallel to `product_shape!`, `coproduct_shape!`, and `cartesian_product_shape!` for inputs and intermediates; `output_shape!` is the sanctioned construction path that admits any `ConstrainedTypeShape` impl as a `GroundedShape`-conformant Output through the SDK-macro lane. The foundation-sanctioned identity output `ConstrainedTypeInput` retains its existing direct impl; `output_shape!` is for application-declared shape-rich outputs.
+
+| `Grounded::output_bytes`
+| A public accessor on `Grounded<T, Tag>` (ADR-028) that returns the route's evaluation result as a byte slice. The bytes are the catamorphism's evaluation output (per ADR-029), populated into the Grounded's value-payload slot at mint time. The slot's capacity is bounded by the foundation-fixed `pipeline::ROUTE_OUTPUT_BUFFER_BYTES` ceiling (parallel to `ROUTE_INPUT_BUFFER_BYTES` from ADR-023's reconciliation). The Output shape's `IRI` names the bytes' semantic interpretation (e.g., a 32-byte digest, a 16-byte numeric value, an N-byte structured payload); foundation carries the bytes; the application interprets them.
+
+| `parallel_compose`
+| A prism-layer operator (ADR-026) that performs parallel composition at the morphism level. Takes two routes `f: A → C` and `g: B → D` and produces a route `A × B → C × D` whose term tree is the partition-product of `f`'s and `g`'s trees. Distinct from `partition_product`: `partition_product` operates on shapes (type constructor), `parallel_compose` operates on routes (morphism constructor). The closure-body grammar G13 (ADR-026's extension of ADR-022 D3) recognizes `parallel(f, g)` as the syntactic form (the macro-vocabulary identifier `parallel` is reserved).
+
+| `partition_coproduct`
+| An operator at both the substrate layer (ADR-025, on algebras as `+`, with composition rule ST_10) and the prism layer (ADR-026, on `ConstrainedTypeShape` impls). Result site count is `max(operands' site counts) + 1` per CoproductLayoutWidth. The substrate-level form is one of the catalog's composer operators (entry count at any snapshot is snapshot-specific); the prism-level form is a macro form recognized by G18 (ADR-026's extension of ADR-022 D3) as `partition_coproduct!(<A>, <B>, …)`.
+
+| `partition_product`
+| An operator at both the substrate layer (ADR-025, on algebras as `×`, with composition rule PT_3) and the prism layer (ADR-026, on `ConstrainedTypeShape` impls). Result site count is the sum of operand site counts per ProductLayoutWidth; CONSTRAINTS combine canonically. PT_1 (site-disjointness with no tag-pinner; sum of structural component sizes equals observed site count) disambiguates `×`-decomposable algebras from Betti-additive irreducibles. The substrate-level form is the catalog's primary composer operator (entry count at any snapshot is snapshot-specific); the prism-level form is a macro form recognized by G17 (ADR-026's extension of ADR-022 D3) as `partition_product!(<A>, <B>, …)`.
+
 | `Phase`
 | A discriminant type carried by `Validated<CompileUnit, Phase>` indicating the validation phase the value has reached along the principal data path. Distinct phases include intermediate phases through which `CompileUnitBuilder` transitions and `FinalPhase`, the only phase from which `pipeline::run` can consume the value.
 
@@ -188,6 +230,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | Real-Time Inference
 | The framing under which a `PrismModel`'s `forward` method appears at the developer's reading surface: input features arrive at runtime, types route them to output labels, the pipeline is the route's compiled form, runtime cost is the cost of executing the route. The framing the architecture supports underneath is the hylomorphism with verifiable round-trip (catamorphism + anamorphism witnessed by the trace; section 8, Foundation as a Signature Category); the two framings are the same statement at two levels of abstraction. *Real-Time Inference* names the operational behavior without requiring the developer to learn the categorical vocabulary (ADR-020, section 8, PrismModel).
 
+| `ROUTE_OUTPUT_BUFFER_BYTES`
+| A foundation-fixed `pub const usize` ceiling (ADR-028) for the output-bytes payload `Grounded<T, Tag>` carries. Parallel in form to `ROUTE_INPUT_BUFFER_BYTES` from ADR-023's reconciliation: on stable Rust, sizing the payload buffer per-Output-impl via ++[u8; <T as IntoBindingValue>::MAX_BYTES]++ requires `generic_const_exprs` (unstable); the foundation-fixed ceiling exposes the same architectural surface (a static, `const`-known buffer-size invariant the catamorphism depends on) on stable Rust. Models declaring an Output shape whose `MAX_BYTES` exceeds the ceiling are rejected at validation time. The architectural commitment is to the foundation-fixed ceiling form; the specific numeric value is a foundation parameter, not architecture, and raising the ceiling for applications with larger outputs is a foundation-parameter change rather than an application-side override.
+
 | Rust toolchain
 | The `cargo` plus `rustc` ecosystem. One of the three external actors at Prism's Level 1 system boundary (section 3). Prism delegates compilation to the Rust toolchain; Prism does not perform compilation.
 
@@ -206,6 +251,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | Substitution axis
 | A coined term naming a dimension along which a Prism implementation may vary. Prism specifies exactly three substitution axes: `HostTypes`, `HostBounds`, `Hasher` (section 2). The axes are allocated across Prism's three containers in a fixed three-position pattern (ADR-007): `uor-foundation` defines the trait, `prism` declares the bound the trait must satisfy, the application author selects the implementation.
 
+| `Term::HasherProjection`
+| A `Term` variant (ADR-029) for substitution-axis-realized verbs whose structural decomposition exceeds the substrate's current `PrimitiveOp` vocabulary. The fold-rule for `Term::HasherProjection { input_index }` is "evaluate the input binding (recursive fold); fold the binding bytes through `<A as Hasher>::initial().fold_bytes(...)` and emit `<A as Hasher>::finalize()` as the result." Emitted by the `prism_model!` macro from the closure-body form `hash(input)` (ADR-026 G19). This admits Hasher-realized verbs (e.g., a SHA-256d projection through an application-declared `Hasher` axis) at the catamorphism's evaluation level: the verb's body lives in the application's `Hasher` substitution-axis impl, and the Term tree references it through `HasherProjection`. The substitution-axis-realization mechanism is first-class per ADR-024's Layer 3 verb-closure pattern; verbs whose structural decomposition fits within the substrate's `PrimitiveOp` vocabulary use direct `Term::Application` chains instead.
+
 | Trace
 | A coined term naming the value emitted alongside every `Grounded<T>`. The trace is sufficient for an independent party (the application user, or a third party they trust) to re-derive the same `Certified<GroundingCertificate>` without invoking the author's deciders or any hash function (constraint TC-05). The trace's wire format is *defined* in `uor-foundation` (data definitions in `bridge`); *produced* by `prism`'s pipeline; *consumed* by `prism-verify` re-exporting `prism`'s `certify_from_trace`. Specified normatively in section 8.
 
@@ -214,6 +262,9 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 
 | `TRACE_REPLAY_FORMAT_VERSION`
 | A constant in `uor-foundation` carrying the version number of the trace wire format. Traces produced by `pipeline::run` carry this version in their `format_version` field; verifiers reject traces whose format version they do not recognize (section 8, Trace Wire Format).
+
+| `tree_fold`
+| A prism-layer operator (ADR-026) that performs pairwise tree reduction. Takes a binary reducer route and a list of leaves with finite, compile-time-known cardinality bounded by HostBounds; produces a route from the leaves' partition-product shape to the reducer's output. Lowers to `fold_n` over levels with depth `ceil(log2(leaves.len()))`. The closure-body grammar G15 (ADR-026's extension of ADR-022 D3) recognizes `tree_fold(<reducer>, <leaves>)`.
 
 | `Triad`
 | A sealed type in `uor-foundation`. One of the four UOR-domain sealed types. Carries the `(stratum, spectrum, address)` coordinate triple computed for a value at a specific Witt level: stratum is the two-adic valuation, spectrum is the Walsh-Hadamard image, address is the canonical content-address coordinate. Materialized at grounding time and accessed thereafter through named accessors. Constructed via the `mint_triad` mint primitive.
@@ -227,8 +278,17 @@ This chapter defines terms used throughout the wiki. Entries are alphabetical. I
 | `user`
 | A component within `uor-foundation` (section 5, Level 2). Hosts the application-author-facing type-construction surface — morphism, state, and type-witness scaffolds the shape proc-macros emit code against. Distinct from "application user" (the L1 actor).
 
+| `use_verbs!`
+| An SDK macro (ADR-024) for importing verbs from another implementation crate into the importing implementation's verb set. Parallel to Rust's `use` statement but specific to verb identifiers; takes a `from <other_crate> { verb_name_a, verb_name_b, … };` form. The macro emits trait-method-style re-exports for the named verbs, gated on the imported crate's seal regime (the imported crate's `verb!` impls are sealed via the standard ++__sdk_seal::Sealed++ pattern). The importing implementation's verb-closure check treats imported verbs as opaque atoms satisfying the closure invariant; the imported implementation's own `verb!` macro performs that implementation's closure check. Imported verbs participate in the importing implementation's acyclicity check (the verb-reference graph including imports must be acyclic outside `recurse`).
+
 | `Validated<T, Phase>`
 | A sealed type in `prism` representing a value that has passed the validation phase of the principal data path. One of the three Prism-mechanism sealed types; sealed by `pub(crate)` constructors in `prism`'s seal regime. No code outside `prism` can construct a `Validated` value (constraint TC-02). `pipeline::run` consumes a `Validated<CompileUnit, Phase>` and produces a `Grounded<T>` plus a `Trace`.
+
+| `verb!`
+| An SDK macro (ADR-024) for declaring a verb in an implementation's verb set. Takes a closure-bodied form analogous to `prism_model!`'s route declaration: the body is composed of prism operators (G12–G19) applied to substrate primitives (G1–G11) and other verbs declared in the same implementation. The macro emits the verb's term-tree fragment as a `&'static [Term]` slice and a `pub fn` whose body the `prism_model!` macro can reference by name during route-closure expansion. The verb-closure check (closure under foundation primitives ∪ own-implementation verbs ∪ imported verbs; acyclicity through non-`recurse` operators) is performed at the application's compile time at the `verb!` invocation site; a final whole-implementation cycle check is performed at the `prism_model!` macro over the verb-reference graph reachable from the model's route.
+
+| Verb
+| A coined term (ADR-024) referring to a named, reusable composition of prism operators applied to substrate primitives within an implementation's declared verb set. Each verb is declared via the `verb!` SDK macro (ADR-024). Verbs are the implementation-layer's closure unit: verbs may cross-reference each other within the same implementation provided the verb-reference graph through non-`recurse` operators is acyclic. Cross-implementation verb imports proceed through the `use_verbs!` macro at the importing crate's root (ADR-024). Verbs are not prism operators — they introduce no new structural forms; they're named compositions only.
 
 | `vocabulary re-exports`
 | A component within `prism` (section 5, Level 2). Re-exports of `uor-foundation`'s type-declaration vocabulary (traits, the four UOR-domain sealed type definitions, the wire-format types, and the shape proc-macros) so application authors import only `prism`. The mechanism by which closure under `uor-foundation` (ADR-013) is exposed to authors.

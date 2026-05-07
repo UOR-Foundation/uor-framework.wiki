@@ -394,6 +394,62 @@ vocabulary. The closure property is normatively asserted (ADR-013) and a
 Prism implementation in which `prism` introduces a primitive type or
 `PrimitiveOp` discriminant of its own is not a Prism implementation.
 
+## Closure Across Layers
+
+The architecture commits to three layers of algebraic closure (ADR-024).
+Each layer has its own carrier, its own operator set, and its own
+closure check. The three layers compose: each layer’s operators take
+operands from the layer below.
+
+Layer 1 — **substrate closure**. Carrier:
+`` uor-foundation’s primitive vocabulary (the `Term `` enum’s variants,
+the `PrimitiveOp` discriminants, the `ConstraintRef` variants, the
+`WittLevel` ceiling). Operators: the substrate operator set (ADR-025) —
+composer operators `×` (partition_product) and
+`` ` (partition_coproduct), endomorphism operators `after_op` for `op ∈ Γ = {, −, ×, ÷, ^} ``
+with the Categorical X regime split. The catalog and transition tables
+at any committed snapshot are conformance test vectors for substrate
+closure’s predictions.
+
+Layer 2 — **prism closure**. Carrier: routes over substrate-closed
+shapes — `ConstrainedTypeShape` impls bounded by
+`` prism’s declared bounds, composed into `forward `` bodies via the
+prism operator set. Operators: the prism operator set (ADR-026) —
+`compose`, `parallel_compose`, `fold_n`, `tree_fold`, `first_admit`,
+`partition_product`, `partition_coproduct`. The closure-body grammar
+G1–G19 (ADR-022 D3 plus ADR-026’s extension) is the syntactic surface of
+prism closure; the macro’s `FoundationClosed` impl emission is its
+type-level expression for whole-route declarations.
+
+Layer 3 — **implementation closure**. Carrier: each implementation’s
+verb set — named, reusable compositions of prism operators applied to
+substrate primitives, declared via the `verb!` SDK macro per ADR-024.
+Operators: composition under prism operators only; no implementation
+introduces new operators. Closure check: every verb is a composition of
+prism operators applied to substrate primitives ∪ other verbs of the
+same implementation ∪ verbs of explicitly imported implementations; the
+verb-reference graph through non-`recurse` operators is acyclic.
+Cross-implementation verb imports proceed through the `use_verbs!` macro
+at the importing crate’s root (ADR-024).
+
+The three closures are independent — an implementation can extend its
+verb set without touching prism; prism can extend its operator set
+without touching substrate, subject to ADR-013’s substrate-amendment
+requirement — and compatible: operators at one layer compose objects
+from the layer below. The three-layer structure is parametric in the
+substitution axes (ADR-007); each closure’s enumeration at any committed
+substitution-axis selection is derivable, none is fixed at a specific
+axis selection. The closure procedures are theorems whose conformance is
+checked at each layer’s level: substrate closure at the
+catalog/transition-table snapshot level; prism closure at the macro’s
+`FoundationClosed` impl emission; implementation closure at each
+implementation’s verb-graph acyclicity check.
+
+Substrate closure (`prism` is closed under \`uor-foundation’s
+vocabulary, ADR-013) is the type-and-operation half of Layer 1;
+ADR-025’s operator-set commitment is the operator half. The two together
+fully specify Layer 1.
+
 ## Cross-Crate Construction Surface
 
 `uor-foundation` exposes a set of `pub` mint primitives — `mint_datum`,
@@ -521,6 +577,19 @@ fixed choice (ADR-018, ADR-019). The application’s compile-time
 selection of axes determines the carrier; the catamorphism into that
 carrier is the application’s compiled `forward`.
 
+The catamorphism’s per-variant evaluation semantics — the fold-rules
+that turn input bindings into output bytes by induction on Term
+structure — are specified in ADR-029. The Output shape declared in
+`PrismModel::Output` is constructed through the `output_shape!` SDK
+macro per ADR-027 (with `ConstrainedTypeInput` retained as the
+foundation-sanctioned identity). The returned `Grounded<Output>` carries
+the catamorphism’s evaluation result as a value payload (per ADR-028);
+the metadata fingerprint and `unit_address` remain as typed-iso path
+attestation. The catamorphism is therefore a real catamorphism in fact:
+input bindings flow in, the Term tree’s structural fold produces output
+bytes, the bytes populate the Grounded’s value payload alongside the
+path-attestation fingerprint.
+
 ### Anamorphism (Replay)
 
 The replay surface — `` prism’s `replay `` component re-exported through
@@ -616,7 +685,7 @@ site:
 pub trait PrismModel<H: HostTypes, B: HostBounds, A: Hasher>
 where Self: __sdk_seal::Sealed {
     type Input:  ConstrainedTypeShape + IntoBindingValue;
-    type Output: ConstrainedTypeShape + GroundedShape;
+    type Output: ConstrainedTypeShape + GroundedShape + IntoBindingValue;
     type Route:  FoundationClosed;
     fn forward(input: Self::Input) -> Result<Grounded<Self::Output>, PipelineFailure>;
 }
