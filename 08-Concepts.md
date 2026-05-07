@@ -597,11 +597,13 @@ they are two halves of the same theorem (ADR-019).
 ## PrismModel
 
 `PrismModel` is \`prism’s user-facing surface for declaring an
-application as a typed iso between input features and output labels. It
-is the developer’s contract for the structure described by the
-signature-category reading above; it surfaces the categorical content in
-vocabulary a developer can act on without learning the underlying
-mathematics.
+application as a typed route through the foundation hylomorphism — input
+features compiled into output labels by the catamorphism, with the trace
+as residue object enabling the recoverable backward direction through
+the anamorphism. It is the developer’s contract for the structure
+described by the signature-category reading above; it surfaces the
+categorical content in vocabulary a developer can act on without
+learning the underlying mathematics.
 
 ### Contract
 
@@ -682,16 +684,20 @@ foundation chapter’s content.
 
 ### Replay Side
 
-A `PrismModel` produces both a `Grounded<Output>` and a `Trace`. The
-trace is the witness of the catamorphism — the typed derivation steps
-that produced the output. The application user (or any third party)
-takes the trace through `` prism-verify’s `certify_from_trace `` to
-obtain a `Certified<GroundingCertificate>` (TC-05, Scenario 2). This is
-the anamorphism direction of the iso: the trace lets a verifier
+A `PrismModel` produces a `Grounded<Output>` from which a `Trace` is
+recoverable via `derivation().replay()`. The trace is the witness of the
+catamorphism — the typed derivation steps that produced the output. The
+application user (or any third party) takes the trace through
+`` prism-verify’s `certify_from_trace `` to obtain a
+`Certified<GroundingCertificate>` (TC-05, Scenario 2). This is the
+anamorphism direction of the hylomorphism: the trace lets a verifier
 reconstruct the certificate without invoking the application author’s
 deciders or any cryptographic hasher beyond identifier matching. The
-model + trace pair is what makes the application a categorical prism
-rather than just a function: both directions of the iso are witnessed.
+model + trace pair is what makes the application a verifiable
+hylomorphism rather than just a function: both directions are witnessed
+by the trace as residue object linking the catamorphism’s image
+(`Grounded<Output>`) to the anamorphism’s image
+(`Certified<GroundingCertificate>`).
 
 ## *\<Concept 1\>*
 

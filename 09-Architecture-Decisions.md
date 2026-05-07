@@ -929,7 +929,7 @@ compensating clarity, and would prevent the wiki from connecting to the
 existing literature on free-monad-style program structures. The
 mathematical names are normative.
 
-## ADR-020 — `PrismModel` is the application author’s contract for declaring a typed iso between input features and output labels
+## ADR-020 — `PrismModel` is the application author’s contract for declaring a route through the foundation hylomorphism
 
 **Status**: Accepted.
 
@@ -941,11 +941,12 @@ to compose them, with no type system enforcing that the composition is
 the unique homomorphism the architecture demands. Real-world Prism
 applications observed in the field exhibit exactly this failure mode:
 the operations are foundation-vocabulary; the composition is hand-rolled
-outside the type system; the categorical iso exists in the documentation
-but not in the code.
+outside the type system; the categorical structure (catamorphism +
+anamorphism + trace as residue object) exists in the documentation but
+not in the code.
 
 **Decision**: `prism` exposes a public trait `PrismModel` codifying the
-application author’s typed-iso contract. The trait carries three
+application author’s hylomorphism contract. The trait carries three
 associated types — `Input`, `Output`, `Route` — and one method,
 `forward(input: Input) → Result<Grounded<Output>, PipelineFailure>`
 (signature aligned with `` pipeline::run’s contract). `Input `` and
@@ -1032,42 +1033,51 @@ emitting impls (ADR-022, D1). The catamorphism’s call-site is
 API remains for callers that construct the `CompileUnit` themselves
 (ADR-022, D5).
 
-A "compiled prism application is a monomorphism defined as an
-isomorphism between two typed parameters" reads, under this trait, as:
-`forward` is the unique map induced by the initial F-algebra into the
-target machine-code carrier (mono in the embedding category); the
-`Input ↔ Output × Trace` iso is the spec the trait codifies
-(catamorphism + anamorphism witnessed by the trace). The "two typed
-parameters" are `Input` and `Output`; the "monomorphism" is `forward`
-after monomorphization; the iso is the `PrismModel` declaration as a
-whole.
+A "compiled prism application is a monomorphism via the catamorphism
+induced by initiality of `Term`, with the trace as residue object
+enabling the recoverable backward direction" reads, under this trait,
+as: `forward` is the unique map induced by the initial F-algebra into
+the target machine-code carrier (mono in the embedding category, by the
+seal-regime + content-addressing argument in section 8, Compilation as
+Monomorphism); the `Input → Result<Grounded<Output>, PipelineFailure>`
+direction is the catamorphism; the recoverable
+`Grounded<Output> → Trace → Certified<GroundingCertificate>` direction
+is the anamorphism; the trace is the residue object linking the two. The
+"two typed parameters" are `Input` and `Output`; the "monomorphism" is
+`forward` after monomorphization; the verifiable round-trip is the
+`PrismModel` declaration as a whole. This is a hylomorphism with
+verifiable round-trip, not a categorical iso (the backward direction
+certifies provenance rather than inverting the forward map; section 8,
+Anamorphism).
 
 **Rejected alternative 1**: Document the categorical structure without
 surfacing a trait. Rejected because documentation alone does not enforce
-closure: a developer can read the wiki, understand the iso framing, and
-still write a hand-rolled Rust composition that escapes foundation
-vocabulary. The bound on `Route` is the load-bearing enforcement;
-without it, the architecture’s commitments hold by author discipline
-rather than by type-system check. ADR-006 (bilateral compile-time
-UORassembly) requires that the contract be enforceable through Rust’s
-type system; `` PrismModel’s `Route `` bound is the type-level
-expression of that enforcement for the model declaration as a whole.
+closure: a developer can read the wiki, understand the hylomorphism
+framing, and still write a hand-rolled Rust composition that escapes
+foundation vocabulary. The bound on `Route` is the load-bearing
+enforcement; without it, the architecture’s commitments hold by author
+discipline rather than by type-system check. ADR-006 (bilateral
+compile-time UORassembly) requires that the contract be enforceable
+through Rust’s type system; `` PrismModel’s `Route `` bound is the
+type-level expression of that enforcement for the model declaration as a
+whole.
 
 **Rejected alternative 2**: Surface the trait under a different name
 than `PrismModel` (e.g., `Prism`, `Model`, `Inference`, `Route`).
-Rejected for `Prism` because `prism` is already the crate name and
-"Prism" with a capital P is the categorical-optic concept the trait
-realizes — overloading the bare name would conflate the implementation
-crate, the optic, and the trait. Rejected for `Model` alone because the
-term carries machine-learning connotations (parameterized weights,
-training) that conflict with the architecture’s compile-time-determined,
+Rejected for `Prism` because `prism` is already the crate name —
+overloading the bare name would conflate the implementation crate and
+the trait. (The trait does not realize the categorical **Prism** optic;
+the trait’s name derives from the implementation crate’s name; section
+8, Anamorphism.) Rejected for `Model` alone because the term carries
+machine-learning connotations (parameterized weights, training) that
+conflict with the architecture’s compile-time-determined,
 zero-cost-runtime commitments — a `PrismModel` has no learned
 parameters; its behavior is type-determined. Rejected for `Inference`
 because the trait names **what is declared** (the model) rather than
 **what happens to declarations** (inference); inference is the runtime
 behavior of a `forward` call. Rejected for `Route` because `Route` is
 one of the trait’s associated types, not the trait itself; the trait
-carries the iso, of which the route is one component.
+carries the hylomorphism, of which the route is one component.
 
 **Rejected alternative 3**: Make `PrismModel` a type alias rather than a
 trait. Rejected because a type alias cannot carry an associated-type
