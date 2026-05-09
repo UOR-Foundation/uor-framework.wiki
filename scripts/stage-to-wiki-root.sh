@@ -29,6 +29,7 @@ readonly SRC_IMAGES="$REPO_ROOT/src/arc42/images"
 readonly LIFECYCLE_OUT="$REPO_ROOT/build/15288"
 readonly OPM_OUT="$REPO_ROOT/build/opm"
 readonly OPM_SRC="$REPO_ROOT/src/opm"
+readonly SCIENTIFIC_OUT="$REPO_ROOT/build/scientific"
 
 err()  { printf 'stage: ERROR: %s\n' "$*" >&2; }
 info() { printf 'stage: %s\n' "$*"; }
@@ -166,4 +167,21 @@ fi
 if [ -f "$OPM_OUT/Conceptual-Model.md" ]; then
     cp "$OPM_OUT/Conceptual-Model.md" "$DEST/Conceptual-Model.md"
     info "staged Conceptual-Model.md"
+fi
+
+# ---- 4g. Scientific Methods and Results pages --------------------------
+# Each src/scientific/<page>.adoc renders to build/scientific/<page>.md and
+# stages to $DEST/<page>.md unchanged (the source filename is already the
+# wiki-URL slug, so no rename is applied — unlike the 15288 lifecycle pages
+# whose source filenames are short group keys).
+# Skipped when build/scientific/ is absent (reconciliation gap).
+
+if [ -d "$SCIENTIFIC_OUT" ]; then
+    scientific_count=0
+    for src_md in "$SCIENTIFIC_OUT"/*.md; do
+        [ -f "$src_md" ] || continue
+        cp "$src_md" "$DEST/$(basename "$src_md")"
+        scientific_count=$((scientific_count + 1))
+    done
+    [ "$scientific_count" -gt 0 ] && info "staged $scientific_count scientific page(s)"
 fi

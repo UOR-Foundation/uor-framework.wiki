@@ -48,7 +48,7 @@ The 15288 System architecture definition process generates system architecture a
 
 - Building Block View, "Level 2" and "Level 3" subsections (section 5): each container opens into components, and components whose internal structure is architecturally significant open further.
 
-The architecture is one specific solution; alternatives are recorded in the relevant ADRs (section 9). ADR-005 (decompose Prism into three crates), ADR-006 (compile-time UORassembly enforcement), ADR-007 (substitution axes allocation), and ADR-011 (sealing via Rust visibility rules) are the load-bearing architectural decisions.
+The architecture is one specific solution; alternatives are recorded in the relevant ADRs (section 9). ADR-005 (decompose Prism into three crates), ADR-006 (compile-time UORassembly enforcement), ADR-007 (substitution axes allocation), ADR-011 (sealing via Rust visibility rules), and ADR-024 (three-layer algebraic closure: substrate, prism, implementation; the spine that ADR-025 and ADR-026 attach the operator-set commitments to) are the load-bearing architectural decisions.
 
 ## Design definition
 
@@ -58,7 +58,7 @@ The 15288 Design definition process provides sufficient detailed design informat
 
 - The component-level structure of each container, given by chapter 5’s "Level 2" subsection: `` uor-foundation’s components (`enforcement ``, `mint primitives`, `bridge`, `kernel`, `primitives`, `user`, the shape proc-macros), `` prism’s components (`pipeline ``, `seal regime`, `replay`, `vocabulary re-exports`, the operation-declaration vocabulary, the standard type library), and \`prism-verify’s re-export facade. Component internals architecturally significant beyond their interface are given by section 5’s "Level 3" subsection.
 
-- The cross-cutting concepts that span components (section 8): the trace wire format, the certificate format, the hashing substrate contract, the substitution axes' contracts, the seal regime, the operation-declaration vocabulary, the closure property, and the principal data path’s stage transitions.
+- The cross-cutting concepts that span components (section 8): the trace wire format, the certificate format, the hashing substrate contract, the substitution axes' contracts, the seal regime, the operation-declaration vocabulary, the closure property, the principal data path’s stage transitions, the three-layer algebraic closure (substrate / prism / implementation, ADR-024), the substrate operator set (ADR-025) and prism operator set (ADR-026), the catamorphism’s per-variant evaluation semantics (ADR-029), and the typed-iso surface’s value-payload carriership (ADR-027 + ADR-028).
 
 The design is normative at both levels. An implementation that diverges from the wire formats or the seal regime is not conformant.
 
@@ -114,7 +114,7 @@ The 15288 Verification process provides objective evidence that a system or syst
 
 Verification is mechanical and reproducible: every artifact is either passing or failing the relevant gate, with no human judgment absorbing ambiguity. The wiki cross-references the codebase’s verification artifacts by source-side identifier; a reviewer reads the wiki and the codebase together to confirm the artifact exists and says what the wiki claims it says.
 
-The `prism` runtime is the catamorphism direction of the hylomorphism (section 8, Foundation as a Signature Category): it produces sealed `Grounded<T>` from foundation-vocabulary routes. The V activity verifies that \`prism’s catamorphism is correct against the term-language semantics (initiality + uniqueness; ADR-019). The IV&V activity (Validation, below) verifies the dual direction.
+The `prism` runtime is the catamorphism direction of the hylomorphism (section 8, Foundation as a Signature Category): it produces sealed `Grounded<T>` from foundation-vocabulary routes. The V activity verifies that `` prism’s catamorphism is correct against the term-language semantics (initiality + uniqueness; ADR-019) and that the per-variant fold-rules are conformant per ADR-029 (the normative evaluation semantics that turn Term-shaped input into carrier-shaped output by induction on Term structure). The substrate operator set (ADR-025) and prism operator set (ADR-026) provide additional conformance test vectors: catalog and transition tables at any committed snapshot enumerate algebra-level predictions whose agreement across implementations is layer-1 V activity; the closure of routes under the seven prism operators (ADR-026) plus the foundation primitives is checked at the macro’s `FoundationClosed `` impl emission. The IV&V activity (Validation, below) verifies the dual direction.
 
 ## Transition
 

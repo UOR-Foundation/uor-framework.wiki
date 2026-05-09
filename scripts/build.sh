@@ -108,6 +108,11 @@ scripts/render-15288.sh
 info "Stage 3c: render OPM Conceptual Model index"
 scripts/render-opm-index.sh
 
+# 3d — Scientific Methods and Results pages from src/scientific/*.adoc →
+# build/scientific/. Skipped internally when src/scientific/ is absent.
+info "Stage 3d: render Scientific Methods and Results pages"
+scripts/render-scientific.sh
+
 # ============================================================================
 # Stage 4 — Stage to wiki root
 # ============================================================================

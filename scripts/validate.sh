@@ -54,6 +54,11 @@ render_opm() {
     # when src/opm/ is absent.
     scripts/render-opm-index.sh 2>>build/validate.err
 }
+render_scientific() {
+    # Stage 3d — render src/scientific/*.adoc → build/scientific/*.md.
+    # Skips internally when src/scientific/ is absent.
+    scripts/render-scientific.sh 2>>build/validate.err
+}
 collect_md_targets() {
     # Echo the list of .md files V4/V5 should validate. Includes:
     # - V2 chapter outputs (vendor/arc42-generator/build/EN/gitHubMarkdownMP/plain)
@@ -71,6 +76,9 @@ collect_md_targets() {
     fi
     if [ -d "build/opm" ]; then
         find build/opm -maxdepth 1 -name '*.md' -type f
+    fi
+    if [ -d "build/scientific" ]; then
+        find build/scientific -maxdepth 1 -name '*.md' -type f
     fi
 }
 run_v4() {
@@ -161,6 +169,7 @@ if [ "$V2" = "pass" ]; then
     render_frame
     render_15288
     render_opm
+    render_scientific
 fi
 if [ "$V2" = "pass" ]; then
     run_v4

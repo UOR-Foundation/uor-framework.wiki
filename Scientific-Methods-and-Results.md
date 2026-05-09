@@ -1,0 +1,3 @@
+# Scientific Methods and Results
+
+This documentation is to help explain What and Why and How about the UOR-Framework, PRISM-SDK, and an Instance. These terms might be updated and come directly from the Academic Conceptual Model. We will use this conceptual model to explain why someone would use UOR, what it can do, and how it does it. Then we’ll go into how we know it does what we think it does (Verification) and if it does that correctly (Validation). We hope that this helps communicate UOR to academic and technical audiences, and that it helps people be able to use UOR to regain our compute and data sovereignty.

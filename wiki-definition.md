@@ -128,6 +128,43 @@ The wiki does not invent verification infrastructure. Rust doctests,
 Lean theorems, and the conformance suite are the mechanisms that exist;
 the wiki points at them.
 
+## Non-normative content partitions
+
+In addition to the normative specification authored under the three
+coordinated standards (arc42 + C4, OPM ISO 19450, ISO/IEC/IEEE 15288),
+the wiki hosts non-normative content partitions for stakeholder-facing
+documentation that is not bound to a published external standard. These
+partitions go through the same source-edit / `build.sh` / staged-output
+discipline as the normative content; what distinguishes them is that
+no V1–V8 validator gates their structure (they are subject only to
+V4/V5, the well-formedness validators that gate any `.md` at the wiki
+root).
+
+The current non-normative partitions:
+
+| Partition | Source | Authority | Authoring stream |
+|---|---|---|---|
+| Scientific Methods and Results | `src/scientific/*.adoc` | Academic Documentation Working Group (Director of Research: Robin Wikoff) | The working group submits content via GitHub issues against `UOR-Foundation/UOR-Framework`; a wiki maintainer authors the corresponding AsciiDoc under `src/scientific/`, runs `./scripts/build.sh`, and pushes the regenerated wiki root. |
+
+A non-normative partition is added by:
+
+1. Creating the source directory under `src/<partition-key>/`.
+2. Adding a `scripts/render-<partition-key>.sh` that mirrors the
+   `render-15288.sh` pandoc-pipeline pattern and follows reconciliation
+   gap discipline (skip cleanly when the source dir is absent or empty).
+3. Wiring the render script into `build.sh` (Stage 3) and `validate.sh`
+   (so V4/V5 see the rendered pages).
+4. Wiring a stage step into `stage-to-wiki-root.sh` (Stage 4) that copies
+   the rendered pages to the wiki root with their canonical wiki-URL
+   names.
+5. Updating `src/wiki/Sidebar.adoc` to surface the partition.
+6. Recording the partition in this section's table.
+
+The architecture's substrate-extension lane (the typed verbs/axes/shapes
+declared by Layer-3 crates per ADR-030 and ADR-031 of the wiki itself)
+is unrelated to this partition mechanism — those are about Rust code
+that consumes the framework, not about wiki content.
+
 ## Source repository layout
 
 The wiki repo's top level (the post-Phase-4 desired state):
@@ -167,6 +204,10 @@ UOR-Framework.wiki/
 │   │   ├── organizational-project-enabling.adoc # Organizational Project-Enabling Processes
 │   │   ├── technical-management.adoc            # Technical Management Processes
 │   │   └── technical.adoc                       # Technical Processes
+│   ├── scientific/                 # Non-normative academic-documentation
+│   │   │                           # partition (Director of Research stream).
+│   │   │                           # AsciiDoc per page; filename = wiki-URL slug.
+│   │   └── Scientific-Methods-and-Results.adoc  # Landing page (issue #7)
 │   └── wiki/                       # Wiki-frame fragments (not arc42 chapters)
 │       ├── Home.adoc
 │       ├── Sidebar.adoc
@@ -189,6 +230,7 @@ UOR-Framework.wiki/
 │   ├── v8-iso-15288-superset.sh    # V8 wrapper around 15288 process structural-superset checker
 │   ├── v8-iso-15288-superset.rb    # V8 Ruby implementation; checks process headings against pinned list
 │   ├── render-opm-index.sh         # build.sh Stage 3c implementation; assembles Conceptual-Model.md
+│   ├── render-scientific.sh        # build.sh Stage 3d implementation; renders src/scientific/*.adoc
 │   ├── render-wiki-frame.sh        # Pandoc rendering for Home/Sidebar/Footer
 │   ├── stage-to-wiki-root.sh       # build.sh Stage 4 implementation
 │   └── check-wiki-state.sh         # Post-push detection script
@@ -224,6 +266,7 @@ UOR-Framework.wiki/
 ├── Lifecycle-Organizational-Project-Enabling-Processes.md  # Rendered from src/15288/organizational-project-enabling.adoc
 ├── Lifecycle-Technical-Management-Processes.md  # Rendered from src/15288/technical-management.adoc
 ├── Lifecycle-Technical-Processes.md             # Rendered from src/15288/technical.adoc
+├── Scientific-Methods-and-Results.md            # Rendered from src/scientific/Scientific-Methods-and-Results.adoc (academic partition)
 ├── images/                         # Wiki-rendered SVGs (committed)
 ├── .gitignore
 ├── .gitmodules
@@ -534,12 +577,15 @@ Stage 1 — Pre-flight
 Stage 2 — Validate
   2a. Run scripts/validate.sh; exit non-zero on any V1–V8 failure.
 
-Stage 3 — Render wiki-frame fragments and OPM/15288 pages
+Stage 3 — Render wiki-frame fragments and OPM/15288/scientific pages
   3a. Build wiki-frame AsciiDoc files via pandoc.
   3b. Render the four ISO 15288 lifecycle chapters from src/15288/*.adoc
       to GFM markdown using pandoc. Skipped when src/15288/ is absent.
   3c. Render the OPM Conceptual Model index page via
       scripts/render-opm-index.sh. Skipped when src/opm/ is absent.
+  3d. Render Scientific Methods and Results pages from
+      src/scientific/*.adoc to GFM markdown via pandoc. Skipped when
+      src/scientific/ is absent or empty.
 
 Stage 4 — Stage to wiki root
   4a. Copy each chapter markdown file with the canonical wiki page name.
@@ -552,6 +598,9 @@ Stage 4 — Stage to wiki root
       Skipped when build/15288/ is absent.
   4f. Copy build/opm/Conceptual-Model.md to the wiki root as
       Conceptual-Model.md. Skipped when build/opm/ is absent.
+  4g. Copy each build/scientific/<page>.md to the wiki root with the
+      same filename (the source filename is already the wiki-URL slug).
+      Skipped when build/scientific/ is absent.
 
 Stage 5 — Idempotence check
   Re-run Stages 1 through 4 with build output redirected to a
@@ -642,11 +691,15 @@ properties hold:
    output (Stage 5 idempotence check).
 7. The wiki repo's root contains exactly the desired-state file set
    (12 arc42 chapters, `Conceptual-Model.md`, four `Lifecycle-*.md`
-   pages, three wiki-frame files, `images/` directory, infrastructure
-   files). If a transcribed-standard pin file or its corresponding
-   source directory is transiently absent under the reconciliation gap
-   discipline, the dependent root files (Conceptual-Model.md,
-   Lifecycle-*.md) are absent and that absence is conformant.
+   pages, the academic-partition pages rendered from
+   `src/scientific/*.adoc`, three wiki-frame files, `images/`
+   directory, infrastructure files). If a transcribed-standard pin file
+   or its corresponding source directory is transiently absent under
+   the reconciliation gap discipline, the dependent root files
+   (Conceptual-Model.md, Lifecycle-*.md) are absent and that absence
+   is conformant. The academic partition follows the same gap
+   discipline: when `src/scientific/` is absent or empty, no
+   academic-partition pages are staged and that absence is conformant.
 8. Every `opl.txt` file under `src/opm/<opd-name>/` parses against the
    pinned EBNF (V6).
 9. For every `src/opm/<opd-name>/` subdirectory, the entity name set

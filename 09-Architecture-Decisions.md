@@ -242,6 +242,17 @@ crates in a fixed three-position pattern:
   provides) into \`prism’s bounded surface. The selection is the only
   point at which variation actually occurs.
 
+The third position generalizes per ADR-030: the original `Hasher` trait
+becomes one axis among many declared via the `axis!` SDK macro, and the
+substitution-axis triple’s third position becomes `A: AxisTuple` — a
+tuple of axis trait selections each impl’d on `AxisExtension`. `Hasher`
+itself is declared by the prism-crypto standard-library sub-crate (per
+ADR-031) as `HashAxis`, with concrete impls (Sha256Hasher, Blake3Hasher,
+etc.) provided by the same sub-crate. The architectural commitment is
+the three-position structure (`HostTypes`, `HostBounds`, `AxisTuple`);
+the AxisTuple’s specific arity and member impls are application-side
+selections at the model declaration site.
+
 **Consequences**: An implementation of any axis can be substituted only
 by the author and only at the author’s compile time. The foundation
 cannot vary on the author’s behalf; `prism` cannot vary on the author’s
@@ -529,7 +540,22 @@ substrate closure (this ADR + ADR-025’s operator-set commitment), prism
 closure (ADR-026’s operator-set commitment), and implementation closure
 (ADR-024’s verb-pattern commitment). The three closures compose: prism’s
 operator set takes substrate-closed operands; implementation verb sets
-compose prism operators applied to substrate primitives.
+compose prism operators applied to substrate primitives. ADR-030
+specifies the substrate-extension declaration mechanism (the `axis!` SDK
+macro and the AxisTuple substitution-axis structure); ADR-031 specifies
+that the `prism` crate is the standard library — a façade re-exporting
+the architecture from `uor-foundation` plus the standard-library Layer-3
+sub-crates that contribute axis declarations and verb declarations to
+the ecosystem. Together they extend ADR-013’s substrate-closure framing
+to the universal-domain scope: any application’s substrate-extension
+vocabulary (cryptographic primitives, tensor operations, homomorphic
+computation, high-precision arithmetic, etc.) is declared through the
+`axis!` mechanism and contributed by a Layer-3 crate (standard-library
+or third-party); the closure discipline applies per-axis at compile
+time. The architecture’s substrate-amendment-via-foundation rule (per
+TR-08) governs `PrimitiveOp` and `ConstraintRef` extension; axis
+declarations are not substrate amendments — they extend the
+**substrate-extension lane**, not the substrate itself.
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
@@ -980,14 +1006,17 @@ proc-macro `prism_model!` (per ADR-022 D3; emitted from
 author’s syntactic Route declaration; the macro emits both the
 type-level witness (which the application’s `Route` associated type
 aliases) and the value-level `TermArena` slice `pipeline::run` consumes.
-The witness’s nodes range over the full `Term` enum (the nine variants
-in `foundation::enforcement::Term`); the value-level slice is the arena
-form `pipeline::run` traverses. The bound that any `Route` MUST satisfy
-is **closure under foundation vocabulary**, expressed at the type level
-by the `FoundationClosed` trait `prism` declares. The trait carries one
-method, `fn arena_slice() → &'static [Term]`, that returns the route’s
-term-tree slice (the value-level state the macro emits alongside the
-impl); `pipeline::run_route` reads
+The witness’s nodes range over the full `Term` enum (the ten variants in
+`foundation::enforcement::Term`: nine from ADR-022 D3 — `Literal`,
+`Variable`, `Application`, `Lift`, `Project`, `Match`, `Recurse`,
+`Unfold`, `Try` — plus `AxisInvocation` added in ADR-029 as
+`HasherProjection` and generalized per ADR-030); the value-level slice
+is the arena form `pipeline::run` traverses. The bound that any `Route`
+MUST satisfy is **closure under foundation vocabulary**, expressed at
+the type level by the `FoundationClosed` trait `prism` declares. The
+trait carries one method, `fn arena_slice() → &'static [Term]`, that
+returns the route’s term-tree slice (the value-level state the macro
+emits alongside the impl); `pipeline::run_route` reads
 `<M::Route as FoundationClosed>::arena_slice()` to populate the
 `` CompileUnit’s `root_term ``. The route-emitting macro emits an impl
 of `FoundationClosed` for the witness it generates if and only if every
@@ -1913,6 +1942,15 @@ in the verb-reference graph through non-`recurse` operators is a closure
 violation, surfaced as a Rust compile error at the offending verb’s
 `verb!` invocation site.
 
+**Axis declaration mechanism**: An implementation declares a
+substrate-extension axis via the `axis!` SDK macro per ADR-030,
+paralleling `verb!`. The macro emits the axis trait declaration, the
+sealed-trait marker, the kernel-identifier consts, and the dispatch glue
+the catamorphism uses. The closure check at the `axis!` invocation
+verifies the trait’s bounds satisfy
+`` AxisExtension’s contract (sealed, deterministic, #![no_std]-clean, output-bounded). Layer-3 implementations contribute both verbs (named compositions of operators) and axes (substrate-extension vocabularies); both go through SDK macros, both are sealed via __sdk_seal::Sealed, both participate in the closure check at the `prism_model! ``
+invocation site.
+
 **Cross-implementation verb imports**: An implementation that wants to
 use verbs from another implementation declares them through a
 `use_verbs!` macro at the importing crate’s root (parallel to Rust’s
@@ -2206,7 +2244,8 @@ through the closure-body grammar extension G12–G19 (specified in this
 ADR’s **Consequences**). The seven operators are joined by an eighth
 syntactic form, G19, which is not a prism operator but the
 macro-recognized surface for the substitution-axis-realized verb form
-(`Term::HasherProjection`, per ADR-029). The seven operators:
+(`Term::AxisInvocation`, per ADR-029, generalized per ADR-030). The
+seven operators:
 
 - `compose(f, g)` — sequential function composition. Operands: two
   routes `f: A → B`, `g: B → C`. Result: route `A → C` whose term tree
@@ -2415,21 +2454,25 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   `SITE_COUNT = max(operands' SC) + 1`. `partition_coproduct` is a
   reserved macro-vocabulary identifier.
 
-- G19 — `Term::HasherProjection` (substitution-axis-realized verb form).
-  Recognized as the macro-vocabulary identifier `hash`: `hash(input)`
-  lowers to `Term::HasherProjection { input_index }` where `input_index`
-  references the binding for `input`. The macro emits the variant; the
-  catamorphism evaluates it by folding the input-binding bytes through
-  `<A as Hasher>::initial().fold_bytes(…​).finalize()` per ADR-029.
-  `hash` is a reserved macro-vocabulary identifier; foundation does not
-  export a Rust function `hash`. The form is the architectural lane for
-  verbs whose structural decomposition exceeds the substrate’s
-  `PrimitiveOp` vocabulary (e.g., SHA-256 round functions): the verb’s
-  body lives in the application’s chosen `Hasher` substitution-axis impl
-  (axis `A`), and the route’s Term tree references it through G19.
-  Models that don’t use `hash(…​)` in their closure body do not emit
-  `Term::HasherProjection` and route only through the
-  `PrimitiveOp`-based fold-rules.
+- G19 — `Term::AxisInvocation` (substitution-axis-realized verb form,
+  generalized per ADR-030). Recognized as axis-trait method call
+  expressions where the called identifier resolves to a method on one of
+  the model’s declared axis traits per ADR-030’s identifier-resolution
+  order. The reserved `hash` identifier maps to `HashAxis::hash`
+  (declared by the prism-crypto standard-library sub-crate per ADR-031),
+  but the form admits any axis-trait method call: `matmul(a, b)` for
+  `TensorAxis::matmul`, `conv2d(input, filter)` for
+  `TensorAxis::conv2d`, `homomorphic_add(c1, c2)` for `FheAxis::add`,
+  etc. The macro emits
+  `Term::AxisInvocation { axis_index, kernel_id, inputs: TermList }`
+  with `axis_index` resolved from the position in the model’s AxisTuple
+  and `kernel_id` resolved from the called method’s KERNEL\_\<NAME\>
+  const. The catamorphism evaluates it by dispatching through
+  `A::dispatch(axis_index, kernel_id, &evaluated_inputs)` per ADR-030
+  and ADR-029’s per-variant fold-rule. Models that don’t use any
+  axis-trait method call in their closure body do not emit
+  `Term::AxisInvocation` and route only through the `PrimitiveOp`-based
+  fold-rules.
 
 The seven operators are the closure of the prism operator set. Operators
 not in the seven are out of prism’s closure; reaching them requires
@@ -2826,14 +2869,17 @@ value payload (per ADR-028). The per-variant rules:
   catamorphism’s outer Result; otherwise, evaluate handler (recursive
   fold) with the failure as a bound input and emit its result.
 
-- `Term::HasherProjection { input_index }` — evaluate the input binding
-  (recursive fold); fold the binding’s bytes through
-  `<A as Hasher>::initial().fold_bytes(…​)` and emit
-  `<A as Hasher>::finalize()` as the result. The variant delegates
-  evaluation to the application’s `Hasher` substitution-axis impl (axis
-  `A`); see **Substitution-axis-realized verbs** below for the
+- `Term::AxisInvocation { axis_index, kernel_id, inputs }` — evaluate
+  each input term recursively (recursive fold) to produce a slice of
+  `TermValue` s; dispatch through \<A as
+  AxisTuple\>::dispatch(axis_index, kernel_id, &evaluated_inputs) per
+  ADR-030 to the right axis impl’s kernel; emit the kernel’s result as
+  the variant’s evaluation output. The variant delegates evaluation to
+  the application’s chosen axis impls within the AxisTuple (per
+  ADR-030); see **Substitution-axis-realized verbs** below for the
   closure-pattern context. The variant is emitted by the `prism_model!`
-  macro from the closure-body form `hash(input)` (per ADR-026 G19).
+  macro from the closure-body axis-trait method call form (per ADR-026
+  G19).
 
 The fold’s result type is the Output shape’s bytes — the catamorphism’s
 terminal value. Foundation populates the bytes into the Grounded’s value
@@ -2858,43 +2904,50 @@ inference" claim depends on.
 
 **Substitution-axis-realized verbs**: Verbs whose structural
 decomposition exceeds the substrate’s current `PrimitiveOp` vocabulary
-(e.g., SHA-256’s round function with bit-rotations and table-lookups not
-currently in `PrimitiveOp`) are realized through a dedicated Term
-variant `Term::HasherProjection { input_index }` that delegates
-evaluation to the application’s substitution-axis impls. The fold-rule
-for `Term::HasherProjection` is "evaluate the input binding (recursive
-fold); fold the binding bytes through
-`<A as Hasher>::initial().fold_bytes(…​)` and emit
-`<A as Hasher>::finalize()` as the result." Models that declare a
-Hasher-realized verb reach the verb’s evaluation through
-`Term::HasherProjection` rather than through a direct `PrimitiveOp`
-composition. The variant is emitted by the `prism_model!` macro from the
-closure-body form `hash(input)` (per ADR-026 G19); the variant is part
-of the substrate’s `Term` enum (extending the nine variants enumerated
-in ADR-022 D3 to ten with `HasherProjection` added), and ADR-013’s
-substrate-amendment-via-foundation rule covers the variant’s addition.
-The Hasher-axis realization is first-class at the catamorphism level:
-foundation’s catamorphism is parametric in `(H, B, A)` per ADR-019, and
-substitution-axis impls are part of the carrier the catamorphism
-evaluates against. ADR-024’s Layer 3 verb-closure pattern admits
+are realized through the
+`Term::AxisInvocation { axis_index, kernel_id, inputs }` variant that
+delegates evaluation to the application’s chosen axis impls within the
+AxisTuple (per ADR-030). The fold-rule for `Term::AxisInvocation` is
+"evaluate each input term recursively to produce a slice of `TermValue`
+s; dispatch through \<A as AxisTuple\>::dispatch(axis_index, kernel_id,
+&evaluated_inputs) to the right axis impl’s kernel; emit the kernel’s
+result." Axes span domains: cryptographic projections (the prism-crypto
+standard-library sub-crate’s HashAxis with kernels for SHA-256, BLAKE3,
+etc.), tensor operations (the prism-tensor standard-library sub-crate’s
+TensorAxis with kernels for matmul, conv2d, etc.), homomorphic
+operations (the prism-fhe standard-library sub-crate’s FheAxis),
+high-precision arithmetic (the prism-numerics standard-library
+sub-crate’s NumericAxis), and any application-declared axis via `axis!`.
+Models that declare an axis-realized verb reach the verb’s evaluation
+through `Term::AxisInvocation` rather than through a direct
+`PrimitiveOp` composition. The variant is emitted by the `prism_model!`
+macro from the closure-body axis-trait method call form (per ADR-026
+G19); the variant is part of the substrate’s `Term` enum (the tenth
+variant), and ADR-013’s substrate-amendment-via-foundation rule covers
+the variant’s addition. The axis-realization is first-class at the
+catamorphism level: foundation’s catamorphism is parametric in
+`(H, B, A: AxisTuple)` per ADR-019 + ADR-030, and axis impls are part of
+the carrier the catamorphism evaluates against through the AxisTuple’s
+dispatch surface. ADR-024’s Layer 3 verb-closure pattern admits
 substitution-axis-realized verbs explicitly (the verb’s body is closed
-under the substitution-axis impl’s contract, which is itself
-foundation-vetted through the trait’s bounds).
+under the axis impl’s contract, which is itself foundation-vetted
+through the `axis!` macro’s closure check).
 
 **Consequences**: `pipeline::run` becomes the catamorphism in fact, not
 just in name. Input bindings flow in; the Term tree’s structural fold
 produces output bytes; the bytes populate the Grounded’s value payload
-(per ADR-028). A model whose route’s closure body uses the `hash(input)`
-form (ADR-026 G19) emits a Term tree containing
-`Term::HasherProjection`, which the catamorphism evaluates by delegating
-to the application’s `Hasher` substitution-axis impl; a model whose
-route uses only PrimitiveOp-level forms emits a Term tree the
-catamorphism evaluates without substitution-axis delegation. Both shapes
-return `Grounded<Output, Tag>` whose `output_bytes()` is the actual
-value the route produces. The framework’s structural-determinism
-property — same input + same substitution axes → same output, by
-structural functional dependence — is foundation-realized at the
-evaluation level, not just claimed in the architecture document.
+(per ADR-028). A model whose route’s closure body uses an axis-trait
+method call (e.g., `hash(input)` per ADR-026 G19) emits a Term tree
+containing `Term::AxisInvocation`, which the catamorphism evaluates by
+dispatching through the AxisTuple to the right axis impl’s kernel (per
+ADR-030); a model whose route uses only PrimitiveOp-level forms emits a
+Term tree the catamorphism evaluates without substitution-axis
+delegation. Both shapes return `Grounded<Output, Tag>` whose
+`output_bytes()` is the actual value the route produces. The framework’s
+structural-determinism property — same input + same substitution axes →
+same output, by structural functional dependence — is
+foundation-realized at the evaluation level, not just claimed in the
+architecture document.
 
 ADR-019’s catamorphism framing is now backed by per-variant evaluation
 semantics; the categorical claim that `pipeline::run` is the unique
@@ -2916,7 +2969,7 @@ would expose two morphisms into the carrier, violating uniqueness.
 **Rejected alternative 2**: Implement evaluation only for non-recursive
 Term variants (Literal, Variable, Application, Lift, Project). Rejected
 — `Term::Recurse`, `Term::Unfold`, `Term::Match`, `Term::Try`, and
-`Term::HasherProjection` are first-class Term variants per ADR-022 D3
+`Term::AxisInvocation` are first-class Term variants per ADR-022 D3
 G6/G7/G8/G9 and ADR-026 G19; partial evaluation makes the closure-body
 grammar non-conformant and reduces the typed-iso surface to a fragment
 that cannot express routes whose structural decomposition exceeds simple
@@ -2925,18 +2978,17 @@ failure-promotion, substitution-axis-realized verbs). Every variant in
 the Term enum admits a fold-rule per the catamorphism’s defining
 property; partial coverage breaks the uniqueness commitment.
 
-**Rejected alternative 3**: Have the substitution-axis lane (Hasher
-impls) carry verb evaluation entirely; keep the Term tree as the
-identity. Rejected — this would make the route’s Term tree vacuous (the
-route declares no transformation; the Hasher does everything; the
-Grounded attests path metadata only). The Term tree is the load-bearing
-structural declaration per ADR-019 and ADR-020; the catamorphism
-evaluates it; substitution-axis delegation through
-`Term::HasherProjection` (G19) is a **first-class** mechanism for verbs
-whose structure exceeds substrate primitives, not a substitute for
-evaluation. The Term-tree-as-identity reading would require ADR-019’s
-catamorphism claim to be retracted — there would be nothing for the
-catamorphism to fold over.
+**Rejected alternative 3**: Have the substitution-axis lane (axis impls)
+carry verb evaluation entirely; keep the Term tree as the identity.
+Rejected — this would make the route’s Term tree vacuous (the route
+declares no transformation; the axes do everything; the Grounded attests
+path metadata only). The Term tree is the load-bearing structural
+declaration per ADR-019 and ADR-020; the catamorphism evaluates it;
+substitution-axis delegation through `Term::AxisInvocation` (G19) is a
+**first-class** mechanism for verbs whose structure exceeds substrate
+primitives, not a substitute for evaluation. The Term-tree-as-identity
+reading would require ADR-019’s catamorphism claim to be retracted —
+there would be nothing for the catamorphism to fold over.
 
 **Rejected alternative 4**: Specify evaluation semantics only at the
 prose level, leaving the per-variant rules to implementation discretion.
@@ -2945,3 +2997,601 @@ evaluation semantics to be normative; if two implementations disagree on
 a Term variant’s fold-rule, they produce different carriers and the
 morphism is no longer unique. The per-variant rules above are normative
 for any conformant `pipeline::run`.
+
+## ADR-030 — The `axis!` SDK macro: universal substrate-extension declaration mechanism
+
+**Status**: Accepted.
+
+**Context**: ADR-007 specifies three substitution axes — `HostTypes`,
+`HostBounds`, `Hasher` — as the carrier of application-side parameters
+that propagate through the substrate’s catamorphism. The first two
+govern the substrate’s interpretation: how values at each Witt level are
+represented, and which capacity bounds are in force. The third,
+`Hasher`, is the substrate-extension lane: it admits a typed vocabulary
+of operations the substrate’s `PrimitiveOp` set doesn’t directly
+express, with `Term::HasherProjection { input_index }` as the
+macro-emitted form (ADR-026 G19) and \<A as
+Hasher\>::initial().fold_bytes(...).finalize() as the per-variant
+fold-rule (ADR-029).
+
+The Hasher trait’s shape is constrained: stateful through an associated
+`State` type, fold-rule is bytes-in-bytes-out, output is bounded by
+`TERM_VALUE_MAX_BYTES`. This shape works for cryptographic projections —
+every hash function fits the signature — but doesn’t generalize.
+Operations the substrate doesn’t directly express span far more than
+hashing: tensor operations (matmul, conv2d, pooling) for ML inference;
+linear-algebra primitives (Gaussian elimination, eigendecomposition);
+finite-field arithmetic for ZK-friendly compute; homomorphic operations
+on ciphertexts for FHE; specialized cryptographic primitives (pairings,
+commitments, signatures); approximate-arithmetic operations under
+specific rounding regimes. Each of these is structurally a
+substrate-extending vocabulary; each requires a typed contract distinct
+from \`Hasher’s bytes-in-bytes-out shape; each is
+application-domain-specific in a way that makes hardcoding the trait
+family at the substrate level antithetical to the framework’s
+parametric-in-axes commitment.
+
+Without a meta-mechanism for declaring substrate-extension vocabularies,
+the framework is constrained to one substrate-extension axis (Hasher)
+and any new domain requires either substrate amendment (extending
+`PrimitiveOp` per ADR-013/TR-08, which limits the framework to the
+operator additions foundation chooses to bless) or smuggling axis-shaped
+operations through the Hasher trait by reinterpreting it (which
+conflicts with Hasher’s typed contract). Neither path supports the
+framework’s universal-model-compiler scope: arbitrary domain crates
+declaring arbitrary substrate-extension vocabularies, each closed under
+the framework’s discipline, each composable with the others within a
+single model.
+
+**Decision**: Foundation provides the `axis!` SDK macro, paralleling the
+`verb!` SDK macro from ADR-024. Domain crates declare axis trait
+extensions through the macro; the macro emits the trait declaration, the
+sealed-trait marker, the `AxisExtension` impl, the kernel-identifier
+consts, and the dispatch glue the catamorphism uses. The architecture
+commits to the meta-mechanism (the `axis!` macro’s emission pattern, the
+closure check it performs at invocation, the `AxisExtension` trait
+family’s bounds) rather than to specific axis traits.
+
+**The macro’s emission shape**. For an application-declared axis trait:
+
+``` rust
+axis! {
+    /// A linear-algebra axis providing matrix and tensor operations.
+    pub trait LinearAlgebra: AxisExtension {
+        type Element;
+        const MAX_OUTPUT_BYTES: usize;
+
+        fn matmul(a: &[u8], b: &[u8], dims: MatMulDims) -> [u8; Self::MAX_OUTPUT_BYTES];
+        fn conv2d(input: &[u8], filter: &[u8], params: Conv2DParams) -> [u8; Self::MAX_OUTPUT_BYTES];
+        // ... domain-specific kernel methods
+    }
+}
+```
+
+The macro emits, for each declared axis trait:
+
+- The trait declaration with the application-specified methods, marked
+  `pub` and bounded on `AxisExtension`
+
+- An impl \_\_sdk_seal::Sealed for \<every conforming impl\> blanket
+  gate, paralleling how `Hasher` is sealed today and how
+  `FoundationClosed` and `PrismModel` are sealed via ADR-022 D1
+
+- A blanket impl\<T: \<TraitName\>\> AxisExtension for T {} registering
+  the trait as a sanctioned axis (with `AxisExtension`
+  foundation-defined as a sealed marker trait whose impl is gated by the
+  macro lane)
+
+- A `pub const AXIS_ADDRESS: ContentAddress` for content-addressing the
+  axis trait itself, derived from the trait’s name + method signatures +
+  bounds via the foundation’s content-addressing per ADR-017
+
+- A pub const KERNEL\_\<NAME\>: u32 per method, identifying each kernel
+  deterministically within the axis (the kernel_id used in
+  `Term::AxisInvocation`)
+
+- A blanket impl\<T: \<TraitName\>\> AxisDispatch for T emitting a
+  `dispatch_kernel(kernel_id: u32, inputs: &[TermValue]) → TermValue`
+  method generated from the trait’s method set, with a const-evaluable
+  match on `kernel_id` mapping to the right `T::method(…​)` call
+
+**The Term enum’s commitment**. `Term::HasherProjection` generalizes to
+`Term::AxisInvocation { axis_index: u32, kernel_id: u32, inputs: TermList }`.
+The Term enum stays at ten variants — `AxisInvocation` replaces
+`HasherProjection`. `Hasher` becomes the first axis declared via the new
+meta-mechanism (the prism-crypto standard-library sub-crate per ADR-031
+declares it as `HashAxis`); existing models that route through Hasher
+migrate to route through the `AxisInvocation` variant with `axis_index`
+resolving to the model’s HashAxis tuple position and `kernel_id`
+resolving to the specific hash kernel. The `hash(input)` closure-body
+form (ADR-026 G19) lowers to `Term::AxisInvocation` with the appropriate
+axis_index and `kernel_id = HashAxis::KERNEL_HASH`.
+
+**The substitution-axis triple’s structure**. PrismModel’s signature
+evolves from \<H: HostTypes, B: HostBounds, A: Hasher\> to \<H:
+HostTypes, B: HostBounds, A: AxisTuple\>, where `AxisTuple` is a
+foundation-defined trait impl’d for tuple types up to a foundation-fixed
+maximum arity (`MAX_AXIS_TUPLE_ARITY`, paralleling other
+foundation-fixed ceilings like `ROUTE_INPUT_BUFFER_BYTES`). The trait
+carries the dispatch surface:
+
+``` rust
+pub trait AxisTuple: __sdk_seal::Sealed {
+    fn dispatch(axis_index: u32, kernel_id: u32, inputs: &[TermValue]) -> TermValue;
+}
+
+impl<A1: AxisExtension> AxisTuple for (A1,) {
+    fn dispatch(axis_index: u32, kernel_id: u32, inputs: &[TermValue]) -> TermValue {
+        match axis_index {
+            0 => A1::dispatch_kernel(kernel_id, inputs),
+            _ => panic!(...),
+        }
+    }
+}
+
+impl<A1: AxisExtension, A2: AxisExtension> AxisTuple for (A1, A2) { /* ... */ }
+// ... up to MAX_AXIS_TUPLE_ARITY
+```
+
+Foundation provides `AxisTuple` impls for tuples up to the
+foundation-fixed max arity. A model that uses three axes selects
+`A = (MyHasher, MyTensor, MyActivation)`; the macro emits
+`Term::AxisInvocation` s with axis_index ∈ {0, 1, 2} per which axis each
+operation invokes; the catamorphism dispatches through the tuple-typed
+`A::dispatch(…​)` to the right impl’s method. Static dispatch through
+monomorphization at the model’s compile time — no runtime dispatch
+table, no trait-object boxing.
+
+**The catamorphism’s per-variant fold-rule for AxisInvocation**.
+Foundation’s evaluate_term_tree\<A: AxisTuple\> extends with the
+per-variant rule for `Term::AxisInvocation`: evaluate each input term
+recursively to produce a `TermValue` slice; dispatch through
+`A::dispatch(axis_index, kernel_id, &evaluated_inputs)` to the right
+axis impl’s kernel; emit the result as the variant’s evaluation output.
+The fold-rule replaces the existing `Term::HasherProjection` fold-rule
+(which is now subsumed by the AxisInvocation rule with HashAxis as the
+axis selection).
+
+**Closure check at `axis!` invocation**. The macro verifies that the
+trait’s bounds satisfy
+`` AxisExtension’s contract: sealed via __sdk_seal::Sealed; deterministic per fixed axis impl (no global state, no thread-local state); #![no_std]-clean (no heap allocation in kernel bodies); output-bounded (every kernel’s output fits within `MAX_OUTPUT_BYTES ``);
+kernel count bounded (paralleling `FOLD_UNROLL_THRESHOLD` — a
+foundation-fixed `MAX_KERNELS_PER_AXIS`); method signatures admissible
+(byte-slice inputs, byte-array output, no generic lifetimes other than
+'static, no associated types beyond foundation-sanctioned ones). The
+trait is registered with a content-addressed `AXIS_ADDRESS` derived from
+the trait’s structural fingerprint.
+
+**Closure check at `prism_model!` invocation**. The model’s `A`
+parameter is `(A1, A2, …​, An)` for some n ≤ MAX_AXIS_TUPLE_ARITY. Each
+axis-trait-method invocation in the closure body resolves to a known
+`(axis_index, kernel_id)` pair: `axis_index` is determined by the
+position in the model’s AxisTuple; `kernel_id` is determined by which
+method is invoked (the `axis!` macro emits a KERNEL\_\<NAME\> const for
+each method). The closure-body grammar’s identifier-resolution order
+extends with axis-trait method names: (1) reserved macro-vocabulary
+identifiers (parallel, fold_n, tree_fold, first_admit,
+partition_product, partition_coproduct, hash, recurse, unfold), (2) ten
+`PrimitiveOp` identifiers, (3) axis-trait method identifiers from the
+model’s declared axis tuple, (4) own-implementation verbs from
+`verb!`-emitted set, (5) verbs from `use_verbs!` imports. Identifiers
+matching none of these are closure violations.
+
+**Cross-axis composition**. A model that uses operations from multiple
+axes (e.g., LinearAlgebra::matmul + HashAxis::sha256) invokes both
+through `Term::AxisInvocation` with different axis_indices. The
+catamorphism evaluates each as a leaf in the term tree (with its inputs
+evaluated first); the term tree’s flat structure carries the composition
+without any axis impl needing to know about the others. Axis impls are
+independently verifiable, no inter-axis dependencies, the term tree is
+the only composition surface.
+
+**Per-axis output buffering**. Each axis trait declares its
+`MAX_OUTPUT_BYTES` const, bounded above by a foundation-fixed
+`AXIS_OUTPUT_BYTES_CEILING` (paralleling `ROUTE_OUTPUT_BUFFER_BYTES`
+from ADR-028). The catamorphism’s `TermValue` carries the output bytes
+in a buffer sized to the AxisTuple’s max-output-bytes-across-all-axes,
+foundation-bounded. Models declaring axes whose `MAX_OUTPUT_BYTES`
+exceeds the ceiling are rejected at validation time with a
+`PipelineFailure::ShapeViolation` carrying the IRI
+`https://uor.foundation/pipeline/AxisOutputShape/maxBytes`.
+
+**Consequences**: Foundation’s substrate-extension lane is universal.
+Domain crates declare their axes through `axis!` and contribute them to
+the ecosystem; applications compose axes from any number of domain
+crates within a single model. The closure discipline applies per-axis at
+compile time. The Term enum stays at ten variants. The catamorphism’s
+per-variant fold-rules cover every substrate-extending operation through
+the single `AxisInvocation` rule. Hasher migrates from special-case axis
+to one axis among many — declared by the prism-crypto standard-library
+sub-crate (per ADR-031) as the `HashAxis` trait, with concrete impls
+(Sha256Hasher, Blake3Hasher, etc.) provided by the same sub-crate.
+
+The architecture admits the universal-model-compiler scope: tensor
+compute (the prism-tensor standard-library sub-crate declares
+`TensorAxis`, `ActivationAxis`); cryptographic compute (the prism-crypto
+standard-library sub-crate declares `HashAxis`, `CurveAxis`,
+`SignatureAxis`, `CommitmentAxis`); homomorphic encryption (the
+prism-fhe standard-library sub-crate declares `FheAxis`); high-precision
+arithmetic (the prism-numerics standard-library sub-crate declares
+`NumericAxis` per arithmetic-domain). Architecture-specific compositions
+(transformer blocks, convolutional networks, state-space models, etc.)
+and format-import tools (graph-format-to-`prism_model!` translators for
+ONNX, GGUF, TensorFlow GraphDef, PyTorch JIT, and others) are
+third-party crates consuming the standard-library vocabularies — the
+architecture admits them through the same Layer-3 closure pattern
+without privileging specific formats or architectures. Each domain’s
+vocabulary is a Layer-3 crate per ADR-024’s three-layer closure spine;
+each vocabulary is closed under the framework’s discipline; the `axis!`
+macro is the universal declaration mechanism.
+
+**Rejected alternative 1**: Keep Hasher as a special-case axis with
+`Term::HasherProjection` as its dedicated Term variant; add a separate
+`Term::AxisInvocation` variant for non-Hasher axes. Rejected — this
+creates two parallel mechanisms for the same architectural concern
+(substrate extension), violating the "one path" discipline the framework
+otherwise holds to. The Term enum extends to eleven variants, the
+architectural commitment to ten is broken, and the conformance check has
+to handle two patterns where one would suffice.
+
+**Rejected alternative 2**: Commit the architecture to a fixed family of
+axis traits (Hasher, LinearAlgebra, Activation, NumericPrecision, etc.)
+with each axis getting its own Term variant. Rejected — every new domain
+that needs a substrate-extension lane requires foundation amendment per
+ADR-013/TR-08, which is structurally too heavy a process for the
+framework’s universal-model-compiler scope. The `axis!` meta-mechanism
+keeps foundation small while admitting open-ended domain extension.
+
+**Rejected alternative 3**: Generalize the Hasher trait to bundle
+multiple kernel methods, treating it as a single god-trait whose impls
+cover whatever an application needs. Rejected — loses per-kernel type
+safety (the Term variant carries opaque kernel_id rather than a typed
+reference); makes the trait’s method set unbounded; conflates
+conceptually-distinct axes (cryptographic projections, tensor
+operations, FHE operations) into one trait that no impl can cleanly
+satisfy.
+
+**Rejected alternative 4**: Have axis impls compose with each other
+directly (axis_a’s body calling axis_b’s methods). Rejected — admits
+inter-axis dependencies that complicate the closure check (a cycle
+through axis composition would require runtime detection paralleling the
+`EVALUATE_TERM_TREE_DEPTH_LIMIT` mechanism that ADR-024 explicitly
+rejected). Composition happens at the term-tree level: each axis impl
+operates on byte slices and emits byte slices, with the term tree
+carrying the composition through the catamorphism’s evaluation order.
+
+## ADR-031 — `prism` is the standard library: a façade over `uor-foundation` plus standard-library Layer-3 sub-crates published from the Prism repository
+
+**Status**: Accepted.
+
+**Context**: ADR-024 commits to three layers of algebraic closure with
+implementation closure as Layer 3 — each implementation declares verbs
+(named compositions of prism operators applied to substrate primitives)
+and, per ADR-030, axes (substrate-extension vocabularies declared via
+`axis!`). Layer-3 crates are how domain knowledge enters the framework:
+a Bitcoin-substrate crate declares Bitcoin verbs, an FHE-substrate crate
+declares FHE axes, a tensor-compute crate declares tensor axes. The
+architecture admits Layer-3 crates uniformly — same closure discipline,
+same SDK-macro surface, same content-addressing.
+
+ADR-015 commits to a repository allocation: `uor-foundation` lives in
+the `UOR-Framework` repository alongside the wiki; `prism` and
+`prism-verify` live in the `Prism` repository. That allocation places
+the architecture’s normative specification (the wiki) and its Rust
+implementation (`uor-foundation`) in the same repository, and places the
+Prism runtime + replay surface in their own repository. ADR-015 names
+the split but does not yet specify what `prism` is **relative to**
+`uor-foundation` — whether it is an independent crate carrying its own
+concepts, or a façade re-exporting
+`` uor-foundation’s vocabulary, or a runtime layered atop `uor-foundation ``.
+
+Without a structural commitment about that relationship, two
+ecosystem-organization gaps open. First, application authors cannot tell
+whether to depend on `uor-foundation`, on `prism`, or on both, and what
+is in scope for each. Second, the question of which Layer-3 crates are
+foundation-maintained versus which are third-party is unanswered: every
+application either declares its own axes (duplicating effort across
+applications, breaking interoperability when two applications declare
+structurally-different axes for the same conceptual operation) or pulls
+from arbitrary third-party crates (with no guarantee of conformance, no
+recommended-for-production status, no version coordination across the
+ecosystem).
+
+The pattern AGENTS.md §11 already commits to for `prism::std_types`
+(foundation-maintained baseline-primitive types with explicit
+inclusion/exclusion criteria) extends naturally: `prism` is the
+**standard library**, hosted in the `Prism` repository, realized as a
+façade crate plus Layer-3 sub-crates published alongside it. The façade
+re-exports the prism architecture from `uor-foundation` together with
+the built-in types and built-in axes the standard-library Layer-3
+sub-crates declare. Third-party crates carry application-specific or
+research-oriented extensions; the architecture treats standard-library
+and third-party Layer-3 crates identically, with the distinction being
+maintenance and conformance rather than structural.
+
+**Decision**: The `prism` crate is the standard library. As a Rust crate
+`prism` is a **façade**: it re-exports the prism architecture from
+`uor-foundation` (Term, PrismModel, the AxisExtension/AxisTuple
+machinery, the SDK proc-macro entry points exposed via
+`uor-foundation-sdk` per ADR-022, the four UOR-domain sealed types, the
+wire-format type definitions, the mint primitives, the substitution-axis
+trait surface) and re-exports the built-in types and built-in axes the
+standard-library Layer-3 sub-crates declare. `prism` itself contains no
+architecture definition; the architecture lives entirely in the
+`uor-foundation` crates, of which `prism` is a curated re-export.
+
+**The repository allocation**. The `UOR-Framework` repository hosts the
+architecture: the wiki (this document, the normative specification) and
+the `uor-foundation` Rust crates (the architecture’s Rust
+implementation, including any internal sub-crates such as
+`uor-foundation-sdk` and `uor-foundation-macros` per Cargo packaging
+detail). The `Prism` repository hosts the standard library: the `prism`
+façade crate, the standard-library Layer-3 sub-crates that contribute
+the built-in types and axes `prism` re-exports, and `prism-verify` (the
+replay-surface façade per ADR-005). Per ADR-007 the three substitution
+axes' definitional surface lives in `uor-foundation` (foundation
+defines, prism bounds, author selects); the standard-library Layer-3
+sub-crates contribute **built-in selections** an application author may
+choose via the AxisTuple mechanism (per ADR-030), but the
+substitution-axis trait surface itself is in `uor-foundation`.
+
+**The standard-library Layer-3 sub-crate category**. A Layer-3 crate is
+a **standard-library sub-crate** if and only if it is published from the
+`Prism` repository under foundation maintenance and satisfies the
+inclusion criteria below. The category is operational, not
+architectural: the closure discipline applies the same way to
+standard-library and third-party Layer-3 crates; the `axis!` macro
+performs the same closure check; content-addressing is invariant. What
+standard-library inclusion changes is maintenance responsibility,
+conformance-test ownership, recommended-for-production status, and the
+canonical-reference role for the axes the sub-crate declares.
+
+**Inclusion criteria**. A Layer-3 sub-crate qualifies for inclusion in
+the standard library if and only if all of the following hold:
+
+- **Application-neutral within domain**. The sub-crate’s axes and verbs
+  are reusable across multiple unrelated applications within the domain.
+  A `prism-crypto` sub-crate’s `HashAxis` is reused by Bitcoin,
+  Ethereum, ZK applications, signature-verification applications, etc. A
+  `prism-btc` crate’s Bitcoin-specific verbs are
+  application-domain-specific (one blockchain) and remain third-party.
+
+- **Built on foundation primitives + uor-prism std_types + lower
+  standard-library sub-crates**. Each sub-crate’s axes and verbs
+  decompose to operations from the substrate, the standard library’s
+  baseline-primitive types, and the layered standard-library sub-crates
+  structurally below it (per the dependency graph below). No
+  standard-library sub-crate depends on third-party Layer-3 crates.
+
+- **Content-addressed per ADR-017’s closure rule**. The sub-crate’s axes
+  use `axis!`-emitted `AXIS_ADDRESS` content-addressing; the sub-crate’s
+  verbs use `verb!`-emitted content-addressing; the sub-crate’s shapes
+  use `output_shape!`/etc. content-addressing per ADR-017. The Rust
+  crate name is for the developer; the content-address is for the
+  ecosystem.
+
+- **Conformance-tested against canonical reference vectors**. The
+  sub-crate maintains a conformance test suite analogous to the
+  substrate’s catalog and transition tables (per ADR-025). Each axis
+  impl in the sub-crate is checked against canonical input-output pairs
+  (e.g., a SHA-256 impl is checked against FIPS-180-4 test vectors). The
+  conformance suite is published as test data the application’s CI can
+  replay.
+
+- **Compile-time stable**. All axis kernels resolve at compile time (per
+  ADR-030’s static-dispatch commitment); no runtime allocation, no
+  runtime trait dispatch.
+
+- **\#\![no_std\]-clean**. Compiles without `alloc` or `std` on embedded
+  targets, paralleling the `prism::std_types` policy from AGENTS.md
+  §11.1.
+
+**The standard-library sub-crate roster**. The architecture commits to
+the following Layer-3 sub-crates as standard-library sub-crates; each is
+an application-neutral-within-domain extension foundation maintains and
+publishes from the `Prism` repository alongside `prism`. The roster is a
+**category** commitment (the architecture commits to having
+standard-library sub-crates of these kinds); the specific sub-crates'
+versioning, methods, and impls are operational policy of each
+sub-crate’s maintenance.
+
+- **prism-numerics** — the numerics-domain sub-crate. Carries
+  `NumericAxis` (or per-arithmetic-domain axes: `BigIntAxis`,
+  `FixedPointAxis`, `FieldAxis`, `RingAxis`), with kernels for
+  arbitrary-precision integer arithmetic, fixed-point arithmetic,
+  finite-field arithmetic, modular exponentiation, polynomial
+  evaluation. Multiple impls per axis: `BigIntNumeric` for arbitrary
+  precision; `FixedPointNumeric<I, F>` for fixed-point with `I` integer
+  bits and `F` fraction bits; `Gf2NumericAxis` for binary-field
+  operations; `PrimeFieldNumeric<P>` parameterized by the modulus. Verbs
+  for compositional algorithms: GCD, extended Euclidean,
+  fused-multiply-add, Horner’s method, Newton’s iteration. Shape
+  declarations: `BigInt<MaxBits>`, `FixedPoint<I, F>`,
+  `FieldElement<P>`, `Polynomial<MaxDegree, Coeff>`.
+
+- **prism-crypto** — the cryptography-domain sub-crate. Carries
+  `HashAxis` (canonical hash families: SHA-2, SHA-3, BLAKE3, Poseidon),
+  `CurveAxis` (elliptic-curve operations: scalar mul, point add,
+  pairing), `SignatureAxis` (signing/verification: Ed25519, ECDSA, BLS,
+  Schnorr), `CommitmentAxis` (Pedersen, KZG, Merkle). Concrete impls per
+  primitive: `Sha256Hasher`, `Sha512Hasher`, `Blake3Hasher`,
+  `KeccakHasher`, `PoseidonHasher`, `Secp256k1`, `Ed25519Curve`,
+  `Bls12_381`, `BN254`. Verbs: HMAC, HKDF, ECDSA-with-RFC6979,
+  Merkle-tree construction (via tree_fold). Shape declarations:
+  `Digest<32>`, `Digest<64>`, `Signature<64>`, `PublicKey<32>`,
+  `MerkleProof<MaxDepth>`. The `Hasher` trait that ADR-007 originally
+  named becomes one axis among many — declared by prism-crypto as
+  `HashAxis` and consumed through the AxisTuple mechanism.
+
+- **prism-tensor** — the tensor-compute sub-crate. Carries `TensorAxis`
+  (matmul, conv2d, transposed-conv, pooling, normalization, reduction),
+  `ActivationAxis` (element-wise nonlinearities). Multiple impls per
+  axis: `CpuFp32Tensor`, `CpuI8Tensor`, `CpuFixedPointTensor` (the
+  integer-arithmetic impls preserve bit-determinism per fixed (H, B, A);
+  the floating-point impls do not, per ADR-030’s per-axis
+  substitution-determinism note). Verbs for compositional tensor
+  patterns whose decomposition is format-neutral: matrix-vector
+  multiplication, batched matmul, softmax-with-cross-entropy,
+  layer-normalization. Shape declarations: `Tensor<Element, Shape>`
+  parameterized over element type and dimensional shape. The sub-crate
+  carries domain-neutral tensor compute primitives; specific
+  model-format imports (graph-format-to-`prism_model!` translation
+  tools) and architecture-specific compositions (transformer blocks,
+  convolutional networks, recurrent architectures, state-space models)
+  live in separate third-party crates that consume prism-tensor’s
+  vocabulary — not in the standard library itself.
+
+- **prism-fhe** — the homomorphic-encryption sub-crate. Carries
+  `FheAxis` (homomorphic add, mul, rotation, key switching,
+  bootstrapping). Multiple impls per FHE scheme: `TfheBoolean`,
+  `TfheInteger<N>`, `BgvLevelled<L>`, `CkksApproximate`. Verbs:
+  PBS-based comparison, encrypted lookup tables, polynomial evaluation
+  over ciphertexts. Shape declarations: `Ciphertext<Plaintext, Scheme>`
+  content-addressed by the plaintext type’s IRI plus the scheme
+  parameters.
+
+**Layered consumption pattern**. The standard-library sub-crates form a
+layered dependency graph: each sub-crate depends only on what’s
+structurally below it. prism-numerics depends on `uor-foundation` only.
+prism-crypto depends on `uor-foundation` and (for some verbs)
+`prism-numerics`. prism-tensor depends on `uor-foundation`,
+`prism-numerics` (for fixed-point and quantized arithmetic), and (for
+cryptographic tensor commitments where applicable) optionally
+`prism-crypto`. prism-fhe is independent (depends on `uor-foundation`
+only; the cryptographic primitives an FHE scheme uses are
+scheme-internal, not consumed from prism-crypto). The `prism` façade
+depends on `uor-foundation` and on every standard-library sub-crate,
+re-exporting the curated subset that constitutes the standard library’s
+public surface. Cross-cutting standard-library sub-crates may exist; the
+architecture admits them under the same inclusion criteria.
+
+**The `prism` façade’s re-export surface**. `prism` re-exports from
+`uor-foundation` the architecture’s public types and macros (Term,
+PrismModel, AxisExtension, AxisTuple, the SDK proc-macro entry points
+exposed via `uor-foundation-sdk` per ADR-022, the four UOR-domain sealed
+types, the wire-format definitions, the mint primitives, the
+substitution-axis trait surface). `prism` re-exports from each
+standard-library sub-crate the built-in axes, axis impls, verbs, and
+shape declarations the sub-crate publishes. Application authors write
+`use prism::*` (or finer-grained imports such as
+`use prism::crypto::Sha256Hasher`); they do not need to depend on
+`uor-foundation` or on individual sub-crates directly. The façade
+indirection is what lets the standard library evolve its sub-crate
+decomposition without breaking application code: the re-export surface
+stays the same; sub-crate refactors are invisible to application
+authors.
+
+**Application crates** (third-party Layer-3 implementations) depend on
+`prism` for the standard-library vocabulary they consume and for the SDK
+macros (themselves re-exported through `prism`) used to declare their
+own axes and verbs. prism-btc depends on `prism` (consuming
+`` prism::crypto’s HashAxis::sha256 for SHA-256d composition; the prior `Sha256dHasher ``
+impl migrates to a verb composing two HashAxis::sha256 calls).
+Architecture-specific ML inference crates (transformer-architecture
+crates, convolutional-network crates, state-space-model crates, etc.)
+depend on `prism` and contribute their architecture-specific verbs
+(e.g., `TransformerBlockVerb` in a transformer-architecture crate).
+Format-import tools (graph-format-to-`prism_model!` translators for
+ONNX, GGUF, TensorFlow GraphDef, PyTorch JIT, and others) consume
+`prism::tensor` as a target vocabulary; the architecture admits any
+number of such tools without committing to specific formats. ZK-ML
+applications combining tensor inference with cryptographic commitments
+depend on `prism` (consuming `prism::tensor` + `prism::crypto`
+together).
+
+**Content-addressing across the ecosystem**. The closure rule (per
+ADR-017) makes IRIs content-deterministic. Each sub-crate’s axes have
+content-derived `AXIS_ADDRESS` values; two crates declaring
+structurally-identical axes (same trait name in the structural sense,
+same method signatures, same bounds) content-address identically. The
+standard-library sub-crate’s role is to be the canonical reference: when
+prism-crypto declares `HashAxis` with specific method signatures, that
+declaration becomes the canonical reference for that axis’s
+content-address. Other crates that declare structurally-identical axes
+content-address to the same identity; structurally-different axes
+content-address differently. Standard-library inclusion is about who
+maintains the canonical reference, not about who owns the IRI namespace.
+
+**Conformance vetting**. Each standard-library sub-crate maintains a
+conformance test suite analogous to the substrate’s catalog and
+transition tables (per ADR-025). The conformance suite contains
+canonical input-output pairs per axis kernel, sourced from the relevant
+standards: prism-crypto’s HashAxis tests against FIPS-180-4 (SHA-256),
+FIPS-202 (SHA-3), RFC 7693 (BLAKE2/3), and the relevant published
+vectors per primitive; prism-numerics tests against
+multi-precision-arithmetic test corpora; prism-tensor tests against
+published reference vectors for canonical tensor operations (matmul
+correctness against BLAS reference outputs at integer precision; conv2d
+correctness against published reference impls); prism-fhe tests against
+the FHE scheme’s published correctness predicates. The conformance suite
+is the structural-reference for the sub-crate’s impls; impls that fail
+the conformance check are non-conformant.
+
+**Consequences**: The architecture commits to a specific repository
+allocation (architecture in `UOR-Framework`; standard library in
+`Prism`) and to `prism` as a façade re-exporting
+`` uor-foundation’s architecture plus the standard-library sub-crates' built-in types and built-in axes. The closure discipline applies uniformly across standard-library and third-party Layer-3 crates. Application authors writing models against `prism ``
+consume foundation-vetted impls of the axes their model uses; switching
+impls within an axis (e.g., from Sha256Hasher to Blake3Hasher) is a
+substitution-axis selection that’s structurally well-defined. The
+dependency graph from `uor-foundation` through the standard-library
+sub-crates to applications is acyclic (per ADR-024’s verb-graph
+acyclicity, extended to the sub-crate layering).
+
+The standard-library ecosystem realizes prism’s universal-model-compiler
+scope at the developer-facing surface: a developer writing a model
+selects axes from the standard library (or from third-party crates
+declaring their own axes), composes the model through the closure-body
+grammar, and compiles to a foundation-sealed Grounded carrying the
+typed-iso path attestation and the output value. The same
+developer-facing surface compiles a Bitcoin π-projection (using
+\`prism::crypto’s HashAxis), a SHA-256d-MAC (using \`prism::crypto’s
+HMAC verb), a tensor-compute inference (using \`prism::tensor’s
+TensorAxis composed with the architecture-specific verbs an
+architecture-specific crate provides), or an FHE-encrypted computation
+(using \`prism::fhe’s FheAxis composed with \`prism::tensor’s TensorAxis
+under the FHE scheme’s homomorphic operations).
+
+**Rejected alternative 1**: Foundation maintains all Layer-3 crates; no
+third-party Layer-3 crates exist. Rejected — Layer-3 closure (per
+ADR-024) admits any conformant verb declaration; restricting to
+foundation-maintained crates would block the framework’s universality
+and require foundation to own every domain’s verbs (impossible at
+scale).
+
+**Rejected alternative 2**: No standard-library sub-crates; all Layer-3
+crates are third-party, and `prism` is just a re-export of
+`uor-foundation`. Rejected — leaves the canonical-reference role for
+axes uninstantiated; two third-party crates declaring SHA-256 axes with
+subtly-different signatures would content-address differently and
+fragment the ecosystem; applications would have no foundation-maintained
+vocabulary to depend on for application-neutral domains.
+
+**Rejected alternative 3**: `prism` is a single monolithic crate
+carrying the standard-library vocabulary directly (rather than
+re-exporting from sibling sub-crates). Rejected — couples the standard
+library’s release cadence across all domains; adding a new domain’s
+vocabulary requires editing `prism` itself rather than publishing a new
+sibling sub-crate; \#\![no_std\]-cleanliness guarantees become
+per-feature-flag rather than per-crate. The façade-plus-sub-crates
+structure preserves modularity (each domain ships its own crate) while
+keeping the application-facing import surface unified (`use prism::*`).
+
+**Rejected alternative 4**: Standard-library sub-crates own IRI
+namespaces (e.g., `https://prism-crypto.uor.foundation/axis/HashAxis`).
+Rejected — violates ADR-017’s closure rule (IRIs are content-derived,
+not namespace-claimed). Two standard-library sub-crates that declared
+the same axis under different namespace-claims would content-address
+differently, breaking the structural-identity guarantee. The
+standard-library sub-crate’s role is canonical maintenance, not
+namespace ownership.
+
+**Rejected alternative 5**: Each standard-library sub-crate has its own
+independent versioning and dependency graph (potentially circular).
+Rejected — the layered dependency graph (numerics → crypto, tensor; fhe
+independent) is structurally important: it preserves the closure
+discipline at the ecosystem level (cycles through sub-crates would
+mirror the cycles through verbs that ADR-024’s acyclicity check
+rejects); it enables consistent versioning (a sub-crate’s release
+coordinates with the layers below); it makes the ecosystem reasoning
+tractable.

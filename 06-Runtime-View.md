@@ -80,17 +80,43 @@ alt="Scenario 1: Principal Data Path Execution" />
     at the corresponding stages.
 
 8.  `pipeline::run` executes the principal data path’s `PipelineRun`
-    stage. It produces a `Grounded<T>` and a `Trace` simultaneously,
+    stage. It evaluates the route’s Term tree as a structural fold (the
+    catamorphism per ADR-029), applying the per-variant fold-rules:
+    `Term::Literal` emits a constant byte sequence at its declared Witt
+    level; `Term::Variable` looks up the binding identified by
+    `name_index` (`name_index = 0` resolves to the route input value
+    serialized via `IntoBindingValue` per ADR-023; other indices resolve
+    to `let`-introduced bindings); `Term::Application` applies a
+    `PrimitiveOp` to the recursively-folded args; `Term::Lift`/`Project`
+    perform Witt-level transitions; `Term::Match` dispatches on the
+    scrutinee against the arm patterns; `Term::Recurse` performs
+    well-founded recursion guarded by the descent measure;
+    `Term::Unfold` performs the coalgebraic step; `Term::Try` propagates
+    failures through the outer Result or routes them through a handler;
+    `Term::HasherProjection` (the substitution-axis-realized verb form
+    per ADR-026 G19) delegates to the application’s selected `Hasher`
+    impl. The catamorphism produces output bytes, populated into the
+    `` Grounded’s value payload (per ADR-028, accessible via `output_bytes() ``).
+    The stage produces a `Grounded<Output>` (carrying both the metadata
+    fingerprint and the value payload) and a `Trace` simultaneously,
     constructed from the same data so that replayability (constraint
     TC-05) holds by construction. `Validated`, `Grounded`, and
     `Certified` are constructed by \`prism’s seal regime.
 
 9.  The `Hasher` impl is invoked exactly once during the pipeline
     execution, at the certificate emission stage, to compute the
-    `ContentFingerprint` carried by the `GroundingCertificate`.
+    `ContentFingerprint` carried by the `GroundingCertificate`. (Note:
+    `Term::HasherProjection` evaluations are part of the catamorphism’s
+    structural fold and are distinct from the certificate-emission
+    `Hasher` invocation; route bodies that include `hash(input)` calls
+    invoke the `Hasher` impl per `HasherProjection` evaluation in
+    addition to the certificate-emission invocation.)
 
-10. The application receives `(Grounded<T>, Trace)` and proceeds with
-    its domain logic.
+10. The application receives `(Grounded<Output>, Trace)` and proceeds
+    with its domain logic. The output value is read from the Grounded
+    via `output_bytes()` (ADR-028); the metadata fingerprint and
+    `unit_address` remain accessible for path attestation and content
+    addressing.
 
 ### Properties
 
@@ -111,10 +137,16 @@ This scenario satisfies the following normative properties:
   are resolved by the Rust toolchain at the application author’s compile
   time.
 
-- The `Hasher` is invoked exactly once. Repeated invocations would
-  violate the architectural property that the `ContentFingerprint` is
-  computed once at mint time and is data thereafter (section 8, Trace
-  Wire Format).
+- The `Hasher` is invoked exactly once at the certificate-emission stage
+  to compute the `ContentFingerprint` carried by the
+  `GroundingCertificate`. Routes whose closure body contains
+  `hash(input)` invocations emit `Term::HasherProjection` variants
+  (ADR-026 G19); these are evaluated by the catamorphism per ADR-029’s
+  fold-rule and constitute additional `Hasher` invocations **within**
+  the structural fold (the verb’s body lives in the substitution-axis
+  impl). The certificate-emission invocation remains exactly once;
+  `HasherProjection` invocations are domain-logic invocations the route
+  author requested explicitly.
 
 - The `Trace` is constructed from the same intermediate values that
   produced the `Grounded<T>`. The trace is not a separate computation;

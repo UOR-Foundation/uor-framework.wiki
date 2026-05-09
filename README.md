@@ -23,6 +23,7 @@ cd UOR-Framework.wiki
 | OPM (ISO 19450) | `src/opm/<opd-name>/opl.txt` + `opd.svg` per OPD; `src/opm/opd-order.txt` lists OPDs in presentation order |
 | ISO/IEC/IEEE 15288 | `src/15288/{agreement,organizational-project-enabling,technical-management,technical}.adoc` |
 | Wiki frame | `src/wiki/{Home,Sidebar,Footer}.adoc` |
+| Scientific Methods and Results (academic partition, non-normative) | `src/scientific/<Wiki-URL-Slug>.adoc` per page |
 
 ## Validate (fast feedback, no committable output)
 
@@ -89,6 +90,54 @@ For the `arc42-generator` submodule specifically, also `cd vendor/arc42-generato
 
 Transcribed-standard pins (`tools/iso-*.{ebnf,txt}`) are workspace-authored; updates are direct edits to the file followed by re-reading against the published standard. The commit message MUST name the standard's clause/annex and the publication year of the transcription source.
 
+## Authoring the Scientific Methods and Results partition
+
+The wiki hosts a non-normative academic-documentation partition called
+**Scientific Methods and Results** (per `wiki-definition.md`'s
+*Non-normative content partitions* section). The Director of Research
+and the Academic Documentation Working Group own its content; the wiki
+maintainer owns the authoring mechanics.
+
+Standing operating procedure:
+
+1. **Author submits an issue.** The Director of Research (or another
+   working-group member) opens an issue at
+   <https://github.com/UOR-Foundation/UOR-Framework/issues> describing
+   the page to add or the change to make. Content can be in the issue
+   body or attached.
+2. **Maintainer authors AsciiDoc.** A wiki maintainer creates or edits
+   the corresponding source file under `src/scientific/`. The source
+   filename is the wiki-URL slug verbatim (e.g.,
+   `Scientific-Methods-and-Results.adoc` becomes
+   `Scientific-Methods-and-Results.md` at the wiki root, accessible at
+   `https://github.com/UOR-Foundation/UOR-Framework/wiki/Scientific-Methods-and-Results`).
+   The first heading in each file should match the page title (use the
+   `[[section-<slug>]]` anchor + `== Title` pattern modeled by the
+   arc42 chapters and the existing landing page).
+3. **Maintainer runs the build.** `./scripts/build.sh` renders the
+   AsciiDoc to GFM markdown via the pandoc pipeline (Stage 3d) and
+   stages each `src/scientific/<page>.adoc` to `<page>.md` at the wiki
+   root (Stage 4g). All eight validators (V1–V8) and the Stage 5
+   idempotence check apply unchanged; V4/V5 cover the well-formedness
+   of the new pages.
+4. **Maintainer commits and pushes.** A single commit includes the
+   `src/scientific/...` source change, the regenerated `<page>.md` at
+   the wiki root, and the regenerated `_Sidebar.md` if the sidebar
+   changed. The push lands at the wiki repo's `master`.
+5. **Maintainer closes the issue,** referencing the commit.
+
+Working-group members may also propose edits via the GitHub web UI's
+**Suggested change** mechanism on the source file; the maintainer
+applies the suggestion the same way (edit `src/...`, run `build.sh`,
+commit). Direct edits via the GitHub wiki web UI are still forbidden —
+the standing rule against hand-editing rendered `.md` at the wiki root
+applies to academic-partition pages too.
+
+The partition's structure (number of pages, their sidebar grouping,
+their inter-page links) is operational policy of the working group;
+the partition's *existence* is a wiki commitment recorded in
+`wiki-definition.md`.
+
 ## What lives where
 
 | Path | Role |
@@ -102,6 +151,7 @@ Transcribed-standard pins (`tools/iso-*.{ebnf,txt}`) are workspace-authored; upd
 | `src/opm/<opd>/` | Per-OPD: `opl.txt` (canonical OPL) + `opd.svg` (rendering); V7 verifies they agree |
 | `src/opm/opd-order.txt` | Manifest listing OPDs in presentation order |
 | `src/15288/{group}.adoc` | Per-process-group lifecycle chapters (Agreement / Organizational Project-Enabling / Technical Management / Technical) |
+| `src/scientific/<slug>.adoc` | Scientific Methods and Results partition (non-normative academic documentation, per the SOP above). One AsciiDoc file per wiki page; filename = wiki-URL slug. |
 | `src/wiki/{Home,Sidebar,Footer}.adoc` | Wiki-frame fragments |
 | `vendor/arc42-generator/` | Pinned submodule. V1 reads upstream chapter manifest from `vendor/arc42-generator/arc42-template/EN/adoc/`. `arc42-template`'s SHA is overridden by `tools/arc42-template-pin.txt`, not by the generator's recorded pin. |
 | `tools/arc42-template-pin.txt` | SHA we want `arc42-template` checked out at; enforced by `install-tools.sh` after submodule init |
