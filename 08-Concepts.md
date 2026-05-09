@@ -470,6 +470,25 @@ happens at the term-tree level: each axis impl operates on byte slices
 and emits byte slices; the term tree carries the composition through the
 catamorphism’s evaluation order.
 
+Per ADR-032, the SDK proc-macro reads \<DomainTy as
+ConstrainedTypeShape\>::CYCLE_SIZE at proc-macro expansion time and
+emits it as the measure literal for `first_admit` lowerings (per ADR-026
+G16). Per ADR-033, the closure-body grammar admits field-access
+projections (G20) on product-of-shapes inputs, lowering to the eleventh
+Term variant `Term::ProjectField` per ADR-029’s extended per-variant
+fold-rules. The PrimitiveOp catalog and the reserved-identifier set are
+referenced as snapshot-specific in ADR-022 D3 G3, ADR-026 G12, and
+ADR-029’s Term::Application fold-rule, so the wiki’s normative text
+stays accurate as foundation extends the catalog through ADR-013’s
+substrate-amendment-via-foundation rule. Together, the commitments
+complete the typed-iso surface’s coverage of structured-input
+destructuring, proc-macro-time cardinality introspection, and
+substrate-amendment evolution — all preserve the closure discipline at
+every layer (foundation provides the trait extension, the Term variant,
+and the PrimitiveOp discriminants; the SDK macros emit consumers; the
+closure check at the macro invocation validates the grammar form against
+the receiver’s shape and the snapshot’s catalog).
+
 ## Cross-Crate Construction Surface
 
 `uor-foundation` exposes a set of `pub` mint primitives — `mint_datum`,

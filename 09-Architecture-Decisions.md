@@ -555,7 +555,21 @@ or third-party); the closure discipline applies per-axis at compile
 time. The architecture’s substrate-amendment-via-foundation rule (per
 TR-08) governs `PrimitiveOp` and `ConstraintRef` extension; axis
 declarations are not substrate amendments — they extend the
-**substrate-extension lane**, not the substrate itself.
+**substrate-extension lane**, not the substrate itself. ADR-032 extends
+`` ConstrainedTypeShape’s associated-const surface with `CYCLE_SIZE: u64 ``,
+governed by the substrate-amendment-via-foundation rule (TR-08); the SDK
+proc-macro reads it at expansion time for
+`` first_admit’s measure literal per ADR-026 G16. ADR-033 extends the `Term ``
+enum with an eleventh variant `Term::ProjectField`, also governed by
+TR-08; the catamorphism’s per-variant fold-rules extend with the new
+variant per ADR-029. Both ADRs preserve the closure discipline at every
+layer — the new associated const and the new Term variant are
+foundation-vetted, sealed, and consumed only through the SDK macro lane.
+The `PrimitiveOp` catalog has separately extended via TR-08 (foundation
+0.3.5 added `Le`, `Lt`, `Ge`, `Gt`, `Concat` to the canonical catalog);
+ADR-022 D3 G3, ADR-026 G12, and ADR-029’s Term::Application fold-rule
+reference the catalog as snapshot-specific rather than enumerating
+fixed-by-architecture.
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
@@ -1427,13 +1441,38 @@ literals use `lift::<W{n}>` (G4) to widen explicitly.
 (the route function’s sole parameter, by macro convention). Emitted:
 `Term::Variable { name_index: 0 }`.
 
-**G3 — `PrimitiveOp` function calls**. Rust syntax: a bare-identifier
-call to one of the ten lowercase `PrimitiveOp` names: `add`, `sub`,
-`mul`, `xor`, `and`, `or` (binary); `neg`, `bnot`, `succ`, `pred`
-(unary). Emitted:
+**G3 — `PrimitiveOp` operator forms**. Two Rust-syntactic surface forms
+admit `PrimitiveOp` discriminants in closure bodies; both lower to
 `Term::Application { operator: PrimitiveOp::<…>, args: TermList { start, len } }`
-with `args` a contiguous block in the arena. Arity mismatches are
-closure violations.
+with `args` a contiguous block in the arena.
+
+**G3a — identifier-call form**. A bare-identifier call to a lowercase
+`PrimitiveOp` name. The PrimitiveOp catalog at any committed snapshot
+enumerates the admissible identifiers; foundation’s canonical
+`PrimitiveOp` enum at the snapshot is the authority. Foundation 0.3.6’s
+catalog admits `add`, `sub`, `mul`, `xor`, `and`, `or` (binary
+arithmetic and bitwise); `neg`, `bnot`, `succ`, `pred` (unary arithmetic
+and bitwise); `le`, `lt`, `ge`, `gt` (binary byte-level comparison,
+returning `Literal(1)` on true, `Literal(0)` on false); `concat` (binary
+byte-sequence concatenation). The catalog extends through ADR-013’s
+substrate-amendment-via-foundation rule (TR-08).
+
+**G3b — binary-operator form**. A binary expression whose operator is
+one of Rust’s recognized binary operators with a corresponding
+`PrimitiveOp` discriminant: `+` (Add), `-` (Sub), `*` (Mul), `^` (Xor),
+`&` (And), `|` (Or), `⇐` (Le), `<` (Lt), `>=` (Ge), `>` (Gt). Each
+binary-operator surface form is architecturally equivalent to the
+corresponding identifier-call form — both lower to identical
+`Term::Application` emissions with identical `args` ordering — and the
+application author selects the surface form that reads most naturally
+for the operation. Unary `PrimitiveOp` discriminants (Neg, Bnot, Succ,
+Pred) and byte-packing (Concat) admit only the identifier-call form per
+G3a.
+
+Arity mismatches in G3a (wrong number of arguments to the
+identifier-call) and operator-mismatches in G3b (binary operator without
+corresponding PrimitiveOp) are closure violations surfaced at proc-macro
+expansion time pointing at the offending span.
 
 **G4 — `Lift` (canonical injection)**. Rust syntax:
 `lift::<W{n}>(operand_expr)` where `n ∈ {16, 24, 32}` names the target
@@ -1562,6 +1601,12 @@ where Self: __sdk_seal::Sealed {
     type Route:  FoundationClosed;
     fn forward(input: Self::Input) -> Result<Grounded<Self::Output>, PipelineFailure>;
 }
+```
+
+``` rust
+// `ConstrainedTypeShape` (declared elsewhere) carries `CYCLE_SIZE: u64`
+// per ADR-032, used by the SDK proc-macro for `first_admit`'s measure
+// literal per ADR-026 G16.
 ```
 
 The model author selects the axes at the `impl` site:
@@ -2384,17 +2429,28 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   `f(g(input))` lowers to `compose(f, g)` applied to `input`. The macro
   recognizes nesting depth bounded only by HostBounds. (No new
   identifier reserved; nesting is the canonical Rust syntax for
-  compose.) **Disambiguation from G3**: G3 recognizes the ten lowercase
-  `PrimitiveOp` identifiers (`add`, `sub`, `mul`, `xor`, `and`, `or`,
-  `neg`, `bnot`, `succ`, `pred`); G12 recognizes any other identifier as
-  a verb call (resolved against the implementation’s declared verb set
-  per ADR-024’s `verb!` macro). The macro’s identifier-resolution order
-  is: (1) reserved macro-vocabulary identifiers (G13–G19’s `parallel`,
+  compose.) **Disambiguation from G3**: G3a recognizes the lowercase
+  `PrimitiveOp` identifiers from foundation’s canonical `PrimitiveOp`
+  enum at any committed snapshot (foundation 0.3.6: `add`, `sub`, `mul`,
+  `xor`, `and`, `or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`,
+  `gt`, `concat`); G12 recognizes any other identifier as a verb call
+  (resolved against the implementation’s declared verb set per ADR-024’s
+  `verb!` macro). The macro’s identifier-resolution order is: (1)
+  reserved macro-vocabulary identifiers — G13–G19’s `parallel`,
   `fold_n`, `tree_fold`, `first_admit`, `partition_product`,
-  `partition_coproduct`, `hash`); (2) ten `PrimitiveOp` identifiers
-  (G3); (3) verbs from the declaring implementation’s `verb!`-emitted
-  set; (4) verbs imported via `use_verbs!` (per ADR-024). An identifier
-  matching none of these is a closure violation.
+  `partition_coproduct`, `hash`, plus the named grammar forms whose
+  identifiers are reserved per ADR-022 D3 (`recurse` for G7, `unfold`
+  for G8, `lift` for G4, `project` for G5); (2) `PrimitiveOp`
+  identifiers per G3a (from the canonical catalog at the snapshot); (3)
+  axis-trait method identifiers from the model’s declared AxisTuple per
+  ADR-030 (resolved against the trait methods declared by each axis in
+  the tuple, with `(axis_index, kernel_id)` determined by tuple position
+  and `KERNEL_<NAME>` const respectively); (4) verbs from the declaring
+  implementation’s `verb!`-emitted set; (5) verbs imported via
+  `use_verbs!` (per ADR-024). An identifier matching none of these is a
+  closure violation. Binary-operator forms per G3b are recognized at
+  expression syntax level before identifier resolution and don’t
+  participate in the resolution order.
 
 - G13 — `parallel_compose`. Recognized through the macro-vocabulary
   identifier `parallel`: `parallel(f, g)` produces the parallel-composed
@@ -2426,7 +2482,16 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   `<domain_type>` is a HostBounds-derivable finite ring expressed at the
   type level. The macro emits the structural declaration; the
   implementation’s runtime evaluates it at runtime. `first_admit` is a
-  reserved macro-vocabulary identifier.
+  reserved macro-vocabulary identifier. Per ADR-032, the SDK proc-macro
+  reads \<DomainTy as ConstrainedTypeShape\>::CYCLE_SIZE at expansion
+  time and emits it as the `Term::Literal` measure value at the smallest
+  `WittLevel` that fits the cardinality (per the wiki’s existing G1
+  commitment that admits any integer literal parseable as `u64`). The
+  structural declaration’s measure IS the domain’s cardinality; the
+  implementation-runtime override per the three-way responsibility split
+  sanctions runtime **strategy** selection (sequential, parallel,
+  cancellation policy), not structural-correctness gaps in the macro’s
+  emission.
 
 - G17 — `partition_product` (type-level). Recognized in `type Input` and
   `type Output` positions (and recursively in their operands) as
@@ -2812,12 +2877,21 @@ value payload (per ADR-028). The per-variant rules:
 
 - `Term::Application { operator, args }` — evaluate each arg in `args`
   (recursive fold); apply `operator` (a `PrimitiveOp` discriminant) to
-  the args' results per the operator’s algebraic rule (`Add` for
-  arithmetic addition mod 2^level, `Sub` for subtraction, `Mul` for
-  multiplication, `Xor` for bitwise xor, `And` / `Or` for bitwise
-  conjunction/disjunction, `Neg` for two’s-complement negation, `Bnot`
-  for bitwise complement, `Succ` for successor, `Pred` for predecessor);
-  emit the result at the operator’s output Witt level.
+  the args' results per the operator’s algebraic rule per the canonical
+  `PrimitiveOp` catalog at any committed snapshot. Foundation 0.3.6’s
+  catalog: `Add` for arithmetic addition mod 2^level; `Sub` for
+  subtraction; `Mul` for multiplication; `Xor` for bitwise xor;
+  `And`/`Or` for bitwise conjunction/disjunction; `Neg` for
+  two’s-complement negation; `Bnot` for bitwise complement; `Succ` for
+  successor; `Pred` for predecessor; `Le`/`Lt`/`Ge`/`Gt` for byte-level
+  lexicographic comparison emitting `Literal(1)` on true, `Literal(0)`
+  on false (operands compared as big-endian unsigned byte sequences);
+  `Concat` for byte-sequence concatenation, result length equals sum of
+  operand lengths bounded by `TERM_VALUE_MAX_BYTES`. Emit the result at
+  the operator’s output Witt level (or, for `Concat`, at the
+  byte-sequence representation whose length is the operands' summed
+  length, with the catamorphism’s TermValue capacity per ADR-028
+  carrying the bytes).
 
 - `Term::Lift { operand_index, target }` — evaluate operand (recursive
   fold); apply the canonical injection from operand’s Witt level to
@@ -2881,6 +2955,18 @@ value payload (per ADR-028). The per-variant rules:
   macro from the closure-body axis-trait method call form (per ADR-026
   G19).
 
+- `Term::ProjectField { source_index, byte_offset, byte_length }` —
+  evaluate the source term identified by `source_index` (recursive fold)
+  producing a TermValue; emit the byte slice
+  `[byte_offset .. byte_offset + byte_length]` from the source’s
+  evaluation result as the variant’s carrier value.
+  `byte_offset + byte_length` must be ≤ the source’s byte length; this
+  is verified at proc-macro expansion time from the receiver shape’s
+  structural metadata, so well-formed Term trees never exhibit
+  out-of-bounds slicing at evaluation time. The variant is emitted by
+  the `prism_model!` and `verb!` macros from the closure-body
+  field-access form (per ADR-022 D3 G20 + ADR-033).
+
 The fold’s result type is the Output shape’s bytes — the catamorphism’s
 terminal value. Foundation populates the bytes into the Grounded’s value
 payload (per ADR-028) before returning.
@@ -2923,15 +3009,16 @@ through `Term::AxisInvocation` rather than through a direct
 `PrimitiveOp` composition. The variant is emitted by the `prism_model!`
 macro from the closure-body axis-trait method call form (per ADR-026
 G19); the variant is part of the substrate’s `Term` enum (the tenth
-variant), and ADR-013’s substrate-amendment-via-foundation rule covers
-the variant’s addition. The axis-realization is first-class at the
-catamorphism level: foundation’s catamorphism is parametric in
-`(H, B, A: AxisTuple)` per ADR-019 + ADR-030, and axis impls are part of
-the carrier the catamorphism evaluates against through the AxisTuple’s
-dispatch surface. ADR-024’s Layer 3 verb-closure pattern admits
-substitution-axis-realized verbs explicitly (the verb’s body is closed
-under the axis impl’s contract, which is itself foundation-vetted
-through the `axis!` macro’s closure check).
+variant; `Term::ProjectField` per ADR-033 is the eleventh), and
+ADR-013’s substrate-amendment-via-foundation rule covers the variant’s
+addition. The axis-realization is first-class at the catamorphism level:
+foundation’s catamorphism is parametric in `(H, B, A: AxisTuple)` per
+ADR-019 + ADR-030, and axis impls are part of the carrier the
+catamorphism evaluates against through the AxisTuple’s dispatch surface.
+ADR-024’s Layer 3 verb-closure pattern admits substitution-axis-realized
+verbs explicitly (the verb’s body is closed under the axis impl’s
+contract, which is itself foundation-vetted through the `axis!` macro’s
+closure check).
 
 **Consequences**: `pipeline::run` becomes the catamorphism in fact, not
 just in name. Input bindings flow in; the Term tree’s structural fold
@@ -3595,3 +3682,424 @@ mirror the cycles through verbs that ADR-024’s acyclicity check
 rejects); it enables consistent versioning (a sub-crate’s release
 coordinates with the layers below); it makes the ecosystem reasoning
 tractable.
+
+## ADR-032 — `CYCLE_SIZE` associated const on `ConstrainedTypeShape`: compile-time domain-cardinality introspection for `first_admit`
+
+**Status**: Accepted.
+
+**Context**: ADR-026 G16 specifies
+`first_admit(<domain_type>, |idx| <predicate_body>)` as a prism-layer
+operator that performs first-admission search over a parametric finite
+ring. The macro lowers `first_admit` to a structural declaration:
+`Term::Recurse { measure_index, base_index, step_index }` where the
+measure is a `Term::Literal` carrying the domain’s cardinality (the
+ring’s cycle size). For `WittLevel::W8`, the cardinality is `2^8 = 256`;
+for `WittLevel::W32`, the cardinality is `2^32 = 4294967296`; for
+product or coproduct domains, the cardinality is derivable from the
+constituent shapes' cardinalities.
+
+The SDK’s `prism_model!` and `verb!` proc-macros emit the lowered Term
+arena at proc-macro expansion time. To emit the correct measure literal
+for any declared domain, the proc-macro must determine the domain’s
+cardinality at expansion time — but `ConstrainedTypeShape` (per
+ADR-017 + ADR-022 D4) currently exposes only `IRI`, `SITE_COUNT`, and
+`CONSTRAINTS` as associated constants. Cardinality is implicitly defined
+by the shape’s `(SITE_COUNT, CONSTRAINTS)` pair (a Witt-level shape with
+`SITE_COUNT = N` and empty CONSTRAINTS has cardinality `2^N`; a product
+shape’s cardinality is the product of factors' cardinalities), but the
+implicit derivation isn’t compile-time-introspectable from a generic
+Rust trait method without a stored associated const.
+
+Without a compile-time-introspectable cardinality surface, the SDK
+proc-macro must either hardcode a placeholder (the current SDK 0.3.6
+emits `Literal(256)` — the W8 ceiling — regardless of declared domain)
+or defer cardinality resolution to runtime (which conflicts with the
+framework’s "compile-time everything" commitment per Section 4 + ADR-022
+D2 + ADR-024). The placeholder shape is acknowledged in the SDK source
+(`codegen/src/sdk_macros.rs:2301-2307`): "the macro doesn’t introspect
+\<DomainTy as ConstrainedTypeShape\> at proc-macro time, so we encode
+256 as the ceiling and let implementations override per ADR-024." The
+implementation-runtime override is sanctioned by ADR-026 G16’s three-way
+responsibility split, but the architectural shape — the structural
+declaration’s measure literal IS the domain’s cardinality — is
+undermined when the macro can’t emit the correct value.
+
+**Decision**: `ConstrainedTypeShape` extends with an associated const
+`CYCLE_SIZE: u64` that every conforming impl declares. The associated
+const’s value is the cardinality of the shape’s value-set: the number of
+distinct byte-sequences the shape admits per its
+`(SITE_COUNT, CONSTRAINTS)` declaration.
+
+``` rust
+pub trait ConstrainedTypeShape: __sdk_seal::Sealed {
+    const IRI: &'static str;
+    const SITE_COUNT: usize;
+    const CONSTRAINTS: &'static [ConstraintRef];
+    const CYCLE_SIZE: u64;
+}
+```
+
+**Cardinality derivation per shape kind**:
+
+- **Witt-level shape** (e.g., `W8`, `W16`, `W32`):
+  `CYCLE_SIZE = 2^WITT_LEVEL_BITS`. For `W8`, `CYCLE_SIZE = 256`; for
+  `W16`, `CYCLE_SIZE = 65536`; for `W32`, `CYCLE_SIZE = 4294967296`.
+  Foundation primitive declarations (and \`prism::std_types’s primitive
+  types per AGENTS.md §11) emit the correct const directly.
+
+- **Product shape** (declared via `partition_product!` per ADR-026 G17):
+  `CYCLE_SIZE = product of factors' CYCLE_SIZEs`, saturating at
+  `u64::MAX` if the product overflows. The macro emits the
+  multiplication at expansion time using a foundation-provided const-fn
+  helper that performs the saturating-multiply.
+
+- **Coproduct shape** (declared via `partition_coproduct!` per ADR-026
+  G18): `CYCLE_SIZE = sum of variants' CYCLE_SIZEs + 1` for the
+  discriminator, saturating at `u64::MAX`. The macro emits the
+  saturating-sum at expansion time.
+
+- **Custom output shape** (declared via `output_shape!` per ADR-027):
+  the application declares `CYCLE_SIZE` explicitly as part of the macro
+  invocation, with foundation validating that the declared value is
+  consistent with the shape’s `(SITE_COUNT, CONSTRAINTS)` declaration.
+  For shapes whose CONSTRAINTS strictly reduce the value-set (e.g.,
+  comparison-bounded ranges), the application’s declared `CYCLE_SIZE` is
+  the post-constraint cardinality.
+
+- **Foundation-sanctioned identity shape** (`ConstrainedTypeInput`):
+  `CYCLE_SIZE = 1` (the empty shape admits exactly one byte-sequence —
+  the empty one).
+
+**Type bound for the `u64` width**. The `CYCLE_SIZE` const is
+`u64`-typed (saturating semantics for shapes whose true cardinality
+exceeds `2^64`). For the universal-model-compiler scope, `u64` is
+sufficient: cardinalities exceeding `2^64` require
+structurally-different evaluation strategies (the catamorphism’s
+`Term::Recurse` evaluator iterates `CYCLE_SIZE` times, which is
+impractical above `~2^32` for any wall-clock-bounded execution, and the
+implementation-runtime override per ADR-026 G16 carries non-exhaustive
+search strategies for large domains). The architectural commitment is to
+the introspectable surface; specific `u64` interpretation is a
+foundation-parameter decision.
+
+**SDK proc-macro consumption**. The `prism_model!` and `verb!` macros'
+`first_admit` lowering reads \<DomainTy as
+ConstrainedTypeShape\>::CYCLE_SIZE at proc-macro expansion time and
+emits it as the `Term::Literal` measure value. The SDK 0.3.6 placeholder
+(`Literal(256)` regardless of domain) is replaced with the introspected
+value. The proc-macro emits
+`Term::Literal { value: CYCLE_SIZE, level: <smallest WittLevel that fits> }`
+— for `CYCLE_SIZE` values in `[0, 2^8)` at W8, in `[2^8, 2^16)` at W16,
+in `[2^16, 2^32)` at W32, and otherwise at W64. ADR-022 D3 G1 already
+commits Term::Literal to admit any integer literal parseable as `u64`,
+so `CYCLE_SIZE: u64` values flow through Term::Literal without
+saturation; foundation’s Term::Literal value-field width follows G1’s
+existing commitment.
+
+**Consequences**: The SDK proc-macro emits the correct measure literal
+for `first_admit` against any declared domain. ADR-026 G16’s
+structural-declaration commitment is realized at proc-macro time without
+the implementation-runtime override carrying the cardinality.
+prism-btc’s `nonce_fiber_traversal` verb body declares
+`first_admit(WittLevel::W32, |nonce| …​)`; SDK reads
+`WittLevel::W32::CYCLE_SIZE = 4294967296`; the emitted Term arena’s
+measure is `Term::Literal { value: 4294967296, level: WittLevel::W64 }`.
+Foundation’s catamorphism `evaluate_term_tree` iterates the recursion
+`CYCLE_SIZE` times per the recursive fold-rule (ADR-029); the
+implementation-runtime override per ADR-026 G16’s three-way split
+becomes optional rather than load-bearing for structural correctness.
+
+ADR-013’s substrate-amendment-via-foundation rule (TR-08) covers the
+trait extension. Foundation extends `ConstrainedTypeShape` with the new
+associated const; existing impls extend (the foundation primitives,
+`` prism::std_types’s primitive types, the SDK shape macros' emissions); applications consuming foundation update transparently because the const is foundation-emitted via the macros that already produce their `ConstrainedTypeShape ``
+impls.
+
+**Rejected alternative 1**: Have the proc-macro derive `CYCLE_SIZE` from
+`(SITE_COUNT, CONSTRAINTS)` at expansion time without a stored
+associated const. Rejected — `CONSTRAINTS` can include arbitrary
+`ConstraintRef` variants whose cardinality impact is non-trivial to
+evaluate at proc-macro time; the cleanest derivation is the
+shape-declaration site (where the shape’s structure is known) emitting
+`CYCLE_SIZE` directly. The stored-const form keeps proc-macro-time logic
+minimal.
+
+**Rejected alternative 2**: Keep the placeholder `Literal(256)` and rely
+on the implementation-runtime override per ADR-026 G16 indefinitely.
+Rejected — the architectural shape (the structural declaration’s measure
+IS the cardinality) is undermined when the macro emits a placeholder.
+ADR-026 G16’s three-way split sanctions implementation overrides for
+**runtime strategy** (sequential vs parallel, cancellation policy,
+cost-budget enforcement), not for **structural-correctness gaps** in the
+macro’s emission. Closing the introspection gap is a separate concern
+from the runtime override.
+
+**Rejected alternative 3**: Introduce a parallel `DomainShape` trait
+with `CYCLE_SIZE` as the only member, leaving `ConstrainedTypeShape`
+unchanged. Rejected — bifurcates the trait family (every conforming type
+would need to impl both); duplicates the sealed-trait mechanism; the
+architectural concern is "what’s the shape’s cardinality" which is
+structurally part of the shape’s content, not a separate contract.
+
+**Rejected alternative 4**: Use a runtime-introspectable mechanism (a
+foundation-provided fn taking `&dyn ConstrainedTypeShape` and returning
+cardinality). Rejected — runtime introspection conflicts with the
+"compile-time everything" commitment; the SDK proc-macro can’t consume
+runtime-only surfaces; the Term arena emission must be const-evaluable
+per ADR-024’s verb-inlining commitment.
+
+## ADR-033 — Field-access projection (G20) for product-of-shapes inputs: `Term::ProjectField` and the closure-body destructor surface
+
+**Status**: Accepted.
+
+**Context**: ADR-022 D3’s closure-body grammar (G1-G11) specifies the
+substrate-level forms for route bodies. ADR-026 extends with G12-G19
+covering prism operators including `partition_product!` (G17) and
+`partition_coproduct!` (G18) for type-level shape composition.
+
+The grammar admits structured **types** at the route boundary — an
+`Input` shape can be `partition_product!(A, B)` or
+`partition_coproduct!(A, B)` per ADR-022 D4 — but doesn’t admit
+structured **access** in the route body. A model declaring
+`Input = partition_product!(Prefix, Nonce)` can reference `input` as a
+whole (G2 lowers to `Term::Variable { name_index: 0 }`) but has no
+syntactic form for "the prefix component of the input" or "the nonce
+component of the input."
+
+The closure-body grammar’s existing forms cover scalar inputs (a single
+Witt-level value flowing through the route) and tuple-literal
+**construction** (G11, building a tuple from existing terms). Neither
+covers product-shape **destruction** (extracting components of a
+structured input). For application authors writing routes whose Input
+has multiple semantically-distinct components, the route body has no way
+to access the components separately through the typed-iso surface; the
+implementation runtime extracts components per the application’s
+wire-format knowledge, with the typed-iso surface treating the input as
+an opaque byte sequence.
+
+prism-btc’s `nonce_fiber_traversal` verb is the field example. The verb
+body wants to express:
+
+``` rust
+first_admit(WittLevel::W32, |nonce| {
+    hash(concat(input.prefix, nonce)) <= input.target
+})
+```
+
+with `input` being a product shape
+`partition_product!(Prefix76, Target32)`. SDK 0.3.6 has no recognition
+for `input.prefix` or `input.target` syntax; the verb’s body uses
+`input` as an opaque byte-shape token in two semantically-distinct
+positions (lines 102-104 of `crates/prism-btc/src/verbs.rs` at HEAD
+`b233785`):
+
+``` rust
+first_admit(uor_foundation::WittLevel::W32, |nonce| {
+    hash(concat(input, nonce)) <= input
+})
+```
+
+The runtime layout (prism-btc’s `MiningInput` carrying both prefix and
+target in its `IntoBindingValue` byte serialization) carries the
+destructuring semantics outside the typed-iso surface.
+
+**Decision**: ADR-022 D3’s closure-body grammar extends with G20:
+field-access projection on product-of-shapes inputs. The grammar form
+recognizes `<expr>.<name>` and `<expr>.<index>` in closure bodies when
+`<expr>` has a statically-inferable shape that is a `partition_product`
+(or a chain of such projections — `input.outer.inner`). The macro lowers
+the form to a new Term variant
+`Term::ProjectField { source_index, byte_offset, byte_length }` whose
+fold-rule slices the field’s bytes from the source’s evaluation result.
+The proc-macro computes `byte_offset` and `byte_length` at expansion
+time from the receiver shape’s structural metadata; the catamorphism’s
+runtime fold-rule is pure byte-slicing with no shape-metadata lookup.
+The Term enum extends from ten variants to eleven per ADR-013’s
+substrate-amendment-via-foundation rule.
+
+**Grammar form G20**. The closure-body grammar admits:
+
+``` rust
+// Numeric field access (positional, parallel to Rust tuple destructuring):
+input.0   // first component of input's product shape
+input.1   // second component
+// ... up to (factor_count - 1)
+
+// Named field access (when the product shape is declared with named fields):
+input.prefix   // named field "prefix"
+input.target   // named field "target"
+
+// Chained field access (for nested products):
+input.outer.inner
+```
+
+The macro’s recognition rule: when the closure-body parser encounters a
+`.field` access expression, it infers the receiver expression’s shape
+(via the binding scope, the route’s declared Input shape, or the
+inferred shape of an enclosing expression), verifies the shape is a
+`partition_product`, looks up the field by name or index in the shape’s
+structural metadata, computes the field’s byte offset and byte length,
+and emits `Term::ProjectField` with `source_index` set to the receiver’s
+Term arena index and `byte_offset` / `byte_length` set to the computed
+values.
+
+Named-field resolution requires the product shape to declare field
+names. The `partition_product!` macro extends to admit a named-tuple
+form:
+
+``` rust
+partition_product!(MiningInputShape, prefix: Prefix76, target: Target32);
+```
+
+emitting a `ConstrainedTypeShape` whose structural metadata includes the
+field names. Positional-form
+`partition_product!(MiningInputShape, Prefix76, Target32)` emits
+anonymous fields accessible only by index (`input.0`, `input.1`).
+
+**Named-field metadata mechanism**. The named-tuple `partition_product!`
+macro emits, in addition to the standard `ConstrainedTypeShape` impl, a
+`pub const FIELDS: &'static [(&'static str, u32, u32)]` const where each
+tuple is `(field_name, byte_offset, byte_length)`. The proc-macro reads
+this const at expansion time when resolving named-field access
+(`input.<name>`) — looking up the name in the const and emitting the
+corresponding `byte_offset` and `byte_length` in the
+`Term::ProjectField` variant. Positional-field access (`input.<index>`)
+uses byte-offset and byte-length values derivable from the shape’s
+factor sequence: byte_offset for index `i` is the sum of \<FactorTy_j as
+IntoBindingValue\>::MAX_BYTES for `j ∈ [0, i)`; byte_length is
+\<FactorTy_i as IntoBindingValue\>::MAX_BYTES. Both forms produce
+identical Term::ProjectField emissions when applied to the same field;
+the surface form is the application author’s choice.
+
+**Chained access lowering**. `input.outer.inner` lowers to a chain of
+`Term::ProjectField` invocations: `input.outer` emits a `ProjectField`
+whose `source_index` references the `Term::Variable { name_index: 0 }`
+for the route input and whose `byte_offset` / `byte_length` are computed
+from `` input’s shape; the second `.inner `` emits another
+`ProjectField` whose `source_index` references the prior
+`` ProjectField’s arena position and whose `byte_offset `` /
+`byte_length` are computed from the receiver’s (Outer’s) shape per the
+same FIELDS-or-positional rules. Each `.field` access in the chain emits
+exactly one `Term::ProjectField`; the catamorphism evaluates them
+sequentially, with each fold-rule slicing from the prior result.
+
+**Term variant `Term::ProjectField`**. The eleventh Term variant:
+
+``` rust
+pub enum Term {
+    // ... existing 10 variants per ADR-029
+    ProjectField {
+        source_index: u32,    // Term arena index of the source expression (Variable, Application, or another ProjectField)
+        byte_offset: u32,     // proc-macro-computed byte offset within the source value's evaluation result
+        byte_length: u32,     // proc-macro-computed byte length of the projected field
+    },
+}
+```
+
+**Per-variant fold-rule (extending ADR-029)**:
+
+    Term::ProjectField { source_index, byte_offset, byte_length } —
+      evaluate the source term identified by `source_index` (recursive
+      fold) producing a TermValue; emit the byte slice
+      [byte_offset .. byte_offset + byte_length] from the source's
+      evaluation result as the variant's carrier value. byte_offset +
+      byte_length must be ≤ the source's byte length; this is verified
+      at proc-macro expansion time from the receiver shape's structural
+      metadata, so well-formed Term trees never exhibit out-of-bounds
+      slicing at evaluation time.
+
+**Catamorphism’s TermValue capacity for projections**. The carrier
+value’s byte length is the projected field’s byte count, which is
+bounded by the source value’s byte length (a Term arena value, not
+necessarily a binding — could be a route input via `Term::Variable`, a
+let-binding’s RHS evaluation, or another `Term::ProjectField`). The
+source value’s byte length is bounded by the TermValue capacity
+foundation 0.3.4 raised to 4096 bytes (per ADR-028’s reconciliation);
+the projected field’s bytes are necessarily ≤ the source’s byte length.
+No new TermValue ceiling is required.
+
+**Closure check at `prism_model!` / `verb!` invocation**. Field-access
+projections are validated at proc-macro expansion time:
+
+- The receiver expression’s shape must be statically inferable at
+  proc-macro expansion time (via the binding scope, the route’s declared
+  Input shape, or the inferred shape of an enclosing expression for
+  chained access).
+
+- The receiver’s inferred shape must be a `partition_product` (or a
+  chain of products for nested access via a chained `.field`
+  expression).
+
+- The field name (for named access) must exist in the shape’s `FIELDS`
+  const; the field index (for positional access) must be in
+  `[0, factor_count)` where `factor_count` is the product shape’s factor
+  count.
+
+- Field-access on coproduct shapes is NOT admitted (coproduct
+  destructuring goes through `Term::Match` per G6 — pattern matching on
+  the discriminator); projection on a coproduct emits a
+  closure-violation error.
+
+**Consequences**: The closure-body grammar admits structured-input
+destructuring without leaving the typed-iso surface. Routes whose Input
+has multiple semantically-distinct components express the components'
+use directly in prism vocabulary. The implementation runtime no longer
+needs to carry wire-format knowledge for product-shape inputs — the
+foundation catamorphism evaluates the field-access projections through
+\`Term::ProjectField’s fold-rule.
+
+Combined with ADR-032’s CYCLE_SIZE introspection (so the SDK emits the
+W32 cardinality as the measure literal) and foundation 0.3.5+'s
+recursive Term::Recurse evaluator (per ADR-029), the entire mining
+inference flows through
+`` pipeline::run_route’s catamorphism. prism-btc’s `traverse_sequential ``
+and `traverse_parallel` retire — the typed-iso surface carries the
+inference end-to-end.
+
+The eleven-variant Term enum (the original ten plus `ProjectField`)
+keeps the per-variant fold-rule pattern intact; ADR-029’s catamorphism
+uniqueness property (per ADR-019) is preserved for all eleven variants.
+The grammar’s identifier-resolution order extends with field-access
+expressions: the receiver expression’s shape-inference check (per the
+closure check above) happens before the existing G3-vs-G12
+disambiguation per ADR-026.
+
+ADR-013’s substrate-amendment-via-foundation rule (TR-08) covers the
+Term enum’s eleven-variant extension. Foundation extends the enum, the
+wire format (per the trace replay format) bumps the format-version
+constant. Existing models declaring scalar inputs (no product shapes, no
+field-access in route bodies) are unaffected — the new variant is
+reachable only through the new grammar form.
+
+**Rejected alternative 1**: Generalize `Term::Project` (currently for
+Witt-level projection) to also handle byte-slice projection from product
+shapes. Rejected — overloads two semantically-distinct projection
+operations into one Term variant. The fold-rule would branch on the
+operand’s shape kind (Witt-level scalar vs product), which conflates two
+architectural concerns and complicates per-variant reasoning.
+
+**Rejected alternative 2**: Express field-access projection through
+`Term::Match` patterns with destructuring. Rejected — `Term::Match` (per
+ADR-022 D3 G6) is for coproduct destructuring (matching on a
+discriminator); product destructuring is structurally a different
+operation (always-emits one component, vs match-emits one of N
+variants). Conflating them complicates G6’s semantic shape and breaks
+the existing match-arm exhaustiveness check.
+
+**Rejected alternative 3**: Carry field-access through
+`Term::Application` with a `PrimitiveOp::ProjectField` discriminant.
+Rejected — projection isn’t a binary arithmetic operation; the `args`
+slice convention for `Term::Application` doesn’t fit the
+`(source_index, byte_offset, byte_length)` operand structure naturally
+(Term::Application’s args are themselves Term arena indices to other
+terms, whereas byte_offset and byte_length are scalar bytespans, not
+term references); the fold-rule for primitives is shape-uniform whereas
+projection’s fold-rule is byte-slicing on a dynamically-sized source
+value.
+
+**Rejected alternative 4**: Keep field-access outside the closure-body
+grammar; require applications to declare each component as a separate
+route input. Rejected — breaks the typed-iso surface’s
+input-as-single-shape commitment per ADR-022 D4; structured types
+(products and coproducts) lose their architectural role; cross-component
+composition becomes externally-managed.
