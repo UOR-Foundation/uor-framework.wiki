@@ -87,15 +87,23 @@ alt="Scenario 1: Principal Data Path Execution" />
     `name_index` (`name_index = 0` resolves to the route input value
     serialized via `IntoBindingValue` per ADR-023; other indices resolve
     to `let`-introduced bindings); `Term::Application` applies a
-    `PrimitiveOp` to the recursively-folded args; `Term::Lift`/`Project`
-    perform Witt-level transitions; `Term::Match` dispatches on the
-    scrutinee against the arm patterns; `Term::Recurse` performs
-    well-founded recursion guarded by the descent measure;
-    `Term::Unfold` performs the coalgebraic step; `Term::Try` propagates
-    failures through the outer Result or routes them through a handler;
-    `Term::HasherProjection` (the substitution-axis-realized verb form
-    per ADR-026 G19) delegates to the application’s selected `Hasher`
-    impl. The catamorphism produces output bytes, populated into the
+    `PrimitiveOp` to the recursively-folded args (per the canonical
+    catalog at the snapshot per ADR-013/TR-08, including byte-level
+    comparison and concatenation per the foundation 0.3.5+ catalog);
+    `Term::Lift`/`Project` perform Witt-level transitions; `Term::Match`
+    dispatches on the scrutinee against the arm patterns;
+    `Term::Recurse` performs well-founded recursion guarded by the
+    descent measure; `Term::Unfold` performs the coalgebraic step;
+    `Term::Try` propagates failures through the outer Result or routes
+    them through a handler; `Term::AxisInvocation` (the
+    substitution-axis-realized verb form per ADR-026 G19, generalized
+    per ADR-030) dispatches through the application’s `AxisTuple`
+    selection to the right axis impl’s kernel (for `HashAxis`, the
+    prism-crypto-declared axis per ADR-031, this delegates to the
+    application’s selected hash impl); `Term::ProjectField` (per
+    ADR-033) slices a byte range from a recursively-folded source value
+    to extract a product-shape field. The catamorphism produces output
+    bytes, populated into the
     `` Grounded’s value payload (per ADR-028, accessible via `output_bytes() ``).
     The stage produces a `Grounded<Output>` (carrying both the metadata
     fingerprint and the value payload) and a `Trace` simultaneously,
@@ -103,14 +111,17 @@ alt="Scenario 1: Principal Data Path Execution" />
     TC-05) holds by construction. `Validated`, `Grounded`, and
     `Certified` are constructed by \`prism’s seal regime.
 
-9.  The `Hasher` impl is invoked exactly once during the pipeline
-    execution, at the certificate emission stage, to compute the
-    `ContentFingerprint` carried by the `GroundingCertificate`. (Note:
-    `Term::HasherProjection` evaluations are part of the catamorphism’s
-    structural fold and are distinct from the certificate-emission
-    `Hasher` invocation; route bodies that include `hash(input)` calls
-    invoke the `Hasher` impl per `HasherProjection` evaluation in
-    addition to the certificate-emission invocation.)
+9.  The `Hasher` impl (now declared as `HashAxis` by the prism-crypto
+    standard-library sub-crate per ADR-031, consumed through the
+    `AxisTuple` mechanism per ADR-030) is invoked exactly once during
+    the pipeline execution, at the certificate emission stage, to
+    compute the `ContentFingerprint` carried by the
+    `GroundingCertificate`. (Note: `Term::AxisInvocation` evaluations
+    are part of the catamorphism’s structural fold and are distinct from
+    the certificate-emission `Hasher` invocation; route bodies that
+    include `hash(input)` calls invoke the application’s chosen
+    `HashAxis` impl per `AxisInvocation` evaluation in addition to the
+    certificate-emission invocation.)
 
 10. The application receives `(Grounded<Output>, Trace)` and proceeds
     with its domain logic. The output value is read from the Grounded
@@ -137,16 +148,18 @@ This scenario satisfies the following normative properties:
   are resolved by the Rust toolchain at the application author’s compile
   time.
 
-- The `Hasher` is invoked exactly once at the certificate-emission stage
+- The `Hasher` (now `HashAxis` per ADR-031, consumed through `AxisTuple`
+  per ADR-030) is invoked exactly once at the certificate-emission stage
   to compute the `ContentFingerprint` carried by the
   `GroundingCertificate`. Routes whose closure body contains
-  `hash(input)` invocations emit `Term::HasherProjection` variants
-  (ADR-026 G19); these are evaluated by the catamorphism per ADR-029’s
-  fold-rule and constitute additional `Hasher` invocations **within**
-  the structural fold (the verb’s body lives in the substitution-axis
-  impl). The certificate-emission invocation remains exactly once;
-  `HasherProjection` invocations are domain-logic invocations the route
-  author requested explicitly.
+  `hash(input)` invocations emit `Term::AxisInvocation` variants
+  (ADR-026 G19, generalized per ADR-030); these are evaluated by the
+  catamorphism per ADR-029’s fold-rule and constitute additional axis
+  invocations **within** the structural fold (the verb’s body lives in
+  the application’s chosen axis impl within the AxisTuple). The
+  certificate-emission invocation remains exactly once; `AxisInvocation`
+  invocations are domain-logic invocations the route author requested
+  explicitly.
 
 - The `Trace` is constructed from the same intermediate values that
   produced the `Grounded<T>`. The trace is not a separate computation;

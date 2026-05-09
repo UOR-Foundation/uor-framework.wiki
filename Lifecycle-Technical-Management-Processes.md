@@ -42,7 +42,7 @@ The 15288 Configuration management process manages and controls system elements 
 
 - The wiki’s pinned external authorities: the arc42-generator submodule pin, the structurizr.war SHA-256 checksum, the cmark-gfm tag literal, the Ruby gem versions in `Gemfile.lock`, and the three transcribed-standard pin files (`tools/iso-19450-opl.ebnf`, `tools/iso-19450-opd-coherence.txt`, `tools/iso-15288-processes.txt`).
 
-- The application author’s selections of `HostTypes`, `HostBounds`, and `Hasher` (the substitution axes; section 2). These are application-level configuration, not Prism-level.
+- The application author’s selections of `HostTypes`, `HostBounds`, and the `AxisTuple` (the substitution axes; section 2 — the third position originally `Hasher` per ADR-007, generalized per ADR-030 to a tuple of axis trait selections including the prism-crypto-declared `HashAxis` per ADR-031). These are application-level configuration, not Prism-level.
 
 Updating any pin is a deliberate maintainer act performed by direct push, with the regenerated wiki output co-committed so the wiki’s rebuild from sources remains deterministic. The wiki’s validator scripts (under `scripts/` in the wiki repository) enforce the configuration: they confirm the architecture chapters' structural alignment with arc42, the conceptual model’s syntactic conformance to OPM, and the lifecycle chapters' coverage of the 15288 process catalog.
 

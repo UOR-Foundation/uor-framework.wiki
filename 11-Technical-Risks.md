@@ -46,10 +46,12 @@ drift.
 
 **Description**: Prism’s substitution axes are fixed at the application
 author’s compile time. An author cannot change the `HostTypes`,
-`HostBounds`, or `Hasher` selection at runtime; nor can they support
-multiple selections in a single executable without pre-compiling each
-variant separately. This is a direct consequence of constraint TC-01
-(zero-cost runtime) and ADR-007 (substitution-axis allocation).
+`HostBounds`, or `AxisTuple` selection (per ADR-030; the third position
+originally `Hasher` per ADR-007, generalized to a tuple of axis trait
+selections) at runtime; nor can they support multiple selections in a
+single executable without pre-compiling each variant separately. This is
+a direct consequence of constraint TC-01 (zero-cost runtime) and ADR-007
+(substitution-axis allocation).
 
 **Architectural impact**: An application that needs to operate against
 multiple substitution-axis configurations — for example, a service that
@@ -360,10 +362,16 @@ as their disambiguator.
 identifier-resolution order: (1) reserved macro-vocabulary identifiers
 (`parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`,
 `partition_coproduct`, `hash`, `recurse`, `unfold`, `lift`, `project`);
-(2) ten lowercase `PrimitiveOp` identifiers (`add`, `sub`, `mul`, `xor`,
-`and`, `or`, `neg`, `bnot`, `succ`, `pred`); (3) own-implementation
-verbs from `verb!`-emitted set; (4) imported verbs via `use_verbs!`. An
-identifier matching none is a closure violation.
+(2) lowercase `PrimitiveOp` identifiers from foundation’s canonical
+`PrimitiveOp` enum at any committed snapshot per ADR-022 D3 G3a
+(foundation 0.3.6: `add`, `sub`, `mul`, `xor`, `and`, `or`, `neg`,
+`bnot`, `succ`, `pred`, `le`, `lt`, `ge`, `gt`, `concat`); (3)
+axis-trait method identifiers from the model’s declared `AxisTuple` per
+ADR-030; (4) own-implementation verbs from `verb!`-emitted set; (5)
+imported verbs via `use_verbs!`. An identifier matching none is a
+closure violation. Binary-operator forms per ADR-022 D3 G3b (`+`, `-`,
+`*`, `^`, `&`, `|`, `⇐`, `<`, `>=`, `>`) are recognized at expression
+syntax level before identifier resolution.
 
 **Architectural impact**: An implementation that declares a `verb!`
 named `add` (the same identifier as the binary `PrimitiveOp::Add`)

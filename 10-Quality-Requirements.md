@@ -70,14 +70,16 @@ layer mediating any portion of it. Trait dispatches that appear in the
 Rust source are resolved monomorphically by the toolchain at compile
 time. The disassembled output of `` prism’s `pipeline::run `` contains
 direct calls into
-`` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages) and the author’s `Hasher ``
-implementation, with no virtual table dispatch, no string-keyed lookups,
-no runtime type inspection. The catamorphism’s per-variant fold-rules
-(ADR-029) are realized as monomorphic evaluations of `Term`-tree
-structure: each variant’s fold-rule resolves to direct
+`` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages) and the author’s chosen axis impls (per the AxisTuple selection — for hashing routes, the prism-crypto-declared `HashAxis ``
+impl per ADR-031), with no virtual table dispatch, no string-keyed
+lookups, no runtime type inspection. The catamorphism’s per-variant
+fold-rules (ADR-029) are realized as monomorphic evaluations of
+`Term`-tree structure: each variant’s fold-rule resolves to direct
 primitive-operation calls or to direct calls into the substitution-axis
-impls (`Hasher` for `Term::HasherProjection`); no runtime dispatch
-occurs in the catamorphism’s evaluation.
+impls (the AxisTuple’s static `dispatch(axis_index, kernel_id, &inputs)`
+per ADR-030 for `Term::AxisInvocation`; pure byte-slicing for
+`Term::ProjectField` per ADR-033); no runtime dispatch occurs in the
+catamorphism’s evaluation.
 
 **Response measure**: The executable’s runtime cost is bounded by: the
 cost of the author’s `Hasher` invocation at certificate emission (called

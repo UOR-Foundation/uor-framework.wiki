@@ -86,7 +86,7 @@ workspace "Prism" "Architecture specification of the Prism system" {
                     description "Pre-declared types built from uor-foundation's type-declaration vocabulary. Available to application authors as a starting point; expressible solely through the same vocabulary the author would use directly."
                 }
                 vocabularyReExportsComp = component "vocabulary re-exports" {
-                    description "Re-exports of uor-foundation's type-declaration vocabulary (ConstrainedTypeShape, Grounding, HostTypes, HostBounds, Hasher, the shape proc-macros, the four UOR-domain sealed type definitions Datum/Triad/Derivation/FreeRank, the wire-format types) so application authors import only prism."
+                    description "Re-exports of uor-foundation's type-declaration vocabulary (ConstrainedTypeShape with CYCLE_SIZE per ADR-032; Grounding; HostTypes; HostBounds; AxisExtension and AxisTuple per ADR-030 plus the axis! macro; the shape proc-macros; the four UOR-domain sealed type definitions Datum/Triad/Derivation/FreeRank; the wire-format types) plus the standard-library Layer-3 sub-crates' built-in axes (HashAxis from prism-crypto per ADR-031, etc.) so application authors import only prism."
                 }
 
                 pipelineComp -> sealRegimeComp "constructs via"
