@@ -569,7 +569,14 @@ The `PrimitiveOp` catalog has separately extended via TR-08 (foundation
 0.3.5 added `Le`, `Lt`, `Ge`, `Gt`, `Concat` to the canonical catalog);
 ADR-022 D3 G3, ADR-026 G12, and ADR-029’s Term::Application fold-rule
 reference the catalog as snapshot-specific rather than enumerating
-fixed-by-architecture.
+fixed-by-architecture. ADR-034 extends the `Term` enum with a twelfth
+variant `Term::FirstAdmit` (governed by TR-08) and extends
+`` Term::Recurse’s fold-rule with the iteration-counter binding via the foundation-fixed `RECURSE_IDX_NAME_INDEX ``
+(the data structure is unchanged; only ADR-029’s per-variant fold-rule
+extends). The catamorphism’s per-variant fold-rules cover the new
+variant per ADR-029; the closure discipline applies — `Term::FirstAdmit`
+is emitted only by the `prism_model!` / `verb!` macro recognition of
+ADR-026 G16’s `first_admit(<domain>, |<idx>| <predicate>)` form.
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
@@ -1020,17 +1027,18 @@ proc-macro `prism_model!` (per ADR-022 D3; emitted from
 author’s syntactic Route declaration; the macro emits both the
 type-level witness (which the application’s `Route` associated type
 aliases) and the value-level `TermArena` slice `pipeline::run` consumes.
-The witness’s nodes range over the full `Term` enum (the ten variants in
-`foundation::enforcement::Term`: nine from ADR-022 D3 — `Literal`,
+The witness’s nodes range over the full `Term` enum (the twelve variants
+in `foundation::enforcement::Term`: nine from ADR-022 D3 — `Literal`,
 `Variable`, `Application`, `Lift`, `Project`, `Match`, `Recurse`,
 `Unfold`, `Try` — plus `AxisInvocation` added in ADR-029 as
-`HasherProjection` and generalized per ADR-030); the value-level slice
-is the arena form `pipeline::run` traverses. The bound that any `Route`
-MUST satisfy is **closure under foundation vocabulary**, expressed at
-the type level by the `FoundationClosed` trait `prism` declares. The
-trait carries one method, `fn arena_slice() → &'static [Term]`, that
-returns the route’s term-tree slice (the value-level state the macro
-emits alongside the impl); `pipeline::run_route` reads
+`HasherProjection` and generalized per ADR-030, plus `ProjectField` per
+ADR-033, plus `FirstAdmit` per ADR-034); the value-level slice is the
+arena form `pipeline::run` traverses. The bound that any `Route` MUST
+satisfy is **closure under foundation vocabulary**, expressed at the
+type level by the `FoundationClosed` trait `prism` declares. The trait
+carries one method, `fn arena_slice() → &'static [Term]`, that returns
+the route’s term-tree slice (the value-level state the macro emits
+alongside the impl); `pipeline::run_route` reads
 `<M::Route as FoundationClosed>::arena_slice()` to populate the
 `` CompileUnit’s `root_term ``. The route-emitting macro emits an impl
 of `FoundationClosed` for the witness it generates if and only if every
@@ -1091,30 +1099,32 @@ trait surfaces the categorical structure as a Rust contract; the type
 system is what the developer writes against, and the architectural
 commitments hold by the trait’s enforcement. The trait is parameterized
 by the three substitution axes
-(`PrismModel<H: HostTypes, B: HostBounds, A: Hasher>`); the application
-author selects the axes at the `impl` site, and each `impl` is one
-member of the H-indexed family of carriers (ADR-019, **Consequences**;
-ADR-022, D4). The `FoundationClosed` marker uses the standard ecosystem
-seal idiom — a \#\[doc(hidden)\] pub mod \_\_sdk_seal { pub trait Sealed
-{} } in `prism` that the `prism_model!` proc-macro can name when
-emitting impls (ADR-022, D1). The catamorphism’s call-site is
-`prism::pipeline::run_route<H, B, A, Self>(input)`, which the `forward`
-body invokes after the macro emits it; the lower-level `pipeline::run`
-API remains for callers that construct the `CompileUnit` themselves
-(ADR-022, D5). The `Output` associated type is declared through the
-`output_shape!` SDK macro for shape-rich outputs (per ADR-027), with
-`ConstrainedTypeInput` retained as the foundation-sanctioned identity
-for models that declare no transformation. The returned
-`Grounded<Output>` carries the route’s evaluation result as a value
-payload accessible via `output_bytes()` (per ADR-028); the metadata
-fingerprint and unit_address remain as typed-iso path attestation. The
-route’s evaluation is the catamorphism’s structural fold per ADR-029,
-with per-variant fold-rules that turn input bindings into output bytes.
-Together, ADR-020 + ADR-022 + ADR-027 + ADR-028 + ADR-029 fully specify
-the typed-iso surface: the developer declares Input, Output, and Route;
-the macro emits the witness, the seal, and the impls; the catamorphism
-evaluates the route to produce the output value; the Grounded carries
-both the path attestation and the value.
+(`PrismModel<H: HostTypes, B: HostBounds, A: AxisTuple>` per ADR-030’s
+generalization of ADR-007’s third position from a single `Hasher`
+trait); the application author selects the axes at the `impl` site, and
+each `impl` is one member of the H-indexed family of carriers (ADR-019,
+**Consequences**; ADR-022, D4). The `FoundationClosed` marker uses the
+standard ecosystem seal idiom — a \#\[doc(hidden)\] pub mod \_\_sdk_seal
+{ pub trait Sealed {} } in `prism` that the `prism_model!` proc-macro
+can name when emitting impls (ADR-022, D1). The catamorphism’s call-site
+is `prism::pipeline::run_route<H, B, A, Self>(input)` (with
+`A: AxisTuple` per ADR-030), which the `forward` body invokes after the
+macro emits it; the lower-level `pipeline::run` API remains for callers
+that construct the `CompileUnit` themselves (ADR-022, D5). The `Output`
+associated type is declared through the `output_shape!` SDK macro for
+shape-rich outputs (per ADR-027), with `ConstrainedTypeInput` retained
+as the foundation-sanctioned identity for models that declare no
+transformation. The returned `Grounded<Output>` carries the route’s
+evaluation result as a value payload accessible via `output_bytes()`
+(per ADR-028); the metadata fingerprint and unit_address remain as
+typed-iso path attestation. The route’s evaluation is the catamorphism’s
+structural fold per ADR-029, with per-variant fold-rules that turn input
+bindings into output bytes. Together, ADR-020 + ADR-022 + ADR-027 +
+ADR-028 + ADR-029 fully specify the typed-iso surface: the developer
+declares Input, Output, and Route; the macro emits the witness, the
+seal, and the impls; the catamorphism evaluates the route to produce the
+output value; the Grounded carries both the path attestation and the
+value.
 
 A "compiled prism application is a monomorphism via the catamorphism
 induced by initiality of `Term`, with the trace as residue object
@@ -1509,20 +1519,27 @@ catamorphism reads to dispatch.
 
 **G7 — `Recurse` (well-founded recursion)**. Rust syntax: the
 macro-recognized form
-`recurse(<measure_expr>, <base_expr>, |<self_ident>| <step_expr>)` where
-`<measure_expr>` is the descent measure (a term evaluating to a
+`recurse(<measure_expr>, <base_expr>, |<self_ident>[, <idx_ident>]| <step_expr>)`
+where `<measure_expr>` is the descent measure (a term evaluating to a
 non-negative integer that decreases each step), `<base_expr>` is the
 base case (taken when the measure reaches zero), and `<step_expr>` is
 the recursive case with `<self_ident>` bound to the recursive-call
-placeholder. Emitted:
+placeholder and (optionally) `<idx_ident>` bound to the current
+iteration counter (the descending measure value at this step) per
+ADR-034. Emitted:
 `Term::Recurse { measure_index: <measure_term_idx>, base_index: <base_term_idx>, step_index: <step_term_idx> }`.
-The `<self_ident>` parameter is assigned a fresh `name_index`
-(next-available, per the binding-table convention); references to
-`<self_ident>` inside the step body emit
-`Term::Variable { name_index: <self_idx> }`, and foundation’s
-catamorphism interprets references to that variable index within an
+The SDK proc-macro lowers `<self_ident>` references inside the step body
+directly to
+`Term::Variable { name_index: RECURSE_PLACEHOLDER_NAME_INDEX }` and
+(when present) lowers `<idx_ident>` references directly to
+`Term::Variable { name_index: RECURSE_IDX_NAME_INDEX }` per ADR-034 —
+both foundation-fixed name indices are the SDK’s canonical lowering
+targets for these bindings, not fresh per-invocation indices.
+Foundation’s catamorphism resolves these Variable references within the
 enclosing
-`` Term::Recurse’s step subtree as the recursive call. `recurse `` is a
+`` Term::Recurse’s step subtree to the recursive call (binding `RECURSE_PLACEHOLDER_NAME_INDEX ``
+per ADR-029) and the current iteration counter (binding
+`RECURSE_IDX_NAME_INDEX` per ADR-034) respectively. `recurse` is a
 reserved macro-vocabulary identifier.
 
 **G8 — `Unfold` (anamorphism)**. Rust syntax:
@@ -1594,7 +1611,7 @@ with these names, and the macro consumes them as syntactic forms.
 by adding three associated types:
 
 ``` rust
-pub trait PrismModel<H: HostTypes, B: HostBounds, A: Hasher>
+pub trait PrismModel<H: HostTypes, B: HostBounds, A: AxisTuple>
 where Self: __sdk_seal::Sealed {
     type Input:  ConstrainedTypeShape + IntoBindingValue;
     type Output: ConstrainedTypeShape + GroundedShape + IntoBindingValue;
@@ -1605,19 +1622,26 @@ where Self: __sdk_seal::Sealed {
 
 ``` rust
 // `ConstrainedTypeShape` (declared elsewhere) carries `CYCLE_SIZE: u64`
-// per ADR-032, used by the SDK proc-macro for `first_admit`'s measure
-// literal per ADR-026 G16.
+// per ADR-032, used by the SDK proc-macro for `first_admit`'s domain
+// cardinality emission per ADR-026 G16. Foundation defines fixed name
+// indices `RECURSE_PLACEHOLDER_NAME_INDEX`, `RECURSE_IDX_NAME_INDEX`
+// (per ADR-034), `UNFOLD_PLACEHOLDER_NAME_INDEX`, and
+// `FIRST_ADMIT_IDX_NAME_INDEX` (per ADR-034) for binding the iteration
+// and recursion placeholders the catamorphism's per-variant fold-rules
+// resolve at evaluation time.
 ```
 
 The model author selects the axes at the `impl` site:
-`impl PrismModel<DefaultHostTypes, MyHostBounds, Sha256dHasher> for MyModel { … }`.
-The trait itself stays at three associated types (Input, Output, Route),
-preserving ADR-020’s contract surface. The axis-as-trait-parameter form
-expresses the H-indexed family (ADR-019, **Consequences**) directly:
-each `impl` block names the family member. An application that uses two
-distinct axis selections has two `impl PrismModel<…> for MyModel` blocks
-(one per selection); each is a distinct member of the indexed family and
-produces its own monomorphized `forward`.
+`impl PrismModel<DefaultHostTypes, MyHostBounds, (Sha256dHasher,)> for MyModel { … }`
+— the third position is now an `AxisTuple` per ADR-030, with single-axis
+selections written as a 1-tuple. The trait itself stays at three
+associated types (Input, Output, Route), preserving ADR-020’s contract
+surface. The axis-as-trait-parameter form expresses the H-indexed family
+(ADR-019, **Consequences**) directly: each `impl` block names the family
+member. An application that uses two distinct axis selections has two
+`impl PrismModel<…> for MyModel` blocks (one per selection); each is a
+distinct member of the indexed family and produces its own monomorphized
+`forward`.
 
 The axis-as-trait-parameter form was chosen over the alternatives:
 adding three more associated types (would inflate the trait’s surface to
@@ -1634,7 +1658,7 @@ internally:
 
 ``` rust
 pub fn run_route<H, B, A, M>(input: M::Input) -> Result<Grounded<M::Output>, PipelineFailure>
-where H: HostTypes, B: HostBounds, A: Hasher,
+where H: HostTypes, B: HostBounds, A: AxisTuple,
       M: PrismModel<H, B, A>,
       <M as PrismModel<H, B, A>>::Route: AsRef<&'static TermArena>;
 ```
@@ -1705,8 +1729,9 @@ impls look like, what the catamorphism’s entry point is, how the closure
 check is enforced at compile time, and how the catamorphism reads the
 route’s term tree at runtime.
 
-The `[H: HostTypes, B: HostBounds, A: Hasher]` parameterization on the
-trait makes the H-indexed family (ADR-019) a literal feature of the type
+The `[H: HostTypes, B: HostBounds, A: AxisTuple]` parameterization on
+the trait (per ADR-030’s generalization of ADR-007’s third position)
+makes the H-indexed family (ADR-019) a literal feature of the type
 signature: every `impl PrismModel<…> for …` is one member of the family,
 and applications can declare multiple impls for distinct selections. The
 macro’s closure-bodied `route` function body is processed at expansion
@@ -2316,9 +2341,13 @@ seven operators:
   `` init’s type to the step’s accumulator type after `n `` iterations.
   The macro lowers to either an unrolled `Term::Application` chain (when
   `n` is a const literal at or below the foundation-fixed
-  `pipeline::FOLD_UNROLL_THRESHOLD`) or
-  `Term::Recurse { measure_index, base_index, step_index }` with descent
-  measure `n − idx` (when `n` exceeds the threshold or is parametric).
+  `pipeline::FOLD_UNROLL_THRESHOLD`, with `idx` substituted as a
+  `Term::Literal` at expansion time per unroll position) or
+  `Term::Recurse { measure_index, base_index, step_index }` (when `n`
+  exceeds the threshold or is parametric, with `state` resolved via
+  `RECURSE_PLACEHOLDER_NAME_INDEX` and `idx` resolved via
+  `RECURSE_IDX_NAME_INDEX` per ADR-034’s iteration-counter binding
+  extension to ADR-029’s `Term::Recurse` fold-rule).
 
 - `tree_fold(reducer, leaves)` — pairwise tree reduction. Operands: a
   binary reducer route `reducer: A × A → A` and a list of leaves with
@@ -2332,15 +2361,24 @@ seven operators:
   parametric finite ring. Operands: a domain (a HostBounds-derivable
   finite ring — typically a `WittLevel`-indexed ring `W{n}` or a
   partition-product / partition-coproduct of such rings) and a predicate
-  route over the domain. Result: a route from the domain’s identity to
-  either the first admitting index (in canonical successor order over
-  the ring) or a typed exhaustion failure. The macro lowers
-  `first_admit` to a **structural declaration** — a `Term::Application`
-  chain expressing the ring’s successor structure plus the predicate’s
-  term tree plus the admission constraint — but does not lower to a
-  runtime traversal: the runtime that evaluates the structural
-  declaration is implementation-provided (per the three-way
-  responsibility split; see **Consequences**).
+  route over the domain. Result: a route from the domain’s identity to a
+  coproduct-shaped value distinguishing "first admitting index found"
+  (in canonical successor order over the ring) from "exhausted without
+  admission" per ADR-034’s result-value convention. The macro lowers
+  `first_admit` to
+  `Term::FirstAdmit { domain_size_index, predicate_index }` per ADR-034
+  (the twelfth Term variant; the lowering target shifted from a
+  `Term::Recurse`-based structural declaration in ADR-026’s original
+  commitment to a dedicated variant with structural short-circuit on
+  first admission). Foundation’s catamorphism evaluates
+  `Term::FirstAdmit` per ADR-029’s per-variant fold-rule (iterate `idx`
+  ascending from 0 to `<domain>::CYCLE_SIZE` per ADR-032 sequentially
+  with structural short-circuit on first admission, emitting a
+  coproduct-shaped TermValue); the implementation-runtime override per
+  the three-way responsibility split below remains available for
+  **strategy** (sequential vs parallel coset traversal, cancellation
+  policy, cost-budget enforcement) but is no longer load-bearing for
+  structural correctness.
 
 - `partition_product(A, B)` — Cartesian shape composition at the type
   level. Operands: two `ConstrainedTypeShape` impls `A` and `B`. Result:
@@ -2374,44 +2412,57 @@ primitives is prism-closed; any route requiring an operator outside the
 seven requires an ADR amendment to extend the set.
 
 **first_admit’s three-way runtime responsibility**: The
-structural-inference operator `first_admit` requires runtime evaluation
-of the predicate at fiber points; the architecture splits this
-responsibility across all three layers per ADR-024.
+structural-inference operator `first_admit` requires evaluation of the
+predicate at candidate values across the domain. Per ADR-034, structural
+correctness is a foundation-level commitment (the catamorphism evaluates
+`Term::FirstAdmit` end-to-end with sequential ascending iteration and
+short-circuit on first admission); the implementation-runtime override
+remains available for **strategy** selection. The three-way split:
 
 - Substrate owns the **structural primitives** the declaration composes
-  from: `Term::Application` over `PrimitiveOp::Succ` for the ring’s
-  successor structure, `ConstraintRef` variants for the halt-predicate
-  constraints, the `WittLevel` ceiling parameter for the domain’s
-  cardinality.
+  from: `Term::FirstAdmit` per ADR-034 (the dedicated variant);
+  `Term::Application` over `PrimitiveOp` discriminants for the predicate
+  body’s primitive operations; `ConstraintRef` variants for the
+  halt-predicate constraints; the `WittLevel` ceiling parameter for the
+  domain’s cardinality; `<Domain>::CYCLE_SIZE` per ADR-032 for
+  proc-macro-time cardinality introspection. Foundation’s catamorphism
+  evaluates `Term::FirstAdmit` per ADR-029’s per-variant fold-rule, so
+  structural correctness (sequential ascending iteration with
+  short-circuit on first admission, coproduct-shaped result) is a
+  foundation-level commitment.
 
-- Prism owns the **operator** `first_admit` as a typed declaration form:
-  it commits to "search a finite parametric domain in canonical
-  successor order under the predicate, terminate on first admission,
-  fail on exhaustion." The macro’s lowering produces the structural
-  declaration; prism does not provide the runtime that evaluates it.
+- Prism owns the **operator** `first_admit` as a typed declaration form
+  (ADR-026 G16): it commits to "search a finite parametric domain in
+  canonical successor order under the predicate, terminate on first
+  admission, fail on exhaustion." The macro’s lowering emits
+  `Term::FirstAdmit` per ADR-034; foundation evaluates the variant.
 
-- Implementation owns the **runtime traversal** that evaluates the
-  declaration: sequential vs parallel, cancellation hooks, cost-budget
-  enforcement. The implementation provides the traversal that respects
-  the structural declaration; the conformance test is that for any
-  (domain, predicate) pair, the implementation’s runtime produces the
-  same first-admitting index as a reference sequential traversal would
-  (the architecture’s structural-determinism commitment).
+- Implementation owns the **runtime strategy** that evaluates the
+  declaration: sequential (the foundation-default), parallel coset
+  traversal, cancellation hooks on first admission, cost-budget
+  enforcement. The implementation MAY override foundation’s default
+  sequential evaluation for performance reasons (parallel traversal
+  across coset partitions, GPU-accelerated batch evaluation, etc.); the
+  override produces the same first-admitting index as foundation’s
+  reference evaluation would (the architecture’s structural-determinism
+  commitment), differing only in wall-clock and resource profile.
 
-Foundation MAY optionally provide a default sequential traversal (a
-generic
-`pipeline::traverse_first_admit::<Domain, Predicate>(domain, predicate)`
-function) as a convenience for implementations that don’t need
-parallelism — but this is an optional substrate-side ergonomic, not a
-normative commitment. Implementations that override (e.g., for parallel
-traversal across coset partitions) replace the default with their own
-runtime that respects the same structural declaration.
+Foundation provides
+`` pipeline::run’s catamorphism as the default sequential evaluator for `Term::FirstAdmit ``
+(per ADR-029’s fold-rule). Implementations that override for parallelism
+or specialized hardware do so by intercepting the variant’s evaluation
+at the catamorphism’s entry; the architectural commitment is that the
+structural-determinism property holds across overrides — same (domain,
+predicate) pair → same first-admitting index regardless of strategy.
 
-The same three-way split applies to `fold_n` and `tree_fold` — substrate
-owns the structural primitives, prism owns the operator, implementation
-owns the runtime — though in their cases the implementation’s runtime is
-typically a straightforward unrolled or recursive evaluation rather than
-a parallel search.
+The same three-way split applies to `fold_n` and `tree_fold`. For
+`fold_n`, foundation’s catamorphism evaluates `Term::Recurse` (with
+iteration-counter binding per ADR-034) end-to-end; the
+implementation-runtime override is for strategy (e.g., loop unrolling
+beyond the macro’s static threshold, vectorized state updates), not
+load-bearing for structural correctness. For `tree_fold`, the macro
+lowers to a `fold_n` decomposition (G15), inheriting \`Term::Recurse’s
+evaluation semantics.
 
 **Consequences**: The prism operator set commits the architecture to
 seven operators. ADR-022 D3’s closure-body grammar (G1–G11) covers the
@@ -2480,18 +2531,28 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
 - G16 — `first_admit`. Recognized as
   `first_admit(<domain_type>, |<idx_ident>| <predicate_body>)` where
   `<domain_type>` is a HostBounds-derivable finite ring expressed at the
-  type level. The macro emits the structural declaration; the
-  implementation’s runtime evaluates it at runtime. `first_admit` is a
-  reserved macro-vocabulary identifier. Per ADR-032, the SDK proc-macro
-  reads \<DomainTy as ConstrainedTypeShape\>::CYCLE_SIZE at expansion
-  time and emits it as the `Term::Literal` measure value at the smallest
-  `WittLevel` that fits the cardinality (per the wiki’s existing G1
-  commitment that admits any integer literal parseable as `u64`). The
-  structural declaration’s measure IS the domain’s cardinality; the
+  type level. `first_admit` is a reserved macro-vocabulary identifier.
+  The macro lowers `first_admit` to
+  `Term::FirstAdmit { domain_size_index, predicate_index }` per ADR-034.
+  `domain_size_index` references a `Term::Literal` carrying the domain’s
+  cardinality (the ring’s cycle size) per ADR-032’s \<DomainTy as
+  ConstrainedTypeShape\>::CYCLE_SIZE introspection, at the smallest
+  `WittLevel` that fits the cardinality per the wiki’s existing G1
+  commitment to literals parseable as `u64`. `predicate_index`
+  references the predicate body’s Term arena root; the SDK proc-macro
+  lowers `<idx_ident>` references inside the predicate body directly to
+  `Term::Variable { name_index: FIRST_ADMIT_IDX_NAME_INDEX }` per
+  ADR-034 — the foundation-fixed name index is the canonical lowering
+  target. Foundation’s catamorphism evaluates `Term::FirstAdmit` per its
+  fold-rule (iterate `idx` ascending from 0 to `<domain>::CYCLE_SIZE`
+  sequentially with structural short-circuit on first admission,
+  emitting a coproduct-shaped TermValue per ADR-034’s result-value
+  convention — the discriminator byte distinguishes "found" from
+  "not-found" without conflating with any in-range `idx` value); the
   implementation-runtime override per the three-way responsibility split
-  sanctions runtime **strategy** selection (sequential, parallel,
-  cancellation policy), not structural-correctness gaps in the macro’s
-  emission.
+  remains available for **strategy** (sequential vs parallel coset
+  traversal, cancellation policy, cost-budget enforcement) but is no
+  longer load-bearing for structural correctness.
 
 - G17 — `partition_product` (type-level). Recognized in `type Input` and
   `type Output` positions (and recursively in their operands) as
@@ -2546,14 +2607,16 @@ implementation layer per ADR-024) or amending ADR-026 to extend the set.
 Specific candidates explicitly outside the seven and the reasoning for
 each: `iterate_until` (runtime-bounded iteration with termination
 predicate; derivable from `first_admit` with a state accumulator
-threaded through `compose`); `partial_evaluate` (β-reduction; derivable
-from `compose` with a constant-route operand); `restrict` (filter the
-domain; derivable from `compose` with a guarded-identity operand);
-`lift_to` and `project_to` (Witt-level transitions; covered at the
-closure-body grammar level by G4 and G5 — they don’t introduce
-structural forms beyond a single Term variant). Adding any of these to
-the prism operator set requires an ADR amendment with the closure
-justification.
+threaded through `compose`, lowering through `Term::FirstAdmit` per
+ADR-034 with the predicate body composing the termination condition over
+the iteration-counter binding `FIRST_ADMIT_IDX_NAME_INDEX`);
+`partial_evaluate` (β-reduction; derivable from `compose` with a
+constant-route operand); `restrict` (filter the domain; derivable from
+`compose` with a guarded-identity operand); `lift_to` and `project_to`
+(Witt-level transitions; covered at the closure-body grammar level by G4
+and G5 — they don’t introduce structural forms beyond a single Term
+variant). Adding any of these to the prism operator set requires an ADR
+amendment with the closure justification.
 
 **Rejected alternative 1**: Six operators only — `parallel_compose`
 derivable from `partition_product` plus `compose` and projection
@@ -2573,14 +2636,23 @@ recognizes them at the type level, and no prism-layer structural form is
 built from them that isn’t already a single Term variant.
 
 **Rejected alternative 3**: Make `first_admit` a substrate-layer
-operator with a foundation-provided runtime. Rejected — the runtime is
-fundamentally implementation-specific (sequential vs parallel,
-cancellation strategy, cost-budget enforcement), and forcing foundation
-to provide a single runtime would either over-commit to one strategy or
-proliferate runtime-variant primitives in foundation. The three-way
-responsibility split keeps the structural declaration prism-level and
-the runtime implementation-level, with foundation providing only the
-structural primitives the declaration composes from.
+operator (i.e., have foundation own the operator surface itself, not
+just structural primitives). Rejected —
+`` first_admit’s closure-body surface form (`first_admit(<domain>, |<idx>| <predicate>) ``)
+is a prism-level operator declaration that composes substrate primitives
+(the predicate body’s `Term` forms, the domain’s `<Domain>::CYCLE_SIZE`
+per ADR-032) under the operator’s typed-iso contract. Promoting the
+operator to substrate would conflate the prism layer’s role (operator
+declaration on substrate-closed shapes) with the substrate’s role
+(primitive type + operation vocabulary). The three-way responsibility
+split keeps the operator prism-level (G16) and the structural
+correctness foundation-level (`Term::FirstAdmit` per ADR-034 + the
+variant’s fold-rule per ADR-029); the implementation-runtime override
+per the split’s third position is for strategy (sequential, parallel,
+GPU-accelerated, etc.), not for structural correctness — ADR-034
+reframed the runtime-strategy question so foundation’s catamorphism
+provides a default sequential evaluator while implementations may
+override for performance.
 
 ## ADR-027 — Custom Output shape declaration: lifting \`GroundedShape’s seal through the SDK-macro path
 
@@ -2920,13 +2992,16 @@ value payload (per ADR-028). The per-variant rules:
   exhaustiveness at expansion.
 
 - `Term::Recurse { measure_index, base_index, step_index }` — evaluate
-  measure (recursive fold); if the measure equals zero, evaluate base
-  (recursive fold) and emit; otherwise, evaluate step (recursive fold)
-  with the recursive-call placeholder bound to a fresh-name-indexed
-  `Variable` whose binding is the result of evaluating the same
-  `Term::Recurse` with measure decremented by 1. The fold terminates
-  when the measure reaches zero; well-foundedness is structurally
-  guaranteed by the descent measure’s monotonic decrease.
+  `measure` (recursive fold); if the measure equals zero, evaluate
+  `base` (recursive fold) and emit; otherwise, evaluate `step`
+  (recursive fold) in extended scope where (a)
+  `RECURSE_PLACEHOLDER_NAME_INDEX` binds to a `TermValue` carrying the
+  result of evaluating the same `Term::Recurse` with `measure`
+  decremented by 1, AND (b) `RECURSE_IDX_NAME_INDEX` binds to a
+  `TermValue` carrying the current measure value (the iteration counter
+  at this descent) per ADR-034. The fold terminates when the measure
+  reaches zero; well-foundedness is structurally guaranteed by the
+  descent measure’s monotonic decrease.
 
 - `Term::Unfold { seed_index, step_index }` — evaluate seed (recursive
   fold) into the initial state; evaluate step (recursive fold) with the
@@ -2966,6 +3041,29 @@ value payload (per ADR-028). The per-variant rules:
   out-of-bounds slicing at evaluation time. The variant is emitted by
   the `prism_model!` and `verb!` macros from the closure-body
   field-access form (per ADR-022 D3 G20 + ADR-033).
+
+- `Term::FirstAdmit { domain_size_index, predicate_index }` — evaluate
+  `domain_size_index` (recursive fold) producing a `TermValue` carrying
+  a non-negative integer N at the smallest WittLevel that fits N per
+  ADR-022 D3 G1’s u64-width commitment. For `idx` in `0..N` (ascending
+  from 0, sequentially): evaluate `predicate_index` (recursive fold) in
+  extended scope where `FIRST_ADMIT_IDX_NAME_INDEX` (a foundation-fixed
+  name index per ADR-034) binds to a `TermValue` carrying `idx` at the
+  same WittLevel as N’s; if the result is non-zero (per foundation’s
+  existing zero/non-zero convention from ADR-029’s primitive-comparison
+  fold-rules: any TermValue whose byte sequence is not all-zero is
+  "true"), emit a `TermValue` carrying the coproduct value
+  `(0x01, idx_bytes)` (the "found" discriminator followed by `idx`
+  packed at the domain’s WittLevel byte width) and terminate the
+  iteration. If no `idx` admits across the full range `[0, N)`, emit a
+  `TermValue` carrying the coproduct value `(0x00, padding)` (the
+  "not-found" discriminator followed by idx-width zero bytes; the
+  padding bytes have no semantic meaning, structural padding only).
+  Well-foundedness is structurally guaranteed by the bounded domain (`N`
+  evaluations maximum). The variant is emitted by the `prism_model!` and
+  `verb!` macros from the closure-body
+  `first_admit(<domain>, |<idx>| <predicate>)` form per ADR-026 G16 +
+  ADR-034.
 
 The fold’s result type is the Output shape’s bytes — the catamorphism’s
 terminal value. Foundation populates the bytes into the Grounded’s value
@@ -3009,9 +3107,10 @@ through `Term::AxisInvocation` rather than through a direct
 `PrimitiveOp` composition. The variant is emitted by the `prism_model!`
 macro from the closure-body axis-trait method call form (per ADR-026
 G19); the variant is part of the substrate’s `Term` enum (the tenth
-variant; `Term::ProjectField` per ADR-033 is the eleventh), and
-ADR-013’s substrate-amendment-via-foundation rule covers the variant’s
-addition. The axis-realization is first-class at the catamorphism level:
+variant; `Term::ProjectField` per ADR-033 is the eleventh;
+`Term::FirstAdmit` per ADR-034 is the twelfth), and ADR-013’s
+substrate-amendment-via-foundation rule covers each variant’s addition.
+The axis-realization is first-class at the catamorphism level:
 foundation’s catamorphism is parametric in `(H, B, A: AxisTuple)` per
 ADR-019 + ADR-030, and axis impls are part of the carrier the
 catamorphism evaluates against through the AxisTuple’s dispatch surface.
@@ -3256,13 +3355,20 @@ axis-trait-method invocation in the closure body resolves to a known
 position in the model’s AxisTuple; `kernel_id` is determined by which
 method is invoked (the `axis!` macro emits a KERNEL\_\<NAME\> const for
 each method). The closure-body grammar’s identifier-resolution order
-extends with axis-trait method names: (1) reserved macro-vocabulary
-identifiers (parallel, fold_n, tree_fold, first_admit,
-partition_product, partition_coproduct, hash, recurse, unfold), (2) ten
-`PrimitiveOp` identifiers, (3) axis-trait method identifiers from the
-model’s declared axis tuple, (4) own-implementation verbs from
-`verb!`-emitted set, (5) verbs from `use_verbs!` imports. Identifiers
-matching none of these are closure violations.
+extends with axis-trait method names per the canonical ordering
+specified in ADR-026 G12: (1) reserved macro-vocabulary identifiers
+(`parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`,
+`partition_coproduct`, `hash`, plus the named grammar forms whose
+identifiers are reserved per ADR-022 D3 — `recurse` for G7, `unfold` for
+G8, `lift` for G4, `project` for G5); (2) `PrimitiveOp` identifiers per
+G3a from foundation’s canonical `PrimitiveOp` enum at any committed
+snapshot per ADR-013/TR-08; (3) axis-trait method identifiers from the
+model’s declared `AxisTuple` (this ADR’s addition to the resolution
+order); (4) own-implementation verbs from `verb!`-emitted set; (5) verbs
+from `use_verbs!` imports. Identifiers matching none of these are
+closure violations. Binary-operator forms per ADR-022 D3 G3b are
+recognized at expression syntax level before identifier resolution and
+don’t participate in the resolution order.
 
 **Cross-axis composition**. A model that uses operations from multiple
 axes (e.g., LinearAlgebra::matmul + HashAxis::sha256) invokes both
@@ -3287,10 +3393,15 @@ exceeds the ceiling are rejected at validation time with a
 Domain crates declare their axes through `axis!` and contribute them to
 the ecosystem; applications compose axes from any number of domain
 crates within a single model. The closure discipline applies per-axis at
-compile time. The Term enum stays at ten variants. The catamorphism’s
-per-variant fold-rules cover every substrate-extending operation through
-the single `AxisInvocation` rule. Hasher migrates from special-case axis
-to one axis among many — declared by the prism-crypto standard-library
+compile time. The Term enum stays at ten variants under this ADR (the
+original nine plus `AxisInvocation` replacing `HasherProjection`);
+ADR-033 subsequently adds an eleventh variant `ProjectField` for
+product-shape field access through TR-08’s substrate-amendment rule, and
+ADR-034 adds a twelfth variant `FirstAdmit` for bounded search with
+structural short-circuit. The catamorphism’s per-variant fold-rules
+cover every substrate-extending operation through the single
+`AxisInvocation` rule. Hasher migrates from special-case axis to one
+axis among many — declared by the prism-crypto standard-library
 sub-crate (per ADR-031) as the `HashAxis` trait, with concrete impls
 (Sha256Hasher, Blake3Hasher, etc.) provided by the same sub-crate.
 
@@ -3396,16 +3507,27 @@ research-oriented extensions; the architecture treats standard-library
 and third-party Layer-3 crates identically, with the distinction being
 maintenance and conformance rather than structural.
 
-**Decision**: The `prism` crate is the standard library. As a Rust crate
-`prism` is a **façade**: it re-exports the prism architecture from
-`uor-foundation` (Term, PrismModel, the AxisExtension/AxisTuple
+**Decision**: The `prism` crate is the standard library. Per ADR-005,
+`prism` carries the Prism runtime — the pipeline, the three
+Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`), the
+operation-declaration vocabulary, the standard type library, and the
+replay component — all closed under
+`` uor-foundation’s substrate vocabulary per ADR-013. Per this ADR, `prism ``
+additionally serves as a **standard-library façade** over
+`uor-foundation`: it re-exports the substrate’s vocabulary from
+`uor-foundation` (`Term`, `PrismModel`, the `AxisExtension`/`AxisTuple`
 machinery, the SDK proc-macro entry points exposed via
 `uor-foundation-sdk` per ADR-022, the four UOR-domain sealed types, the
 wire-format type definitions, the mint primitives, the substitution-axis
 trait surface) and re-exports the built-in types and built-in axes the
-standard-library Layer-3 sub-crates declare. `prism` itself contains no
-architecture definition; the architecture lives entirely in the
-`uor-foundation` crates, of which `prism` is a curated re-export.
+standard-library Layer-3 sub-crates declare. The architectural
+commitment is **closure under `uor-foundation`** (per ADR-013): every
+type `prism` exposes derives from foundation’s substrate; the runtime
+mechanics, the standard type library, and the standard-library
+sub-crates' built-ins all close under it. `prism` introduces no new
+substrate concepts — its additions are runtime mechanism (per ADR-005),
+pre-declared types built from foundation’s vocabulary (per ADR-013’s
+standard-library commitment), and curated re-exports (per this ADR).
 
 **The repository allocation**. The `UOR-Framework` repository hosts the
 architecture: the wiki (this document, the normative specification) and
@@ -3690,13 +3812,18 @@ tractable.
 **Context**: ADR-026 G16 specifies
 `first_admit(<domain_type>, |idx| <predicate_body>)` as a prism-layer
 operator that performs first-admission search over a parametric finite
-ring. The macro lowers `first_admit` to a structural declaration:
+ring. At ADR-032’s drafting the macro lowered `first_admit` to a
+structural declaration:
 `Term::Recurse { measure_index, base_index, step_index }` where the
 measure is a `Term::Literal` carrying the domain’s cardinality (the
-ring’s cycle size). For `WittLevel::W8`, the cardinality is `2^8 = 256`;
-for `WittLevel::W32`, the cardinality is `2^32 = 4294967296`; for
-product or coproduct domains, the cardinality is derivable from the
-constituent shapes' cardinalities.
+ring’s cycle size). (ADR-034 subsequently shifts the lowering target to
+a dedicated `Term::FirstAdmit` variant with structural short-circuit on
+first admission; the cardinality-introspection mechanism this ADR
+introduces remains the source of the literal that ADR-034’s lowering
+reads as `domain_size_index`.) For `WittLevel::W8`, the cardinality is
+`2^8 = 256`; for `WittLevel::W32`, the cardinality is
+`2^32 = 4294967296`; for product or coproduct domains, the cardinality
+is derivable from the constituent shapes' cardinalities.
 
 The SDK’s `prism_model!` and `verb!` proc-macros emit the lowered Term
 arena at proc-macro expansion time. To emit the correct measure literal
@@ -3796,18 +3923,23 @@ so `CYCLE_SIZE: u64` values flow through Term::Literal without
 saturation; foundation’s Term::Literal value-field width follows G1’s
 existing commitment.
 
-**Consequences**: The SDK proc-macro emits the correct measure literal
-for `first_admit` against any declared domain. ADR-026 G16’s
-structural-declaration commitment is realized at proc-macro time without
-the implementation-runtime override carrying the cardinality.
-prism-btc’s `nonce_fiber_traversal` verb body declares
+**Consequences**: The SDK proc-macro emits the correct
+domain-cardinality literal for `first_admit` against any declared
+domain. ADR-026 G16’s structural-declaration commitment is realized at
+proc-macro time without the implementation-runtime override carrying the
+cardinality. prism-btc’s `nonce_fiber_traversal` verb body declares
 `first_admit(WittLevel::W32, |nonce| …​)`; SDK reads
 `WittLevel::W32::CYCLE_SIZE = 4294967296`; the emitted Term arena’s
-measure is `Term::Literal { value: 4294967296, level: WittLevel::W64 }`.
-Foundation’s catamorphism `evaluate_term_tree` iterates the recursion
-`CYCLE_SIZE` times per the recursive fold-rule (ADR-029); the
+`domain_size_index` (per ADR-034’s
+`Term::FirstAdmit { domain_size_index, predicate_index }` lowering)
+references a
+`Term::Literal { value: 4294967296, level: WittLevel::W64 }`.
+Foundation’s catamorphism `evaluate_term_tree` iterates `idx` ascending
+across `[0, CYCLE_SIZE)` per ADR-029’s `Term::FirstAdmit` fold-rule with
+structural short-circuit on first admission (per ADR-034); the
 implementation-runtime override per ADR-026 G16’s three-way split
-becomes optional rather than load-bearing for structural correctness.
+becomes optional for strategy (sequential, parallel coset traversal,
+etc.) rather than load-bearing for structural correctness.
 
 ADR-013’s substrate-amendment-via-foundation rule (TR-08) covers the
 trait extension. Foundation extends `ConstrainedTypeShape` with the new
@@ -4056,10 +4188,11 @@ inference flows through
 and `traverse_parallel` retire — the typed-iso surface carries the
 inference end-to-end.
 
-The eleven-variant Term enum (the original ten plus `ProjectField`)
-keeps the per-variant fold-rule pattern intact; ADR-029’s catamorphism
-uniqueness property (per ADR-019) is preserved for all eleven variants.
-The grammar’s identifier-resolution order extends with field-access
+The eleven-variant Term enum (the original ten plus `ProjectField`;
+ADR-034 subsequently adds `FirstAdmit` as the twelfth) keeps the
+per-variant fold-rule pattern intact; ADR-029’s catamorphism uniqueness
+property (per ADR-019) is preserved for all twelve variants. The
+grammar’s identifier-resolution order extends with field-access
 expressions: the receiver expression’s shape-inference check (per the
 closure check above) happens before the existing G3-vs-G12
 disambiguation per ADR-026.
@@ -4103,3 +4236,314 @@ route input. Rejected — breaks the typed-iso surface’s
 input-as-single-shape commitment per ADR-022 D4; structured types
 (products and coproducts) lose their architectural role; cross-component
 composition becomes externally-managed.
+
+## ADR-034 — `Term::FirstAdmit` variant and iteration-counter binding for `Term::Recurse`: structural search with early termination, bounded fold with iteration-counter access
+
+**Status**: Accepted.
+
+**Context**: Two operators in ADR-026’s prism operator set — `fold_n`
+(G14) and `first_admit` (G16) — admit closure parameters that the
+structural declaration must bind in the step/predicate body’s scope.
+`fold_n(n, init, |state, idx| step)` binds `state` (the running
+accumulator) and `idx` (the iteration counter, ranging `0..n`).
+`first_admit(<domain>, |idx| <predicate>)` binds `idx` (the candidate
+value, ranging `0..<domain>::CYCLE_SIZE`).
+
+ADR-022 D3 G7’s `Term::Recurse` grammar form binds only `<self_ident>`
+(the recursive-call placeholder) in the step body’s scope. ADR-029’s
+per-variant fold-rule for `Term::Recurse` extends scope only with the
+recursive-call placeholder via a foundation-fixed
+`RECURSE_PLACEHOLDER_NAME_INDEX`. The iteration counter — the descending
+`measure` value at each recursive call — has no Variable name in the
+step body’s scope. Models compiled through ADR-026 G14’s `fold_n`
+lowering for counts above `pipeline::FOLD_UNROLL_THRESHOLD` (the
+unrolled-chain case has `idx` substituted at expansion time per unroll
+position; the `Term::Recurse` case does not) emit Term arenas where the
+step body’s `idx` reference resolves to nothing.
+
+ADR-026 G16’s `first_admit` lowering compounds the gap: `first_admit`
+lowers to `Term::Recurse`, but
+`` Term::Recurse’s fold-rule is unconditional bounded recursion — iterate `measure ``
+times regardless of step-body results.
+`` first_admit’s semantics are bounded search with early termination on admission — return the first `idx ``
+for which the predicate evaluates true; return a not-found sentinel if
+no `idx` admits. These are structurally distinct: bounded recursion is a
+fold, search is a partial function. Conflating them at the Term variant
+level forces foundation’s evaluator into iterating the entire domain
+even when the predicate has admitted, which makes `first_admit`
+infeasible end-to-end at any nontrivial cardinality (the prism-btc
+Bitcoin mining case at `WittLevel::W32` requires ~6 hours wall-clock per
+call under unconditional iteration). ADR-026 G16’s three-way
+responsibility split sanctions implementation-runtime overrides for
+strategy (sequential vs parallel, cancellation policy), but the
+search-vs-fold distinction is structural correctness, not strategy.
+
+Without architectural commitments closing both gaps, foundation’s
+catamorphism cannot evaluate `fold_n` (large counts) or `first_admit`
+end-to-end. The implementation runtime is required to thread the
+iteration counter and to short-circuit on admission. ADR-026 G16’s
+three-way responsibility split currently absorbs both as
+implementation-runtime work; for prism-btc’s
+`ops/traversal::traverse_sequential` to retire (the goal stated
+explicitly across the prior conversation — the typed-iso surface carries
+the inference end-to-end), the architecture must commit to the missing
+semantics structurally.
+
+**Decision**: The architecture commits to two complementary mechanisms.
+
+**Name-index reservation**. ADR-034 reserves two foundation-fixed `u32`
+name-index values via the same pattern ADR-022 D3 commits to for the
+existing `name_index = 0` (G2 input parameter), `name_index = u32::MAX`
+(G6 wildcard / G9 propagation handler), and foundation 0.3.5+'s
+`RECURSE_PLACEHOLDER_NAME_INDEX = u32::MAX - 1` and
+`UNFOLD_PLACEHOLDER_NAME_INDEX = u32::MAX - 2`. The new reservations are
+`RECURSE_IDX_NAME_INDEX = u32::MAX - 3` (Mechanism 1) and
+`FIRST_ADMIT_IDX_NAME_INDEX = u32::MAX - 4` (Mechanism 2). These are
+foundation-only — applications cannot emit
+`Term::Variable { name_index: …​ }` with these values through the
+closure-body grammar (the macro assigns fresh indices in declaration
+order starting from 1 per ADR-022 D3 G10, never approaching the
+foundation-reserved high range). The reservation pattern preserves
+wire-format compatibility with existing Term arenas: pre-ADR-034 arenas
+never emit Variables with these name-indices because foundation never
+assigned them, so the new bindings are reachable only through new
+emissions of \`Term::Recurse’s extended scope-rule (Mechanism 1) or
+\`Term::FirstAdmit’s scope-rule (Mechanism 2).
+
+**Mechanism 1: Iteration-counter binding for `Term::Recurse`.**
+Foundation defines a second foundation-fixed `RECURSE_IDX_NAME_INDEX`
+(e.g., `u32::MAX - 3`, paralleling the existing
+`RECURSE_PLACEHOLDER_NAME_INDEX = u32::MAX - 1` and
+`UNFOLD_PLACEHOLDER_NAME_INDEX = u32::MAX - 2`). The `Term::Recurse`
+data structure does not change; only the fold-rule’s scope-extension
+extends. ADR-029’s per-variant fold-rule for `Term::Recurse` is updated
+to: evaluate `measure` (recursive fold); if the measure equals zero,
+evaluate `base` (recursive fold) and emit; otherwise, evaluate `step`
+(recursive fold) in extended scope where (a)
+`RECURSE_PLACEHOLDER_NAME_INDEX` binds to the result of evaluating the
+same `Term::Recurse` with `measure` decremented by 1, AND (b)
+`RECURSE_IDX_NAME_INDEX` binds to a `TermValue` carrying the current
+measure value (the iteration counter at this descent). The fold
+terminates when the measure reaches zero; well-foundedness is
+structurally guaranteed by the descent measure’s monotonic decrease.
+
+ADR-022 D3 G7’s grammar form extends to admit a two-parameter closure
+shape:
+`recurse(<measure_expr>, <base_expr>, |<self_ident>, <idx_ident>| <step_expr>)`.
+The single-parameter form (existing) remains valid — `<idx_ident>` is
+optional. The SDK proc-macro lowers `<idx_ident>` references inside the
+step body directly to
+`Term::Variable { name_index: RECURSE_IDX_NAME_INDEX }` — the
+foundation-fixed name index is the canonical lowering target. The
+closure parameter `<idx_ident>` is a Rust source-level identifier the
+application author chooses (paralleling `<self_ident>` for the
+recursive-call placeholder); the macro treats it as an alias for the
+foundation-fixed name during the step body’s lowering. Foundation’s
+catamorphism resolves
+`Term::Variable { name_index: RECURSE_IDX_NAME_INDEX }` references
+within the enclosing \`Term::Recurse’s step subtree to the current
+iteration counter per the variant’s fold-rule.
+
+**Mechanism 2: `Term::FirstAdmit` variant.** The `Term` enum extends
+from eleven variants (after ADR-033’s `ProjectField`) to twelve with
+`Term::FirstAdmit`:
+
+``` rust
+pub enum Term {
+    // ... existing 11 variants per ADR-029 + ADR-030 + ADR-033
+    FirstAdmit {
+        domain_size_index: u32,    // Term arena index of the domain cardinality (typically Term::Literal { value: <Domain>::CYCLE_SIZE })
+        predicate_index: u32,      // Term arena index of the predicate body (closure body whose result indicates admission)
+    },
+}
+```
+
+**Result-value convention**.
+`` Term::FirstAdmit’s evaluation result is a foundation-defined coproduct value at TermValue level: a single discriminator byte (0x00 for "not found", 0x01 for "found") followed by the candidate `idx ``
+packed at
+`` <Domain>’s WittLevel byte width. The discriminator encodes the architectural answer to "did any `idx ``
+admit?" without conflating with any in-range `idx` value (the
+discriminator-byte sentinel is structurally distinct from the `idx`
+payload). Models that consume the result destructure through the
+existing `Term::Match` per ADR-022 D3 G6 (the typed-iso surface admits
+coproduct destructuring through G6’s pattern-match form). The
+architectural commitment is that
+`` Term::FirstAdmit’s output shape is the coproduct shape `partition_coproduct!(NotFound, Found(<Domain>)) ``
+per ADR-026 G18 — foundation emits the coproduct-shape declaration
+alongside the variant’s fold-rule.
+
+**Per-variant fold-rule (extending ADR-029)**:
+
+    Term::FirstAdmit { domain_size_index, predicate_index } —
+      evaluate domain_size_index (recursive fold) producing a TermValue
+      carrying a non-negative integer N at WittLevel sufficient to
+      represent N (per ADR-022 D3 G1's u64-width commitment: the smallest
+      WittLevel that fits N). For idx in 0..N (ascending from 0,
+      sequentially): evaluate predicate_index (recursive fold) in extended
+      scope where FIRST_ADMIT_IDX_NAME_INDEX (a foundation-fixed name
+      index per ADR-034) binds to a TermValue carrying idx at the same
+      WittLevel as N's; if the result is non-zero (interpreted via
+      foundation's zero/non-zero convention per ADR-029's existing
+      primitive-comparison fold-rule for Le/Lt/Ge/Gt: any TermValue
+      whose byte sequence is not all-zero is "true"), emit a TermValue
+      carrying the coproduct value `(0x01, idx_bytes)` (the "found"
+      discriminator followed by idx packed at the domain's WittLevel
+      byte width) and terminate the iteration. If no idx admits across
+      the full range [0, N), emit a TermValue carrying the coproduct
+      value `(0x00, padding)` (the "not-found" discriminator followed
+      by idx-width zero bytes; the padding bytes have no semantic
+      meaning, structural padding only).
+
+The fold-rule is structurally short-circuiting: the catamorphism stops
+iterating at the first `idx` for which the predicate admits.
+Well-foundedness is structurally guaranteed by the bounded domain (`N`
+evaluations maximum).
+
+ADR-026 G16’s grammar form admits a single-parameter closure:
+`first_admit(<domain_type>, |<idx_ident>| <predicate_body>)`. The SDK
+proc-macro lowers `<idx_ident>` references inside `<predicate_body>`
+directly to `Term::Variable { name_index: FIRST_ADMIT_IDX_NAME_INDEX }`
+— the foundation-fixed name index is the SDK’s canonical lowering target
+for this binding, not a fresh per-invocation index. The closure
+parameter `<idx_ident>` is a Rust source-level identifier the
+application author chooses (for example, `nonce` in the prism-btc
+Bitcoin mining verb); the macro treats it as an alias for the
+foundation-fixed name during the predicate body’s lowering. Foundation’s
+catamorphism resolves
+`Term::Variable { name_index: FIRST_ADMIT_IDX_NAME_INDEX }` references
+within the enclosing
+`` Term::FirstAdmit’s predicate subtree to the candidate `idx `` per the
+variant’s fold-rule. Per the **Name-index reservation** paragraph above,
+applications cannot emit Variables with `FIRST_ADMIT_IDX_NAME_INDEX`
+outside of macro-recognized `first_admit` forms — the closure-body
+grammar’s fresh-index assignment per ADR-022 D3 G10 starts from 1 and
+never approaches the foundation-reserved high range.
+
+ADR-026 G16’s structural-declaration commitment changes: the lowering
+target shifts from `Term::Recurse` to `Term::FirstAdmit`. The macro
+emits
+`Term::FirstAdmit { domain_size_index: <Term::Literal carrying <Domain>::CYCLE_SIZE per ADR-032, at the smallest WittLevel that fits the cardinality per the wiki’s existing G1 commitment to literals parseable as u64>, predicate_index: <predicate body’s Term arena index> }`.
+The implementation-runtime override per the three-way responsibility
+split remains available for **strategy** (sequential vs parallel coset
+traversal, cancellation policy on first admission, cost-budget
+enforcement); it is no longer load-bearing for structural correctness.
+
+**Cross-axis composition**. Models that use `first_admit` over a domain
+whose `predicate_index` body invokes axis-trait methods (e.g., a Bitcoin
+mining predicate that calls `HashAxis::sha256` per ADR-031’s
+prism-crypto sub-crate) compose cleanly: the catamorphism’s per-variant
+fold-rules cover `Term::AxisInvocation` per ADR-029 + ADR-030, and
+`` Term::FirstAdmit’s fold-rule evaluates `predicate_index ``
+recursively, so axis-trait calls inside the predicate body resolve
+through the AxisTuple dispatch surface as they would in any other
+predicate position. The `domain_size_index` is bounded by ADR-032’s
+per-shape-kind CYCLE_SIZE derivation table (Witt-level / product /
+coproduct / output_shape! / identity) — the existing derivation paths
+cover every shape the typed-iso surface admits as a search domain.
+
+**TermValue capacity for FirstAdmit**. The carrier value’s byte length
+is one byte (the discriminator) plus
+`` <Domain>’s WittLevel byte width (the `idx `` payload, packed at the
+domain’s level). For `WittLevel::W32` (the prism-btc Bitcoin mining
+case), the result is 5 bytes: 1 discriminator byte + 4 idx bytes. The
+value is bounded by the substrate’s existing TermValue ceiling (4096
+bytes per ADR-028’s reconciliation); no new ceiling required.
+
+**Closure check at `prism_model!` / `verb!` invocation**.
+`Term::FirstAdmit` is emitted only by the macro’s recognition of ADR-026
+G16’s `first_admit(<domain>, |<idx>| <pred>)` form. The macro verifies:
+(a) `<domain>` resolves to a `ConstrainedTypeShape` impl with
+`CYCLE_SIZE > 0` per ADR-032; (b) `<idx>` is a fresh identifier (not
+shadowing an existing binding); (c) `<pred>` evaluates to a TermValue
+whose byte sequence the catamorphism interprets via the standard
+zero/non-zero convention (any all-zero byte sequence is "false"; any
+other byte sequence is "true") — paralleling ADR-029’s existing
+fold-rule for byte-level comparison primitives (Le/Lt/Ge/Gt) which emit
+at the operand’s WittLevel and are interpreted by the same convention;
+the predicate body composing comparison primitives, axis-trait method
+calls, or other Term forms is admissible without WittLevel restriction.
+
+**Consequences**: Foundation’s catamorphism evaluates `first_admit`
+end-to-end with structural short-circuit; the implementation-runtime
+override per ADR-026 G16’s three-way split becomes optional for strategy
+rather than load-bearing for structural correctness. prism-btc’s
+`ops/traversal::traverse_sequential` retires — the verb body
+`first_admit(WittLevel::W32, |nonce| { hash(concat(input.prefix, nonce)) ⇐ input.target })`
+over
+`Input = partition_product!(MiningInputShape, prefix: Prefix76, target: Target32)`
+flows through
+`` pipeline::run_route’s catamorphism, with foundation iterating `nonce ``
+ascending across the half-open range `[0, 2^32)` and short-circuiting at
+the first admitting nonce. ADR-026 G16’s three-way responsibility
+split’s implementation-runtime override remains available for strategy
+(parallel coset traversal, cancellation policy, cost-budget enforcement)
+but the typed-iso surface carries the structural commitment.
+
+Foundation’s catamorphism evaluates `fold_n` end-to-end for both
+unrolled and `Term::Recurse`-lowered cases: the iteration-counter
+binding extension to `Term::Recurse` lets the step body reference `idx`
+for counts above `FOLD_UNROLL_THRESHOLD`. Models declaring `fold_n` with
+parametric counts (substitution-axis-derived associated constants) flow
+through the catamorphism without unroll-vs-Recurse semantic divergence.
+
+The Term enum extends from eleven variants to twelve. ADR-013’s
+substrate-amendment-via-foundation rule (TR-08) covers the variant
+addition. Foundation extends the enum, the wire format (per the trace
+replay format) bumps the format-version constant, the catamorphism’s
+per-variant fold-rules extend with the new variant.
+
+**Rejected alternative 1**: Extend `Term::Recurse` to admit a
+short-circuit predicate, generalizing it to "primitive recursion with
+optional early termination" (one variant covering both `fold_n` and
+`first_admit`). Rejected — conflates two semantically-distinct
+operations into one Term variant. The fold-rule branches on whether the
+short-circuit predicate is present, complicating per-variant reasoning.
+Each Term variant should have one clear semantic; primitive recursion
+(fold) and bounded search (find) are categorically distinct
+(catamorphism vs partial function).
+
+**Rejected alternative 2**: Keep
+`` first_admit’s lowering as `Term::Recurse `` and rely on the
+implementation-runtime override per ADR-026 G16 indefinitely. Rejected —
+the typed-iso surface cannot carry the inference end-to-end;
+foundation’s catamorphism iterates 2^32 times unconditionally for
+`WittLevel::W32` (~6 hours wall-clock per call). The
+implementation-runtime override is sanctioned for strategy selection,
+not for structural correctness gaps that make foundation’s catamorphism
+infeasible. prism-btc’s `traverse_sequential` cannot retire under this
+alternative.
+
+**Rejected alternative 3**: Add `Term::FoldIter` as a separate variant
+for `fold_n` (with iteration-counter binding) AND `Term::FirstAdmit` for
+search (with iteration-counter binding plus short-circuit), so
+`Term::Recurse` stays single-purpose for raw primitive recursion.
+Rejected — adds two variants to the Term enum where one variant addition
+(`FirstAdmit`) plus a fold-rule extension (\`Term::Recurse’s scope)
+suffices. The iteration-counter binding is a small generalization of
+\`Term::Recurse’s existing scope-extension mechanism (the
+dependent-types primitive-recursion eliminator binds both predecessor’s
+result AND iteration counter — the canonical mathematical shape); making
+it implicit via foundation-fixed name indices keeps \`Term::Recurse’s
+data structure stable.
+
+**Rejected alternative 4**: Replace `Term::Recurse` entirely with
+`Term::FirstAdmit` and have `fold_n` lower through `Term::FirstAdmit`
+with a predicate that always returns false (so search iterates the full
+domain) plus an accumulator threaded through the predicate’s scope.
+Rejected — semantically incorrect: `Term::FirstAdmit` returns a
+coproduct value `(discriminator, idx)` per ADR-034’s result-value
+convention; `fold_n` returns the accumulator after `n` iterations at the
+accumulator’s declared shape. The result shapes differ structurally;
+conflating them via predicate-tricks breaks the catamorphism’s
+uniqueness property and conflicts with ADR-019’s initial-algebra
+commitment.
+
+**Rejected alternative 5**: Carry the iteration counter through an
+explicit `Term::Application` with a `PrimitiveOp::IterIndex`
+discriminant that the catamorphism interprets as "current iteration
+counter at the enclosing Recurse/FirstAdmit." Rejected — `PrimitiveOp`
+is the substrate’s first-order operation vocabulary; `IterIndex` is a
+binding-resolution mechanism, not a primitive operation. Smuggling a
+binding through `PrimitiveOp` violates the architectural separation
+between Term variants (which carry binding semantics) and PrimitiveOp
+discriminants (which carry first-order operations).
