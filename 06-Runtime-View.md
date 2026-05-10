@@ -93,16 +93,23 @@ alt="Scenario 1: Principal Data Path Execution" />
     `Term::Lift`/`Project` perform Witt-level transitions; `Term::Match`
     dispatches on the scrutinee against the arm patterns;
     `Term::Recurse` performs well-founded recursion guarded by the
-    descent measure; `Term::Unfold` performs the coalgebraic step;
-    `Term::Try` propagates failures through the outer Result or routes
-    them through a handler; `Term::AxisInvocation` (the
-    substitution-axis-realized verb form per ADR-026 G19, generalized
-    per ADR-030) dispatches through the application’s `AxisTuple`
-    selection to the right axis impl’s kernel (for `HashAxis`, the
-    prism-crypto-declared axis per ADR-031, this delegates to the
-    application’s selected hash impl); `Term::ProjectField` (per
-    ADR-033) slices a byte range from a recursively-folded source value
-    to extract a product-shape field. The catamorphism produces output
+    descent measure with the iteration counter bound through the
+    foundation-fixed `RECURSE_IDX_NAME_INDEX` per ADR-034;
+    `Term::Unfold` performs the coalgebraic step; `Term::Try` propagates
+    failures through the outer Result or routes them through a handler;
+    `Term::AxisInvocation` (the substitution-axis-realized verb form per
+    ADR-026 G19, generalized per ADR-030) dispatches through the
+    application’s `AxisTuple` selection to the right axis impl’s kernel
+    (for `HashAxis`, the prism-crypto-declared axis per ADR-031, this
+    delegates to the application’s selected hash impl);
+    `Term::ProjectField` (per ADR-033) slices a byte range from a
+    recursively-folded source value to extract a product-shape field;
+    `Term::FirstAdmit` (per ADR-034) iterates `idx` ascending across
+    `[0, <domain>::CYCLE_SIZE)` with the candidate bound through the
+    foundation-fixed `FIRST_ADMIT_IDX_NAME_INDEX`, structurally
+    short-circuiting at the first admitting candidate and emitting a
+    coproduct-shaped TermValue (`(0x01, idx_bytes)` for found,
+    `(0x00, padding)` for not-found). The catamorphism produces output
     bytes, populated into the
     `` Grounded’s value payload (per ADR-028, accessible via `output_bytes() ``).
     The stage produces a `Grounded<Output>` (carrying both the metadata

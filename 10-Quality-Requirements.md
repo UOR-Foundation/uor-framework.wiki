@@ -78,8 +78,10 @@ fold-rules (ADR-029) are realized as monomorphic evaluations of
 primitive-operation calls or to direct calls into the substitution-axis
 impls (the AxisTuple’s static `dispatch(axis_index, kernel_id, &inputs)`
 per ADR-030 for `Term::AxisInvocation`; pure byte-slicing for
-`Term::ProjectField` per ADR-033); no runtime dispatch occurs in the
-catamorphism’s evaluation.
+`Term::ProjectField` per ADR-033; bounded iteration with
+iteration-counter binding for `Term::Recurse` per ADR-034; bounded
+search with structural short-circuit for `Term::FirstAdmit` per
+ADR-034); no runtime dispatch occurs in the catamorphism’s evaluation.
 
 **Response measure**: The executable’s runtime cost is bounded by: the
 cost of the author’s `Hasher` invocation at certificate emission (called

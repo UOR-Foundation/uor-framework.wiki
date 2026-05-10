@@ -489,6 +489,21 @@ and the PrimitiveOp discriminants; the SDK macros emit consumers; the
 closure check at the macro invocation validates the grammar form against
 the receiver’s shape and the snapshot’s catalog).
 
+Per ADR-034, the closure-body grammar’s `first_admit` (G16) lowering
+shifts from `Term::Recurse` to `Term::FirstAdmit` (the twelfth Term
+variant), and
+`` Term::Recurse’s fold-rule extends with the iteration-counter binding via the foundation-fixed `RECURSE_IDX_NAME_INDEX ``.
+Together these let foundation’s catamorphism evaluate bounded search
+(with structural short-circuit on first admission) and bounded fold
+(with iteration-counter access in step bodies above
+`FOLD_UNROLL_THRESHOLD`) end-to-end. The implementation-runtime override
+per ADR-026 G16’s three-way responsibility split remains available for
+strategy selection — sequential vs parallel coset traversal,
+cancellation policy, cost-budget enforcement — but is no longer
+load-bearing for structural correctness; the typed-iso surface carries
+the architectural commitments through \`pipeline::run_route’s
+catamorphism.
+
 ## Cross-Crate Construction Surface
 
 `uor-foundation` exposes a set of `pub` mint primitives — `mint_datum`,
@@ -581,10 +596,11 @@ substitution-axis-invocation, and field-projection operators. Initiality
 means: for any carrier supporting the same enriched structure, there is
 a **unique** structure-preserving map from `Term` into that carrier.
 Pure-F-algebra carriers admit only the first-order operators; enriched
-carriers admit all eleven variants (the original nine plus
+carriers admit all twelve variants (the original nine plus
 `AxisInvocation` per ADR-029 + ADR-030 for substitution-axis-realized
 verbs plus `ProjectField` per ADR-033 for product-shape field-access
-projection).
+projection plus `FirstAdmit` per ADR-034 for bounded search with
+structural short-circuit).
 `` pipeline::run’s carrier is enriched: each non-first-order variant is given operational meaning by a corresponding carrier-side mechanism the implementation supplies per ADR-029’s per-variant fold-rules. Uniqueness of the catamorphism follows from the enriched initiality of `Term ``.
 The tree is independent of any interpretation; the interpretations are
 the algebras.
