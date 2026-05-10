@@ -70,27 +70,39 @@ layer mediating any portion of it. Trait dispatches that appear in the
 Rust source are resolved monomorphically by the toolchain at compile
 time. The disassembled output of `` prism’s `pipeline::run `` contains
 direct calls into
-`` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages) and the author’s chosen axis impls (per the AxisTuple selection — for hashing routes, the prism-crypto-declared `HashAxis ``
-impl per ADR-031), with no virtual table dispatch, no string-keyed
-lookups, no runtime type inspection. The catamorphism’s per-variant
-fold-rules (ADR-029) are realized as monomorphic evaluations of
-`Term`-tree structure: each variant’s fold-rule resolves to direct
-primitive-operation calls or to direct calls into the substitution-axis
-impls (the AxisTuple’s static `dispatch(axis_index, kernel_id, &inputs)`
-per ADR-030 for `Term::AxisInvocation`; pure byte-slicing for
+`` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages), the author’s chosen axis impls (per the AxisTuple selection — for hashing routes, the prism-crypto-declared `HashAxis ``
+impl per ADR-031), and the author’s chosen resolver impls (per the
+ResolverTuple selection per ADR-036 — for ψ-chain routes, the
+application’s `NerveResolver`/`ChainComplexResolver`/etc. impls), with
+no virtual table dispatch, no string-keyed lookups, no runtime type
+inspection. The catamorphism’s per-variant fold-rules (ADR-029) are
+realized as monomorphic evaluations of `Term`-tree structure: each
+variant’s fold-rule resolves to direct primitive-operation calls, direct
+calls into the substitution-axis impls (the AxisTuple’s static
+`dispatch(axis_index, kernel_id, &inputs)` per ADR-030 for
+`Term::AxisInvocation`), or direct calls into the resolver impls (the
+ResolverTuple’s per-category accessor methods per ADR-036 for the eight
+resolver-bound ψ-Term variants — `Term::Nerve`, `Term::ChainComplex`,
+`Term::HomologyGroups`, `Term::CochainComplex`,
+`Term::CohomologyGroups`, `Term::PostnikovTower`,
+`Term::HomotopyGroups`, `Term::KInvariants`); pure byte-slicing for
 `Term::ProjectField` per ADR-033; bounded iteration with
 iteration-counter binding for `Term::Recurse` per ADR-034; bounded
-search with structural short-circuit for `Term::FirstAdmit` per
-ADR-034); no runtime dispatch occurs in the catamorphism’s evaluation.
+search with structural short-circuit for `Term::FirstAdmit` per ADR-034;
+pure computation on already-resolved homology groups for `Term::Betti`
+per ADR-035; no runtime dispatch occurs in the catamorphism’s evaluation
+across any of the twenty-one Term variants.
 
 **Response measure**: The executable’s runtime cost is bounded by: the
 cost of the author’s `Hasher` invocation at certificate emission (called
 exactly once); the cost of the catamorphism’s fold-rules applied to the
 route’s Term tree (per ADR-029, including any `Hasher` invocations the
-route requested via `hash(input)` per ADR-026 G19); the cost of
-input-binding serialization via `IntoBindingValue::into_binding_bytes`
-into the `ROUTE_INPUT_BUFFER_BYTES` stack buffer (per ADR-023); the cost
-of accumulating the catamorphism’s output into the
+route requested via `hash(input)` per ADR-026 G19, plus any resolver
+invocations through the ResolverTuple’s per-category accessors for
+ψ-Term variants per ADR-036); the cost of input-binding serialization
+via `IntoBindingValue::into_binding_bytes` into the
+`ROUTE_INPUT_BUFFER_BYTES` stack buffer (per ADR-023); the cost of
+accumulating the catamorphism’s output into the
 `ROUTE_OUTPUT_BUFFER_BYTES` stack buffer (per ADR-028); and the cost of
 writing the trace’s events. There is no measurable overhead beyond these
 costs.

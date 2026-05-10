@@ -71,37 +71,42 @@ alt="Scenario 1: Principal Data Path Execution" />
 
 7.  The application invokes `` prism’s `pipeline::run `` with the
     `Validated<CompileUnit, FinalPhase>` and the substitution-axis
-    selections (`HostTypes`, `HostBounds`, `Hasher`). The `Datum`
-    admission in step 3 was produced by
-    `` uor-foundation’s `mint_datum `` primitive (called from inside the
-    `Grounding` impl); subsequent UOR-domain admissions (`Triad`,
-    `Derivation`, `FreeRank`) are produced by
+    selections (`HostTypes`, `HostBounds`, `AxisTuple` per ADR-030 — the
+    third position generalizing ADR-007’s original single `Hasher` axis
+    to a tuple of axis trait selections such as `HashAxis` from
+    prism-crypto per ADR-031) plus the model declaration’s
+    `ResolverTuple` (the fourth substrate parameter per ADR-036,
+    carrying application-provided per-value content for resolver-bound
+    ψ-Term variants per ADR-035). The `Datum` admission in step 3 was
+    produced by `` uor-foundation’s `mint_datum `` primitive (called
+    from inside the `Grounding` impl); subsequent UOR-domain admissions
+    (`Triad`, `Derivation`, `FreeRank`) are produced by
     `` uor-foundation’s mint primitives, called from inside `pipeline::run ``
     at the corresponding stages.
 
 8.  `pipeline::run` executes the principal data path’s `PipelineRun`
     stage. It evaluates the route’s Term tree as a structural fold (the
-    catamorphism per ADR-029), applying the per-variant fold-rules:
-    `Term::Literal` emits a constant byte sequence at its declared Witt
-    level; `Term::Variable` looks up the binding identified by
-    `name_index` (`name_index = 0` resolves to the route input value
-    serialized via `IntoBindingValue` per ADR-023; other indices resolve
-    to `let`-introduced bindings); `Term::Application` applies a
-    `PrimitiveOp` to the recursively-folded args (per the canonical
-    catalog at the snapshot per ADR-013/TR-08, including byte-level
-    comparison and concatenation per the foundation 0.3.5+ catalog);
-    `Term::Lift`/`Project` perform Witt-level transitions; `Term::Match`
-    dispatches on the scrutinee against the arm patterns;
-    `Term::Recurse` performs well-founded recursion guarded by the
-    descent measure with the iteration counter bound through the
-    foundation-fixed `RECURSE_IDX_NAME_INDEX` per ADR-034;
-    `Term::Unfold` performs the coalgebraic step; `Term::Try` propagates
-    failures through the outer Result or routes them through a handler;
-    `Term::AxisInvocation` (the substitution-axis-realized verb form per
-    ADR-026 G19, generalized per ADR-030) dispatches through the
-    application’s `AxisTuple` selection to the right axis impl’s kernel
-    (for `HashAxis`, the prism-crypto-declared axis per ADR-031, this
-    delegates to the application’s selected hash impl);
+    catamorphism per ADR-029), applying the per-variant fold-rules
+    across all twenty-one `Term` variants: `Term::Literal` emits a
+    constant byte sequence at its declared Witt level; `Term::Variable`
+    looks up the binding identified by `name_index` (`name_index = 0`
+    resolves to the route input value serialized via `IntoBindingValue`
+    per ADR-023; other indices resolve to `let`-introduced bindings);
+    `Term::Application` applies a `PrimitiveOp` to the
+    recursively-folded args (per the canonical catalog at the snapshot
+    per ADR-013/TR-08, including byte-level comparison and concatenation
+    per the foundation 0.3.5+ catalog); `Term::Lift`/`Project` perform
+    Witt-level transitions; `Term::Match` dispatches on the scrutinee
+    against the arm patterns; `Term::Recurse` performs well-founded
+    recursion guarded by the descent measure with the iteration counter
+    bound through the foundation-fixed `RECURSE_IDX_NAME_INDEX` per
+    ADR-034; `Term::Unfold` performs the coalgebraic step; `Term::Try`
+    propagates failures through the outer Result or routes them through
+    a handler; `Term::AxisInvocation` (the substitution-axis-realized
+    verb form per ADR-026 G19, generalized per ADR-030) dispatches
+    through the application’s `AxisTuple` selection to the right axis
+    impl’s kernel (for `HashAxis`, the prism-crypto-declared axis per
+    ADR-031, this delegates to the application’s selected hash impl);
     `Term::ProjectField` (per ADR-033) slices a byte range from a
     recursively-folded source value to extract a product-shape field;
     `Term::FirstAdmit` (per ADR-034) iterates `idx` ascending across
@@ -109,8 +114,23 @@ alt="Scenario 1: Principal Data Path Execution" />
     foundation-fixed `FIRST_ADMIT_IDX_NAME_INDEX`, structurally
     short-circuiting at the first admitting candidate and emitting a
     coproduct-shaped TermValue (`(0x01, idx_bytes)` for found,
-    `(0x00, padding)` for not-found). The catamorphism produces output
-    bytes, populated into the
+    `(0x00, padding)` for not-found); the nine ψ-chain Term variants per
+    ADR-035 (`Nerve`, `ChainComplex`, `HomologyGroups`, `Betti`,
+    `CochainComplex`, `CohomologyGroups`, `PostnikovTower`,
+    `HomotopyGroups`, `KInvariants`) lower from closure-body grammar
+    forms G21-G29 and parallel the ontology-defined ψ-maps (ψ_1..ψ_9) —
+    eight of the variants are resolver-bound, consulting the model
+    declaration’s `R: ResolverTuple` per ADR-036 at evaluation time to
+    retrieve the application-provided per-value content (`Term::Nerve`
+    consults `NerveResolver<H>` to construct the per-value constraint
+    nerve;
+    `Term::ChainComplex`/`HomologyGroups`/`CochainComplex`/`CohomologyGroups`/`PostnikovTower`/`HomotopyGroups`/`KInvariants`
+    each consult their corresponding resolver), and the resolver-free
+    variant `Betti` extracts the Betti-number array directly from the
+    HomologyGroups byte serialization; resolver impossibility-witnesses
+    (`RESOLVER_ABSENT` for Null\* resolvers, `CAPACITY_EXCEEDED` for
+    oversized records) propagate through `Term::Try` per ADR-022 D3 G9.
+    The catamorphism produces output bytes, populated into the
     `` Grounded’s value payload (per ADR-028, accessible via `output_bytes() ``).
     The stage produces a `Grounded<Output>` (carrying both the metadata
     fingerprint and the value payload) and a `Trace` simultaneously,

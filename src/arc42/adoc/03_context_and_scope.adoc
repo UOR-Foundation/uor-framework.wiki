@@ -16,7 +16,7 @@ The business context specifies the actors that exchange information with Prism, 
 
 | Application author
 | A person or team that authors a Rust crate importing `prism` (which re-exports `uor-foundation`'s type-declaration vocabulary; the author has only one crate to import) and distributes the resulting executable.
-| `ConstrainedTypeShape` declarations; `Grounding` impls; selection of `HostTypes`, `HostBounds`, and the `AxisTuple` (per ADR-030; the third substitution-axis position, with `HashAxis` from the prism-crypto standard-library sub-crate per ADR-031 as the canonical first member); runtime input bytes that the executable will process.
+| `ConstrainedTypeShape` declarations; `Grounding` impls; selection of `HostTypes`, `HostBounds`, the `AxisTuple` (per ADR-030; the third substitution-axis position, with `HashAxis` from the prism-crypto standard-library sub-crate per ADR-031 as the canonical first member), and the `ResolverTuple` (per ADR-036; the fourth model-declaration substrate parameter, declared via the `resolver!` SDK macro and carrying application-provided per-value content for resolver-bound ψ-Term variants per ADR-035); runtime input bytes that the executable will process.
 | Sealed pipeline outputs (`Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`, `FreeRank`, `Datum`); `Trace` values; typed impossibility witnesses when the input does not admit a `Grounded<T>`.
 
 | Application user

@@ -26,7 +26,7 @@ The 15288 System requirements definition process transforms stakeholder requirem
 
 - The six technical constraints TC-01 through TC-06 (section 2).
 
-- The three substitution axes — `HostTypes`, `HostBounds`, and the third position originally `Hasher` per ADR-007, generalized to `AxisTuple` per ADR-030 (a tuple of axis trait selections including `HashAxis` from prism-crypto per ADR-031) — with the contracts they impose (section 2).
+- The three substitution axes — `HostTypes`, `HostBounds`, and the third position originally `Hasher` per ADR-007, generalized to `AxisTuple` per ADR-030 (a tuple of axis trait selections including `HashAxis` from prism-crypto per ADR-031) — plus the fourth model-declaration substrate parameter `ResolverTuple` per ADR-036 (carrying application-provided per-value content for the eight resolver-bound ψ-Term variants per ADR-035), with the contracts they impose (section 2).
 
 - The three identifier conventions CV-01 through CV-03 (section 2).
 

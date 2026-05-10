@@ -97,10 +97,13 @@ items are:
   `tools/iso-19450-opd-coherence.txt`,
   `tools/iso-15288-processes.txt`).
 * The application author's selections of `HostTypes`, `HostBounds`,
-  and the `AxisTuple` (the substitution axes; section 2 — the third
+  the `AxisTuple` (the substitution axes; section 2 — the third
   position originally `Hasher` per ADR-007, generalized per ADR-030 to
   a tuple of axis trait selections including the prism-crypto-declared
-  `HashAxis` per ADR-031). These are application-level configuration,
+  `HashAxis` per ADR-031), and the `ResolverTuple` (the fourth
+  model-declaration substrate parameter per ADR-036 carrying
+  application-provided per-value content for resolver-bound ψ-Term
+  variants per ADR-035). These are application-level configuration,
   not Prism-level.
 
 Updating any pin is a deliberate maintainer act performed by direct
