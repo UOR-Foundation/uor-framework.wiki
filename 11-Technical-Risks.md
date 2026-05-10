@@ -361,13 +361,15 @@ as their disambiguator.
 **Description**: ADR-026’s G3-disambiguation rule specifies the macro’s
 identifier-resolution order: (1) reserved macro-vocabulary identifiers
 (`parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`,
-`partition_coproduct`, `hash`, `recurse`, `unfold`, `lift`, `project`);
-(2) lowercase `PrimitiveOp` identifiers from foundation’s canonical
-`PrimitiveOp` enum at any committed snapshot per ADR-022 D3 G3a
-(foundation 0.3.6: `add`, `sub`, `mul`, `xor`, `and`, `or`, `neg`,
-`bnot`, `succ`, `pred`, `le`, `lt`, `ge`, `gt`, `concat`); (3)
-axis-trait method identifiers from the model’s declared `AxisTuple` per
-ADR-030; (4) own-implementation verbs from `verb!`-emitted set; (5)
+`partition_coproduct`, `hash`, `recurse`, `unfold`, `lift`, `project`,
+`nerve`, `chain_complex`, `homology_groups`, `betti`, `cochain_complex`,
+`cohomology_groups`, `postnikov_tower`, `homotopy_groups`,
+`k_invariants`); (2) lowercase `PrimitiveOp` identifiers from
+foundation’s canonical `PrimitiveOp` enum at any committed snapshot per
+ADR-022 D3 G3a (foundation 0.3.6: `add`, `sub`, `mul`, `xor`, `and`,
+`or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`, `gt`, `concat`);
+(3) axis-trait method identifiers from the model’s declared `AxisTuple`
+per ADR-030; (4) own-implementation verbs from `verb!`-emitted set; (5)
 imported verbs via `use_verbs!`. An identifier matching none is a
 closure violation. Binary-operator forms per ADR-022 D3 G3b (`+`, `-`,
 `*`, `^`, `&`, `|`, `⇐`, `<`, `>=`, `>`) are recognized at expression

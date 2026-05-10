@@ -173,7 +173,7 @@ For the three Prism-mechanism types in `prism`: the `pub(crate)` constructors ar
 
 *Decision*: `prism` is closed under `uor-foundation`'s vocabulary. Every type `prism` exposes is derived from `uor-foundation`'s type-declaration vocabulary; every operation declaration `prism`'s vocabulary admits composes `uor-foundation::PrimitiveOp` discriminants. `prism` introduces no primitive types and no primitive operations of its own. The three Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`) are *seals over* `uor-foundation`'s types and the trace/certificate wire-format types, not new primitive types — they wrap and add invariants but do not introduce new domain content.
 
-*Consequences*: A `prism` amendment that needs a new primitive type or `PrimitiveOp` discriminant cannot proceed without first amending `uor-foundation`. This is the primary maintenance coupling between the two crates; it is captured as TR-08 (section 11). The benefit is that UORassembly's clauses are checkable by examining `uor-foundation` alone — the substrate is the full primitive vocabulary, and `prism` cannot smuggle in new primitives that would extend that vocabulary outside the substrate. A second benefit is that alternative Prism runtimes (per ADR-012) consuming `uor-foundation` are bounded by the same vocabulary; the closure property is what makes substrate-shared, runtime-distinct architectures coherent. Substrate closure under foundation's vocabulary (this ADR) is one of three architectural closures specified by ADR-024: substrate closure (this ADR + ADR-025's operator-set commitment), prism closure (ADR-026's operator-set commitment), and implementation closure (ADR-024's verb-pattern commitment). The three closures compose: prism's operator set takes substrate-closed operands; implementation verb sets compose prism operators applied to substrate primitives. ADR-030 specifies the substrate-extension declaration mechanism (the `axis!` SDK macro and the AxisTuple substitution-axis structure); ADR-031 specifies that the `prism` crate is the standard library — a façade re-exporting the architecture from `uor-foundation` plus the standard-library Layer-3 sub-crates that contribute axis declarations and verb declarations to the ecosystem. Together they extend ADR-013's substrate-closure framing to the universal-domain scope: any application's substrate-extension vocabulary (cryptographic primitives, tensor operations, homomorphic computation, high-precision arithmetic, etc.) is declared through the `axis!` mechanism and contributed by a Layer-3 crate (standard-library or third-party); the closure discipline applies per-axis at compile time. The architecture's substrate-amendment-via-foundation rule (per TR-08) governs `PrimitiveOp` and `ConstraintRef` extension; axis declarations are not substrate amendments — they extend the *substrate-extension lane*, not the substrate itself. ADR-032 extends `ConstrainedTypeShape`'s associated-const surface with `CYCLE_SIZE: u64`, governed by the substrate-amendment-via-foundation rule (TR-08); the SDK proc-macro reads it at expansion time for `first_admit`'s measure literal per ADR-026 G16. ADR-033 extends the `Term` enum with an eleventh variant `Term::ProjectField`, also governed by TR-08; the catamorphism's per-variant fold-rules extend with the new variant per ADR-029. Both ADRs preserve the closure discipline at every layer — the new associated const and the new Term variant are foundation-vetted, sealed, and consumed only through the SDK macro lane. The `PrimitiveOp` catalog has separately extended via TR-08 (foundation 0.3.5 added `Le`, `Lt`, `Ge`, `Gt`, `Concat` to the canonical catalog); ADR-022 D3 G3, ADR-026 G12, and ADR-029's Term::Application fold-rule reference the catalog as snapshot-specific rather than enumerating fixed-by-architecture. ADR-034 extends the `Term` enum with a twelfth variant `Term::FirstAdmit` (governed by TR-08) and extends `Term::Recurse`'s fold-rule with the iteration-counter binding via the foundation-fixed `RECURSE_IDX_NAME_INDEX` (the data structure is unchanged; only ADR-029's per-variant fold-rule extends). The catamorphism's per-variant fold-rules cover the new variant per ADR-029; the closure discipline applies — `Term::FirstAdmit` is emitted only by the `prism_model!` / `verb!` macro recognition of ADR-026 G16's `first_admit(<domain>, |<idx>| <predicate>)` form.
+*Consequences*: A `prism` amendment that needs a new primitive type or `PrimitiveOp` discriminant cannot proceed without first amending `uor-foundation`. This is the primary maintenance coupling between the two crates; it is captured as TR-08 (section 11). The benefit is that UORassembly's clauses are checkable by examining `uor-foundation` alone — the substrate is the full primitive vocabulary, and `prism` cannot smuggle in new primitives that would extend that vocabulary outside the substrate. A second benefit is that alternative Prism runtimes (per ADR-012) consuming `uor-foundation` are bounded by the same vocabulary; the closure property is what makes substrate-shared, runtime-distinct architectures coherent. Substrate closure under foundation's vocabulary (this ADR) is one of three architectural closures specified by ADR-024: substrate closure (this ADR + ADR-025's operator-set commitment), prism closure (ADR-026's operator-set commitment), and implementation closure (ADR-024's verb-pattern commitment). The three closures compose: prism's operator set takes substrate-closed operands; implementation verb sets compose prism operators applied to substrate primitives. ADR-030 specifies the substrate-extension declaration mechanism (the `axis!` SDK macro and the AxisTuple substitution-axis structure); ADR-031 specifies that the `prism` crate is the standard library — a façade re-exporting the architecture from `uor-foundation` plus the standard-library Layer-3 sub-crates that contribute axis declarations and verb declarations to the ecosystem. Together they extend ADR-013's substrate-closure framing to the universal-domain scope: any application's substrate-extension vocabulary (cryptographic primitives, tensor operations, homomorphic computation, high-precision arithmetic, etc.) is declared through the `axis!` mechanism and contributed by a Layer-3 crate (standard-library or third-party); the closure discipline applies per-axis at compile time. The architecture's substrate-amendment-via-foundation rule (per TR-08) governs `PrimitiveOp` and `ConstraintRef` extension; axis declarations are not substrate amendments — they extend the *substrate-extension lane*, not the substrate itself. ADR-032 extends `ConstrainedTypeShape`'s associated-const surface with `CYCLE_SIZE: u64`, governed by the substrate-amendment-via-foundation rule (TR-08); the SDK proc-macro reads it at expansion time for `first_admit`'s measure literal per ADR-026 G16. ADR-033 extends the `Term` enum with an eleventh variant `Term::ProjectField`, also governed by TR-08; the catamorphism's per-variant fold-rules extend with the new variant per ADR-029. Both ADRs preserve the closure discipline at every layer — the new associated const and the new Term variant are foundation-vetted, sealed, and consumed only through the SDK macro lane. The `PrimitiveOp` catalog has separately extended via TR-08 (foundation 0.3.5 added `Le`, `Lt`, `Ge`, `Gt`, `Concat` to the canonical catalog); ADR-022 D3 G3, ADR-026 G12, and ADR-029's Term::Application fold-rule reference the catalog as snapshot-specific rather than enumerating fixed-by-architecture. ADR-034 extends the `Term` enum with a twelfth variant `Term::FirstAdmit` (governed by TR-08) and extends `Term::Recurse`'s fold-rule with the iteration-counter binding via the foundation-fixed `RECURSE_IDX_NAME_INDEX` (the data structure is unchanged; only ADR-029's per-variant fold-rule extends). The catamorphism's per-variant fold-rules cover the new variant per ADR-029; the closure discipline applies — `Term::FirstAdmit` is emitted only by the `prism_model!` / `verb!` macro recognition of ADR-026 G16's `first_admit(<domain>, |<idx>| <predicate>)` form. ADR-035 extends the `Term` enum with nine new ψ-chain Term variants — `Nerve`, `ChainComplex`, `HomologyGroups`, `Betti`, `CochainComplex`, `CohomologyGroups`, `PostnikovTower`, `HomotopyGroups`, `KInvariants` (governed by TR-08) — bringing the enum from twelve variants to twenty-one. The catamorphism's per-variant fold-rules cover the new variants per ADR-029; eight of the nine variants are resolver-bound (consult the model declaration's `R: ResolverTuple` per ADR-036 at evaluation time); one (Betti) is resolver-free (pure computation on resolved homology groups). The ψ-Term variants parallel the ontology-defined ψ_1..ψ_9 maps in `spec/src/namespaces/op.rs` and `spec/src/namespaces/homology.rs`. The closure discipline applies — ψ-Term variants are emitted only by the `prism_model!` / `verb!` macro recognition of ADR-022 D3's grammar forms G21-G29 per ADR-035. ADR-036 extends the model declaration's parameter shape with a fourth substrate parameter `R: ResolverTuple` (governed by TR-08), paralleling the AxisTuple per ADR-030. The ResolverTuple carries application-provided resolver instances for resolver-bound substrate operations (the eight resolver-bound ψ-Term variants per ADR-035, plus future resolver-bound operations per future ADR-013/TR-08 amendments). Foundation declares the `ResolverTuple` trait, the `ResolverCategory` enum, the eight resolver traits per ADR-035 (`NerveResolver<H>`, `ChainComplexResolver<H>`, `HomologyGroupResolver<H>`, `CochainComplexResolver<H>`, `CohomologyGroupResolver<H>`, `PostnikovResolver<H>`, `HomotopyGroupResolver<H>`, `KInvariantResolver<H>`), the marker traits (`HasNerveResolver<H>`, etc.), the `MAX_RESOLVER_TUPLE_ARITY` const, and the Null* resolver impls. Foundation's `pipeline::run_route` extends to thread the ResolverTuple through the evaluation environment. The closure discipline applies — resolver-bound substrate operations are emitted only by macro recognition of the corresponding closure-body grammar forms; resolver impls are application-provided, sealed by the `resolver!` macro per ADR-036.
 
 *Rejected alternative 1*: `prism` may introduce new primitive types and operations. Rejected because it makes the substrate's vocabulary insufficient to characterize Prism implementations; UORassembly clauses would have to enumerate primitives across both crates, and alternative runtimes would each carry their own primitive extensions, defeating the substrate-as-shared-vocabulary property.
 
@@ -288,7 +288,7 @@ The substrate-vs-implementor split (ADR-007's three-position pattern) extends na
 
 *Context*: ADR-019 establishes that a Prism application's compiled form is the catamorphism induced by initiality of `Term` against `prism`'s declared F-algebra carrier. The structure is correct, but a developer reading the wiki for the first time and starting to build an application has no surface that names "the model I am declaring." Foundation owns the categorical machinery (ADR-019); `prism`'s job is to surface it as the developer's contract. Without that contract, the structure exists but is not actionable: the developer assembles `ConstrainedTypeShape` impls, picks substitution-axis selections, and writes hand-rolled Rust to compose them, with no type system enforcing that the composition is the unique homomorphism the architecture demands. Real-world Prism applications observed in the field exhibit exactly this failure mode: the operations are foundation-vocabulary; the composition is hand-rolled outside the type system; the categorical structure (catamorphism + anamorphism + trace as residue object) exists in the documentation but not in the code.
 
-*Decision*: `prism` exposes a public trait `PrismModel` codifying the application author's hylomorphism contract. The trait carries three associated types — `Input`, `Output`, `Route` — and one method, `forward(input: Input) -> Result<Grounded<Output>, PipelineFailure>` (signature aligned with `pipeline::run`'s contract). `Input` and `Output` are `ConstrainedTypeShape` impls declared in foundation vocabulary. `Route` is a type-level witness of the value-level term tree that maps `Input` to `Output`. The witness is emitted by a `prism`-side proc-macro `prism_model!` (per ADR-022 D3; emitted from `uor-foundation-sdk` per ADR-015's bundling) from the application author's syntactic Route declaration; the macro emits both the type-level witness (which the application's `Route` associated type aliases) and the value-level `TermArena` slice `pipeline::run` consumes. The witness's nodes range over the full `Term` enum (the twelve variants in `foundation::enforcement::Term`: nine from ADR-022 D3 — `Literal`, `Variable`, `Application`, `Lift`, `Project`, `Match`, `Recurse`, `Unfold`, `Try` — plus `AxisInvocation` added in ADR-029 as `HasherProjection` and generalized per ADR-030, plus `ProjectField` per ADR-033, plus `FirstAdmit` per ADR-034); the value-level slice is the arena form `pipeline::run` traverses. The bound that any `Route` MUST satisfy is *closure under foundation vocabulary*, expressed at the type level by the `FoundationClosed` trait `prism` declares. The trait carries one method, `fn arena_slice() -> &'static [Term]`, that returns the route's term-tree slice (the value-level state the macro emits alongside the impl); `pipeline::run_route` reads `<M::Route as FoundationClosed>::arena_slice()` to populate the `CompileUnit`'s `root_term`. The route-emitting macro emits an impl of `FoundationClosed` for the witness it generates if and only if every node in the witnessed tree is a foundation-vocabulary item; a witness for a tree that imports a function outside foundation vocabulary receives no impl, and the application fails to compile with an unsatisfied bound on `Route`. The check is performed at the application's compile time by UORassembly (TC-04, ADR-006). `forward` is the catamorphism into `pipeline::run`'s runtime carrier; the application author does not write `forward`'s body — `prism` derives it from the model's `Route` declaration via initiality of `Term` (ADR-019). The trait codifies a hylomorphism-with-verifiable-round-trip structure (catamorphism from `Input` to `Result<Grounded<Output>, PipelineFailure>`, recoverable anamorphism through the trace to `Certified<GroundingCertificate>`); it does not realize a standard categorical-optic shape, and the trait's name derives from the implementation crate's name, not from the categorical *Prism* optic.
+*Decision*: `prism` exposes a public trait `PrismModel` codifying the application author's hylomorphism contract. The trait carries three associated types — `Input`, `Output`, `Route` — and one method, `forward(input: Input) -> Result<Grounded<Output>, PipelineFailure>` (signature aligned with `pipeline::run`'s contract). `Input` and `Output` are `ConstrainedTypeShape` impls declared in foundation vocabulary. `Route` is a type-level witness of the value-level term tree that maps `Input` to `Output`. The witness is emitted by a `prism`-side proc-macro `prism_model!` (per ADR-022 D3; emitted from `uor-foundation-sdk` per ADR-015's bundling) from the application author's syntactic Route declaration; the macro emits both the type-level witness (which the application's `Route` associated type aliases) and the value-level `TermArena` slice `pipeline::run` consumes. The witness's nodes range over the full `Term` enum (the twenty-one variants in `foundation::enforcement::Term`: nine from ADR-022 D3 — `Literal`, `Variable`, `Application`, `Lift`, `Project`, `Match`, `Recurse`, `Unfold`, `Try` — plus `AxisInvocation` added in ADR-029 as `HasherProjection` and generalized per ADR-030, plus `ProjectField` per ADR-033, plus `FirstAdmit` per ADR-034, plus the nine ψ-chain variants per ADR-035: `Nerve`, `ChainComplex`, `HomologyGroups`, `Betti`, `CochainComplex`, `CohomologyGroups`, `PostnikovTower`, `HomotopyGroups`, `KInvariants`); the value-level slice is the arena form `pipeline::run` traverses. The bound that any `Route` MUST satisfy is *closure under foundation vocabulary*, expressed at the type level by the `FoundationClosed` trait `prism` declares. The trait carries one method, `fn arena_slice() -> &'static [Term]`, that returns the route's term-tree slice (the value-level state the macro emits alongside the impl); `pipeline::run_route` reads `<M::Route as FoundationClosed>::arena_slice()` to populate the `CompileUnit`'s `root_term`. The route-emitting macro emits an impl of `FoundationClosed` for the witness it generates if and only if every node in the witnessed tree is a foundation-vocabulary item; a witness for a tree that imports a function outside foundation vocabulary receives no impl, and the application fails to compile with an unsatisfied bound on `Route`. The check is performed at the application's compile time by UORassembly (TC-04, ADR-006). `forward` is the catamorphism into `pipeline::run`'s runtime carrier; the application author does not write `forward`'s body — `prism` derives it from the model's `Route` declaration via initiality of `Term` (ADR-019). The trait codifies a hylomorphism-with-verifiable-round-trip structure (catamorphism from `Input` to `Result<Grounded<Output>, PipelineFailure>`, recoverable anamorphism through the trace to `Certified<GroundingCertificate>`); it does not realize a standard categorical-optic shape, and the trait's name derives from the implementation crate's name, not from the categorical *Prism* optic.
 
 *Route's level*: `Route` is exposed as an associated **type**, not a value-level constant. The associated-type form admits a trait-bound enforcement of closure under foundation vocabulary (the marker trait the route-emitting macro produces), which `pipeline::run`'s contract requires at the application's compile time. A value-level alternative (e.g., `const ROUTE: &'static [Term]`) is feasible but would require a separate `const fn` validator or build script to enforce closure, since Rust's const-context evaluation does not admit trait-bound checks on values. The "type carries the proof, value carries the data" split — the type-level witness proves closure; the value-level arena carries the term tree — is the canonical Rust idiom for compile-time-checked structured data and is what this trait adopts.
 
@@ -454,7 +454,14 @@ where Self: __sdk_seal::Sealed {
 // (per ADR-034), `UNFOLD_PLACEHOLDER_NAME_INDEX`, and
 // `FIRST_ADMIT_IDX_NAME_INDEX` (per ADR-034) for binding the iteration
 // and recursion placeholders the catamorphism's per-variant fold-rules
-// resolve at evaluation time.
+// resolve at evaluation time. The PrismModel trait has four substrate
+// parameters per ADR-030 + ADR-036: `H: Hasher` (the cryptographic
+// hashing axis per ADR-022 D5), `B: HostBounds` (host bounds per
+// ADR-022 D5), `A: AxisTuple` (substitution-axis tuple per ADR-030),
+// `R: ResolverTuple` (resolver tuple per ADR-036). The catamorphism's
+// evaluation environment threads all four parameters; ψ-Term variants
+// per ADR-035 consult the ResolverTuple at evaluation time for
+// per-value content provision.
 ----
 
 The model author selects the axes at the `impl` site: `impl PrismModel<DefaultHostTypes, MyHostBounds, (MyHashAxisImpl,)> for MyModel { … }` — the third position is now an `AxisTuple` per ADR-030, with single-axis selections written as a 1-tuple (e.g., a single `HashAxis` impl from prism-crypto for content-addressing routes; multi-axis tuples for cross-domain models). The trait itself stays at three associated types (Input, Output, Route), preserving ADR-020's contract surface. The axis-as-trait-parameter form expresses the H-indexed family (ADR-019, *Consequences*) directly: each `impl` block names the family member. An application that uses two distinct axis selections has two `impl PrismModel<…> for MyModel` blocks (one per selection); each is a distinct member of the indexed family and produces its own monomorphized `forward`.
@@ -465,10 +472,10 @@ The axis-as-trait-parameter form was chosen over the alternatives: adding three 
 
 [source,rust]
 ----
-pub fn run_route<H, B, A, M>(input: M::Input) -> Result<Grounded<M::Output>, PipelineFailure>
-where H: HostTypes, B: HostBounds, A: AxisTuple,
-      M: PrismModel<H, B, A>,
-      <M as PrismModel<H, B, A>>::Route: AsRef<&'static TermArena>;
+pub fn run_route<H, B, A, R, M>(input: M::Input, axes: &A, resolvers: &R) -> Result<Grounded<M::Output>, PipelineFailure>
+where H: HostTypes, B: HostBounds, A: AxisTuple, R: ResolverTuple,
+      M: PrismModel<H, B, A, R>,
+      <M as PrismModel<H, B, A, R>>::Route: AsRef<&'static TermArena>;
 ----
 
 The `prism_model!`-emitted `forward` body calls `prism::pipeline::run_route::<H, B, A, Self>(input)`. `run_route` constructs the `Validated<CompileUnit, FinalPhase>` from the model's `Route` (whose `&'static [Term]` arena slice is read via `<M::Route as FoundationClosed>::arena_slice()`, per D6) plus the input value (serialized to a transient `BindingEntry` via the `IntoBindingValue` trait, per ADR-023), and invokes `pipeline::run` against it. The lower-level `pipeline::run<T, P, H>(unit: Validated<CompileUnit, P>)` API remains for callers that want to construct the `CompileUnit` themselves (e.g., test harnesses, conformance suites, alternative SDK surfaces); the higher-level `run_route` is what `PrismModel::forward` calls and what the wiki commits to as the canonical model-execution surface.
@@ -680,7 +687,7 @@ The same three-way split applies to `fold_n` and `tree_fold`. For `fold_n`, foun
 
 The G12–G19 grammar (specified at ADR-022 D3's grammar table after G11):
 
-* G12 — `compose`. Recognized as nested function-call expressions: `f(g(input))` lowers to `compose(f, g)` applied to `input`. The macro recognizes nesting depth bounded only by HostBounds. (No new identifier reserved; nesting is the canonical Rust syntax for compose.) *Disambiguation from G3*: G3a recognizes the lowercase `PrimitiveOp` identifiers from foundation's canonical `PrimitiveOp` enum at any committed snapshot (foundation 0.3.6: `add`, `sub`, `mul`, `xor`, `and`, `or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`, `gt`, `concat`); G12 recognizes any other identifier as a verb call (resolved against the implementation's declared verb set per ADR-024's `verb!` macro). The macro's identifier-resolution order is: (1) reserved macro-vocabulary identifiers — G13–G19's `parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`, `partition_coproduct`, `hash`, plus the named grammar forms whose identifiers are reserved per ADR-022 D3 (`recurse` for G7, `unfold` for G8, `lift` for G4, `project` for G5); (2) `PrimitiveOp` identifiers per G3a (from the canonical catalog at the snapshot); (3) axis-trait method identifiers from the model's declared AxisTuple per ADR-030 (resolved against the trait methods declared by each axis in the tuple, with `(axis_index, kernel_id)` determined by tuple position and `KERNEL_<NAME>` const respectively); (4) verbs from the declaring implementation's `verb!`-emitted set; (5) verbs imported via `use_verbs!` (per ADR-024). An identifier matching none of these is a closure violation. Binary-operator forms per G3b are recognized at expression syntax level before identifier resolution and don't participate in the resolution order.
+* G12 — `compose`. Recognized as nested function-call expressions: `f(g(input))` lowers to `compose(f, g)` applied to `input`. The macro recognizes nesting depth bounded only by HostBounds. (No new identifier reserved; nesting is the canonical Rust syntax for compose.) *Disambiguation from G3*: G3a recognizes the lowercase `PrimitiveOp` identifiers from foundation's canonical `PrimitiveOp` enum at any committed snapshot (foundation 0.3.6: `add`, `sub`, `mul`, `xor`, `and`, `or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`, `gt`, `concat`); G12 recognizes any other identifier as a verb call (resolved against the implementation's declared verb set per ADR-024's `verb!` macro). The macro's identifier-resolution order is: (1) reserved macro-vocabulary identifiers — G13–G19's `parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`, `partition_coproduct`, `hash`, plus the named grammar forms whose identifiers are reserved per ADR-022 D3 (`recurse` for G7, `unfold` for G8, `lift` for G4, `project` for G5), plus the ψ-chain Term grammar forms per ADR-035 (`nerve` for G21, `chain_complex` for G22, `homology_groups` for G23, `betti` for G24, `cochain_complex` for G25, `cohomology_groups` for G26, `postnikov_tower` for G27, `homotopy_groups` for G28, `k_invariants` for G29); (2) `PrimitiveOp` identifiers per G3a (from the canonical catalog at the snapshot); (3) axis-trait method identifiers from the model's declared AxisTuple per ADR-030 (resolved against the trait methods declared by each axis in the tuple, with `(axis_index, kernel_id)` determined by tuple position and `KERNEL_<NAME>` const respectively); (4) verbs from the declaring implementation's `verb!`-emitted set; (5) verbs imported via `use_verbs!` (per ADR-024). An identifier matching none of these is a closure violation. Binary-operator forms per G3b are recognized at expression syntax level before identifier resolution and don't participate in the resolution order.
 * G13 — `parallel_compose`. Recognized through the macro-vocabulary identifier `parallel`: `parallel(f, g)` produces the parallel-composed route. The macro emits the partition-product term-tree form. `parallel` is a reserved macro-vocabulary identifier (foundation does not export a Rust function `parallel`).
 * G14 — `fold_n`. Recognized as a macro-vocabulary call: `fold_n(<count_expr>, <init_expr>, |state, idx| <step_body>)` where `<count_expr>` is a compile-time-known quantity (const literal, type-parameter constant, or substitution-axis-derived constant). The macro emits the unrolled chain or `Term::Recurse` per the lowering rule; the chosen form is determined by a foundation-fixed unrolling threshold `pipeline::FOLD_UNROLL_THRESHOLD` (a `pub const usize`) — counts at or below the threshold unroll, counts above use `Term::Recurse`. `fold_n` is a reserved macro-vocabulary identifier.
 * G15 — `tree_fold`. Recognized as `tree_fold(<reducer_expr>, <leaves_expr>)` where `<leaves_expr>` is a finite-cardinality static array, a partition-product shape, or a HostBounds-bounded expression of compile-time-known length (e.g., a `[T; N]` array, a `partition_product!`-emitted operand list, or a substitution-axis-derived const-length sequence). The macro emits the level-by-level `fold_n` decomposition. `tree_fold` is a reserved macro-vocabulary identifier.
@@ -775,7 +782,11 @@ The value payload's fixed-capacity-on-stack representation is required by founda
 
 *Context*: ADR-019 names `pipeline::run` as the catamorphism induced by `Term`'s initial-algebra structure: the unique morphism from `Term` to the host carrier `Result<Grounded<T>, PipelineFailure>`. The catamorphism's defining property — turning Term-shaped input into carrier-shaped output by induction on Term structure — requires per-variant fold-rules that produce carrier values from variant components and recursive results. Foundation 0.3.2's `pipeline::run` validates the CompileUnit and emits a Grounded with CompileUnit-metadata fingerprints, but performs no Term-tree evaluation: the Term arena's contents do not influence the output's value-level result, only its path-attestation fingerprint. The catamorphism is named in ADR-019 but not realized in the implementation; the architectural claim "pipeline::run is the catamorphism" holds only at the metadata-attestation level. For the input-to-output routing to be observable end-to-end — for `forward(features)` to actually yield labels per ADR-020 + ADR-027 + ADR-028 — foundation must implement the catamorphism's per-variant evaluation semantics.
 
-*Decision*: `pipeline::run` evaluates the route's Term tree as a structural fold, with per-variant fold-rules specified normatively. The fold's result is the Output shape's bytes, populated into the Grounded's value payload (per ADR-028). The per-variant rules:
+*Decision*: `pipeline::run` evaluates the route's Term tree as a structural fold, with per-variant fold-rules specified normatively. The fold's result is the Output shape's bytes, populated into the Grounded's value payload (per ADR-028).
+
+The catamorphism's evaluation environment threads four substrate parameters per ADR-022 D5 + ADR-030 + ADR-036: `H: Hasher`, `B: HostBounds`, `A: AxisTuple`, `R: ResolverTuple`. Per-variant fold-rules consult the substrate parameters as their semantics require — `Term::AxisInvocation` consults the AxisTuple per ADR-030; the eight resolver-bound ψ-Term variants per ADR-035 consult the ResolverTuple per ADR-036; combinatorial Term variants and the resolver-free ψ-Term variant (Betti) evaluate without substrate-parameter consultation beyond the standard recursive fold over their operands. The fold-rule pattern is uniform across all twenty-one variants — same recursive evaluation, same TermValue carrier, same impossibility-witness propagation through `Term::Try` per ADR-022 D3 G9.
+
+The per-variant rules:
 
 * `Term::Literal { value, level }` — emit `value` as the result at Witt level `level`. The literal's bytes (in canonical big-endian form for the Witt level) are the variant's carrier value; recursion does not enter the fold.
 
@@ -801,11 +812,29 @@ The value payload's fixed-capacity-on-stack representation is required by founda
 
 * `Term::FirstAdmit { domain_size_index, predicate_index }` — evaluate `domain_size_index` (recursive fold) producing a `TermValue` carrying a non-negative integer N at the smallest WittLevel that fits N per ADR-022 D3 G1's u64-width commitment. For `idx` in `0..N` (ascending from 0, sequentially): evaluate `predicate_index` (recursive fold) in extended scope where `FIRST_ADMIT_IDX_NAME_INDEX` (a foundation-fixed name index per ADR-034) binds to a `TermValue` carrying `idx` at the same WittLevel as N's; if the result is non-zero (per foundation's existing zero/non-zero convention from ADR-029's primitive-comparison fold-rules: any TermValue whose byte sequence is not all-zero is "true"), emit a `TermValue` carrying the coproduct value `(0x01, idx_bytes)` (the "found" discriminator followed by `idx` packed at the domain's WittLevel byte width) and terminate the iteration. If no `idx` admits across the full range `[0, N)`, emit a `TermValue` carrying the coproduct value `(0x00, padding)` (the "not-found" discriminator followed by idx-width zero bytes; the padding bytes have no semantic meaning, structural padding only). Well-foundedness is structurally guaranteed by the bounded domain (`N` evaluations maximum). The variant is emitted by the `prism_model!` and `verb!` macros from the closure-body `first_admit(<domain>, |<idx>| <predicate>)` form per ADR-026 G16 + ADR-034.
 
+* `Term::Nerve { value_index }` — evaluate `value_index` (recursive fold) producing a per-value byte sequence `TermValue`; resolve the model's H-axis per ADR-022 D5; consult the ResolverTuple's `NerveResolver<H>` per ADR-036; call `R::nerve_resolver().resolve(value_bytes)` producing a SimplicialComplex byte serialization per ψ_1's identity `N(constraints) → SimplicialComplex` (the resolver encodes the application's "what constraints does this value induce?" semantics — the constraint structure is per-value, not a static const); emit a `TermValue` carrying the SimplicialComplex bytes. On resolver impossibility-witness (`CAPACITY_EXCEEDED`, `RESOLVER_ABSENT` for a `NullNerveResolver`), propagate through `Term::Try` per ADR-022 D3 G9. Per ADR-035.
+
+* `Term::ChainComplex { simplicial_index }` — evaluate `simplicial_index` (recursive fold) producing a SimplicialComplex `TermValue`; consult the ResolverTuple's `ChainComplexResolver` per ADR-036; call `R::chain_complex_resolver().resolve(simplicial_complex)` producing a ChainComplex byte serialization per ψ_2's identity `C(K) → ChainComplex`; emit a `TermValue` carrying the ChainComplex bytes. Per ADR-035.
+
+* `Term::HomologyGroups { chain_index }` — evaluate `chain_index` (recursive fold) producing a ChainComplex `TermValue`; consult the ResolverTuple's `HomologyGroupResolver` per ADR-036; call `R::homology_group_resolver().resolve(chain_complex)` producing a HomologyGroups byte serialization per ψ_3's identity `H_k(C) = ker(∂_k) / im(∂_{k+1})`; emit a `TermValue` carrying the HomologyGroups bytes. Per ADR-035.
+
+* `Term::Betti { homology_index }` — evaluate `homology_index` (recursive fold) producing a HomologyGroups `TermValue`; extract the Betti-number array directly from the HomologyGroups byte serialization per ψ_4's identity `β_k(K)` (foundation-vetted extraction; no resolver consultation since the HomologyGroups serialization carries the rank data already); emit a `TermValue` carrying the `[u32; MAX_BETTI_DIMENSION]` Betti-number array packed as `MAX_BETTI_DIMENSION × 4` contiguous bytes. Per ADR-035.
+
+* `Term::CochainComplex { chain_index }` — evaluate `chain_index` (recursive fold) producing a ChainComplex `TermValue`; consult the ResolverTuple's `CochainComplexResolver` per ADR-036; call `R::cochain_complex_resolver().resolve(chain_complex)` producing a CochainComplex byte serialization per ψ_5's identity `C^k = Hom(C_k, R)`; emit a `TermValue` carrying the CochainComplex bytes. Per ADR-035.
+
+* `Term::CohomologyGroups { cochain_index }` — evaluate `cochain_index` (recursive fold) producing a CochainComplex `TermValue`; consult the ResolverTuple's `CohomologyGroupResolver` per ADR-036; call `R::cohomology_group_resolver().resolve(cochain_complex)` producing a CohomologyGroups byte serialization per ψ_6's identity `H^k(C) = ker(δ^k) / im(δ^{k-1})`; emit a `TermValue` carrying the CohomologyGroups bytes. Per ADR-035.
+
+* `Term::PostnikovTower { simplicial_index }` — evaluate `simplicial_index` (recursive fold) producing a SimplicialComplex `TermValue` (typically a `Term::Nerve` emission); resolve the model's H-axis per ADR-022 D5; consult the ResolverTuple's `PostnikovResolver<H>` per ADR-036; call `R::postnikov_resolver().resolve(simplicial_complex)` producing a PostnikovTower byte serialization per ψ_7's identity `KanComplex(N(C)) → PostnikovTower` (the resolver performs Kan-completion per the homology namespace's `KanComplex` / `HornFiller` surface as part of its `resolve` semantics, then computes the truncation tower `π_{≤k}` for `k = 0..dim(N(C))`; verb authors do not construct KanComplex values explicitly); emit a `TermValue` carrying the PostnikovTower bytes. Per ADR-035.
+
+* `Term::HomotopyGroups { postnikov_index }` — evaluate `postnikov_index` (recursive fold) producing a PostnikovTower `TermValue`; consult the ResolverTuple's `HomotopyGroupResolver` per ADR-036; call `R::homotopy_group_resolver().resolve(postnikov_tower)` producing a HomotopyGroups byte serialization per ψ_8's identity `PostnikovTower(π_{≤k}) → HomotopyGroups(π_k)`; emit a `TermValue` carrying the HomotopyGroups bytes. Per ADR-035.
+
+* `Term::KInvariants { homotopy_index }` — evaluate `homotopy_index` (recursive fold) producing a HomotopyGroups `TermValue`; consult the ResolverTuple's `KInvariantResolver` per ADR-036; call `R::k_invariant_resolver().resolve(homotopy_groups)` producing a KInvariants byte serialization per ψ_9's identity `HomotopyGroups(π_k) → KInvariants(κ_k)`; emit a `TermValue` carrying the KInvariants bytes. Per ADR-035.
+
 The fold's result type is the Output shape's bytes — the catamorphism's terminal value. Foundation populates the bytes into the Grounded's value payload (per ADR-028) before returning.
 
 *Catamorphism parameterization in (H, B, A)*: The fold-rules are parametric in the substitution-axis triple. `PrimitiveOp`'s algebraic rules are determined by `H` (HostTypes' value semantics for the operands' types); the Witt-level transitions (`Lift`, `Project`) are bounded by `B::WITT_LEVEL_MAX_BITS`; binding-table lookups consult the bindings populated through `IntoBindingValue` impls (whose serialization is the application's `Hasher` axis through ADR-023's content-addressing). The catamorphism's identity as the *unique* morphism from `Term` to the carrier is preserved within each fixed (H, B, A) selection; different selections produce different output values from the same Term tree because the carrier itself differs (this is the H-indexed family of catamorphisms from ADR-019's *Consequences*). The architectural commitment is that within any fixed (H, B, A), the catamorphism is unique and deterministic — the structural-determinism property the framework's "structural inference" claim depends on.
 
-*Substitution-axis-realized verbs*: Verbs whose structural decomposition exceeds the substrate's current `PrimitiveOp` vocabulary are realized through the `Term::AxisInvocation { axis_index, kernel_id, inputs }` variant that delegates evaluation to the application's chosen axis impls within the AxisTuple (per ADR-030). The fold-rule for `Term::AxisInvocation` is "evaluate each input term recursively to produce a slice of `TermValue` s; dispatch through ++<A as AxisTuple>::dispatch(axis_index, kernel_id, &evaluated_inputs)++ to the right axis impl's kernel; emit the kernel's result." Axes span domains: cryptographic projections (the prism-crypto standard-library sub-crate's HashAxis with kernels for SHA-256, BLAKE3, etc.), tensor operations (the prism-tensor standard-library sub-crate's TensorAxis with kernels for matmul, conv2d, etc.), homomorphic operations (the prism-fhe standard-library sub-crate's FheAxis), high-precision arithmetic (the prism-numerics standard-library sub-crate's NumericAxis), and any application-declared axis via `axis!`. Models that declare an axis-realized verb reach the verb's evaluation through `Term::AxisInvocation` rather than through a direct `PrimitiveOp` composition. The variant is emitted by the `prism_model!` macro from the closure-body axis-trait method call form (per ADR-026 G19); the variant is part of the substrate's `Term` enum (the tenth variant; `Term::ProjectField` per ADR-033 is the eleventh; `Term::FirstAdmit` per ADR-034 is the twelfth), and ADR-013's substrate-amendment-via-foundation rule covers each variant's addition. The axis-realization is first-class at the catamorphism level: foundation's catamorphism is parametric in `(H, B, A: AxisTuple)` per ADR-019 + ADR-030, and axis impls are part of the carrier the catamorphism evaluates against through the AxisTuple's dispatch surface. ADR-024's Layer 3 verb-closure pattern admits substitution-axis-realized verbs explicitly (the verb's body is closed under the axis impl's contract, which is itself foundation-vetted through the `axis!` macro's closure check).
+*Substitution-axis-realized verbs*: Verbs whose structural decomposition exceeds the substrate's current `PrimitiveOp` vocabulary are realized through the `Term::AxisInvocation { axis_index, kernel_id, inputs }` variant that delegates evaluation to the application's chosen axis impls within the AxisTuple (per ADR-030). The fold-rule for `Term::AxisInvocation` is "evaluate each input term recursively to produce a slice of `TermValue` s; dispatch through ++<A as AxisTuple>::dispatch(axis_index, kernel_id, &evaluated_inputs)++ to the right axis impl's kernel; emit the kernel's result." Axes span domains: cryptographic projections (the prism-crypto standard-library sub-crate's HashAxis with kernels for SHA-256, BLAKE3, etc.), tensor operations (the prism-tensor standard-library sub-crate's TensorAxis with kernels for matmul, conv2d, etc.), homomorphic operations (the prism-fhe standard-library sub-crate's FheAxis), high-precision arithmetic (the prism-numerics standard-library sub-crate's NumericAxis), and any application-declared axis via `axis!`. Models that declare an axis-realized verb reach the verb's evaluation through `Term::AxisInvocation` rather than through a direct `PrimitiveOp` composition. The variant is emitted by the `prism_model!` macro from the closure-body axis-trait method call form (per ADR-026 G19); the variant is part of the substrate's `Term` enum (the tenth variant; `Term::ProjectField` per ADR-033 is the eleventh; `Term::FirstAdmit` per ADR-034 is the twelfth; the nine ψ-Term variants per ADR-035 — `Nerve`, `ChainComplex`, `HomologyGroups`, `Betti`, `CochainComplex`, `CohomologyGroups`, `PostnikovTower`, `HomotopyGroups`, `KInvariants` — are the thirteenth through twenty-first), and ADR-013's substrate-amendment-via-foundation rule covers each variant's addition. The axis-realization is first-class at the catamorphism level: foundation's catamorphism is parametric in `(H, B, A: AxisTuple)` per ADR-019 + ADR-030, and axis impls are part of the carrier the catamorphism evaluates against through the AxisTuple's dispatch surface. ADR-024's Layer 3 verb-closure pattern admits substitution-axis-realized verbs explicitly (the verb's body is closed under the axis impl's contract, which is itself foundation-vetted through the `axis!` macro's closure check).
 
 *Consequences*: `pipeline::run` becomes the catamorphism in fact, not just in name. Input bindings flow in; the Term tree's structural fold produces output bytes; the bytes populate the Grounded's value payload (per ADR-028). A model whose route's closure body uses an axis-trait method call (e.g., `hash(input)` per ADR-026 G19) emits a Term tree containing `Term::AxisInvocation`, which the catamorphism evaluates by dispatching through the AxisTuple to the right axis impl's kernel (per ADR-030); a model whose route uses only PrimitiveOp-level forms emits a Term tree the catamorphism evaluates without substitution-axis delegation. Both shapes return `Grounded<Output, Tag>` whose `output_bytes()` is the actual value the route produces. The framework's structural-determinism property — same input + same substitution axes → same output, by structural functional dependence — is foundation-realized at the evaluation level, not just claimed in the architecture document.
 
@@ -886,7 +915,7 @@ Foundation provides `AxisTuple` impls for tuples up to the foundation-fixed max 
 
 *Closure check at `axis!` invocation*. The macro verifies that the trait's bounds satisfy `AxisExtension`'s contract: sealed via ++__sdk_seal::Sealed++; deterministic per fixed axis impl (no global state, no thread-local state); ++#![no_std]++-clean (no heap allocation in kernel bodies); output-bounded (every kernel's output fits within `MAX_OUTPUT_BYTES`); kernel count bounded (paralleling `FOLD_UNROLL_THRESHOLD` — a foundation-fixed `MAX_KERNELS_PER_AXIS`); method signatures admissible (byte-slice inputs, byte-array output, no generic lifetimes other than 'static, no associated types beyond foundation-sanctioned ones). The trait is registered with a content-addressed `AXIS_ADDRESS` derived from the trait's structural fingerprint.
 
-*Closure check at `prism_model!` invocation*. The model's `A` parameter is `(A1, A2, ..., An)` for some ++n ≤ MAX_AXIS_TUPLE_ARITY++. Each axis-trait-method invocation in the closure body resolves to a known `(axis_index, kernel_id)` pair: `axis_index` is determined by the position in the model's AxisTuple; `kernel_id` is determined by which method is invoked (the `axis!` macro emits a ++KERNEL_<NAME>++ const for each method). The closure-body grammar's identifier-resolution order extends with axis-trait method names per the canonical ordering specified in ADR-026 G12: (1) reserved macro-vocabulary identifiers (`parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`, `partition_coproduct`, `hash`, plus the named grammar forms whose identifiers are reserved per ADR-022 D3 — `recurse` for G7, `unfold` for G8, `lift` for G4, `project` for G5); (2) `PrimitiveOp` identifiers per G3a from foundation's canonical `PrimitiveOp` enum at any committed snapshot per ADR-013/TR-08; (3) axis-trait method identifiers from the model's declared `AxisTuple` (this ADR's addition to the resolution order); (4) own-implementation verbs from `verb!`-emitted set; (5) verbs from `use_verbs!` imports. Identifiers matching none of these are closure violations. Binary-operator forms per ADR-022 D3 G3b are recognized at expression syntax level before identifier resolution and don't participate in the resolution order.
+*Closure check at `prism_model!` invocation*. The model's `A` parameter is `(A1, A2, ..., An)` for some ++n ≤ MAX_AXIS_TUPLE_ARITY++. Each axis-trait-method invocation in the closure body resolves to a known `(axis_index, kernel_id)` pair: `axis_index` is determined by the position in the model's AxisTuple; `kernel_id` is determined by which method is invoked (the `axis!` macro emits a ++KERNEL_<NAME>++ const for each method). The closure-body grammar's identifier-resolution order extends with axis-trait method names per the canonical ordering specified in ADR-026 G12: (1) reserved macro-vocabulary identifiers (`parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`, `partition_coproduct`, `hash`, plus the named grammar forms whose identifiers are reserved per ADR-022 D3 — `recurse` for G7, `unfold` for G8, `lift` for G4, `project` for G5, plus the ψ-chain Term grammar forms per ADR-035 — `nerve` for G21, `chain_complex` for G22, `homology_groups` for G23, `betti` for G24, `cochain_complex` for G25, `cohomology_groups` for G26, `postnikov_tower` for G27, `homotopy_groups` for G28, `k_invariants` for G29); (2) `PrimitiveOp` identifiers per G3a from foundation's canonical `PrimitiveOp` enum at any committed snapshot per ADR-013/TR-08; (3) axis-trait method identifiers from the model's declared `AxisTuple` (this ADR's addition to the resolution order); (4) own-implementation verbs from `verb!`-emitted set; (5) verbs from `use_verbs!` imports. Identifiers matching none of these are closure violations. Binary-operator forms per ADR-022 D3 G3b are recognized at expression syntax level before identifier resolution and don't participate in the resolution order.
 
 *Cross-axis composition*. A model that uses operations from multiple axes (e.g., LinearAlgebra::matmul + HashAxis::sha256) invokes both through `Term::AxisInvocation` with different axis_indices. The catamorphism evaluates each as a leaf in the term tree (with its inputs evaluated first); the term tree's flat structure carries the composition without any axis impl needing to know about the others. Axis impls are independently verifiable, no inter-axis dependencies, the term tree is the only composition surface.
 
@@ -895,6 +924,8 @@ Foundation provides `AxisTuple` impls for tuples up to the foundation-fixed max 
 *Consequences*: Foundation's substrate-extension lane is universal. Domain crates declare their axes through `axis!` and contribute them to the ecosystem; applications compose axes from any number of domain crates within a single model. The closure discipline applies per-axis at compile time. The Term enum stays at ten variants under this ADR (the original nine plus `AxisInvocation` replacing `HasherProjection`); ADR-033 subsequently adds an eleventh variant `ProjectField` for product-shape field access through TR-08's substrate-amendment rule, and ADR-034 adds a twelfth variant `FirstAdmit` for bounded search with structural short-circuit. The catamorphism's per-variant fold-rules cover every substrate-extending operation through the single `AxisInvocation` rule. Hasher migrates from special-case axis to one axis among many — declared by the prism-crypto standard-library sub-crate (per ADR-031) as the `HashAxis` trait, with concrete impls (Sha256Hasher, Blake3Hasher, etc.) provided by the same sub-crate.
 
 The architecture admits the universal-model-compiler scope: tensor compute (the prism-tensor standard-library sub-crate declares `TensorAxis`, `ActivationAxis`); cryptographic compute (the prism-crypto standard-library sub-crate declares `HashAxis`, `CurveAxis`, `SignatureAxis`, `CommitmentAxis`); homomorphic encryption (the prism-fhe standard-library sub-crate declares `FheAxis`); high-precision arithmetic (the prism-numerics standard-library sub-crate declares `NumericAxis` per arithmetic-domain). Architecture-specific compositions (transformer blocks, convolutional networks, state-space models, etc.) and format-import tools (graph-format-to-`prism_model!` translators for ONNX, GGUF, TensorFlow GraphDef, PyTorch JIT, and others) are third-party crates consuming the standard-library vocabularies — the architecture admits them through the same Layer-3 closure pattern without privileging specific formats or architectures. Each domain's vocabulary is a Layer-3 crate per ADR-024's three-layer closure spine; each vocabulary is closed under the framework's discipline; the `axis!` macro is the universal declaration mechanism.
+
+ADR-036 extends the model declaration's parameter shape further with a fourth substrate parameter `R: ResolverTuple`, paralleling the AxisTuple mechanism. Both parameters are tuple-of-bounded-types per the same architectural pattern; the architectural separation between them is *per-domain operation kernels* (AxisTuple — the substitution-axis mechanism for application-domain extension) versus *per-value content provision* (ResolverTuple — the resolver mechanism for resolver-bound substrate operations per ADR-035). The two mechanisms compose in the same model declaration; verb bodies can emit `Term::AxisInvocation` (AxisTuple-bound) and ψ-Term variants (ResolverTuple-bound) in the same arena under the catamorphism's uniform fold-rule pattern.
 
 *Rejected alternative 1*: Keep Hasher as a special-case axis with `Term::HasherProjection` as its dedicated Term variant; add a separate `Term::AxisInvocation` variant for non-Hasher axes. Rejected — this creates two parallel mechanisms for the same architectural concern (substrate extension), violating the "one path" discipline the framework otherwise holds to. The Term enum extends to eleven variants, the architectural commitment to ten is broken, and the conformance check has to handle two patterns where one would suffice.
 
@@ -951,6 +982,8 @@ The pattern AGENTS.md §11 already commits to for `prism::std_types` (foundation
 *Consequences*: The architecture commits to a specific repository allocation (architecture in `UOR-Framework`; standard library in `Prism`) and to `prism` as a façade re-exporting `uor-foundation`'s architecture plus the standard-library sub-crates' built-in types and built-in axes. The closure discipline applies uniformly across standard-library and third-party Layer-3 crates. Application authors writing models against `prism` consume foundation-vetted impls of the axes their model uses; switching impls within an axis (e.g., from Sha256Hasher to Blake3Hasher) is a substitution-axis selection that's structurally well-defined. The dependency graph from `uor-foundation` through the standard-library sub-crates to applications is acyclic (per ADR-024's verb-graph acyclicity, extended to the sub-crate layering).
 
 The standard-library ecosystem realizes prism's universal-model-compiler scope at the developer-facing surface: a developer writing a model selects axes from the standard library (or from third-party crates declaring their own axes), composes the model through the closure-body grammar, and compiles to a foundation-sealed Grounded carrying the typed-iso path attestation and the output value. The same developer-facing surface compiles a content-addressing search (using `prism::crypto`'s `HashAxis`), a keyed-MAC computation (using `prism::crypto`'s HMAC verb composed over a `HashAxis` selection), a tensor-compute inference (using `prism::tensor`'s `TensorAxis` composed with the architecture-specific verbs an architecture-specific crate provides), or an FHE-encrypted computation (using `prism::fhe`'s `FheAxis` composed with `prism::tensor`'s `TensorAxis` under the FHE scheme's homomorphic operations).
+
+ADR-036 introduces resolver baselines as a parallel category to the standard-library axis baselines. Per this ADR's "prism is the standard library" framing, the standard library's sub-crates may contribute application-neutral-within-domain resolver baselines (e.g., `prism-numerics` contributing a `ConstraintNerveResolver` for numerical constraints; `prism-crypto` contributing resolvers that compose with cryptographic Hashers). The closure discipline applies identically to standard-library and third-party resolvers — both are application-provided, both go through the `resolver!` macro per ADR-036, both are seal-checked at proc-macro expansion. Standard-library resolver baselines have no foundation-special status; they are sub-crates of prism with operational distinctions (maintenance, conformance test ownership, recommended-for-production status) but no architectural distinction.
 
 *Rejected alternative 1*: Foundation maintains all Layer-3 crates; no third-party Layer-3 crates exist. Rejected — Layer-3 closure (per ADR-024) admits any conformant verb declaration; restricting to foundation-maintained crates would block the framework's universality and require foundation to own every domain's verbs (impossible at scale).
 
@@ -1113,7 +1146,7 @@ Term::ProjectField { source_index, byte_offset, byte_length } —
 
 Combined with ADR-032's CYCLE_SIZE introspection (so the SDK emits the appropriate domain-cardinality measure literal) and foundation 0.3.5+'s recursive Term::Recurse evaluator (per ADR-029), the entire bounded-search inference flows through `pipeline::run_route`'s catamorphism. Layer-3 implementations that previously carried out-of-band traversal helpers (e.g., a sequential or parallel candidate-iteration runtime) can retire those helpers — the typed-iso surface carries the inference end-to-end.
 
-The eleven-variant Term enum (the original ten plus `ProjectField`; ADR-034 subsequently adds `FirstAdmit` as the twelfth) keeps the per-variant fold-rule pattern intact; ADR-029's catamorphism uniqueness property (per ADR-019) is preserved for all twelve variants. The grammar's identifier-resolution order extends with field-access expressions: the receiver expression's shape-inference check (per the closure check above) happens before the existing G3-vs-G12 disambiguation per ADR-026.
+The eleven-variant Term enum (the original ten plus `ProjectField`; ADR-034 subsequently adds `FirstAdmit` as the twelfth; ADR-035 adds the nine ψ-chain variants as the thirteenth through twenty-first) keeps the per-variant fold-rule pattern intact; ADR-029's catamorphism uniqueness property (per ADR-019) is preserved for all twenty-one variants. The grammar's identifier-resolution order extends with field-access expressions: the receiver expression's shape-inference check (per the closure check above) happens before the existing G3-vs-G12 disambiguation per ADR-026.
 
 ADR-013's substrate-amendment-via-foundation rule (TR-08) covers the Term enum's eleven-variant extension. Foundation extends the enum, the wire format (per the trace replay format) bumps the format-version constant. Existing models declaring scalar inputs (no product shapes, no field-access in route bodies) are unaffected — the new variant is reachable only through the new grammar form.
 
@@ -1211,3 +1244,481 @@ The Term enum extends from eleven variants to twelve. ADR-013's substrate-amendm
 *Rejected alternative 4*: Replace `Term::Recurse` entirely with `Term::FirstAdmit` and have `fold_n` lower through `Term::FirstAdmit` with a predicate that always returns false (so search iterates the full domain) plus an accumulator threaded through the predicate's scope. Rejected — semantically incorrect: `Term::FirstAdmit` returns a coproduct value `(discriminator, idx)` per ADR-034's result-value convention; `fold_n` returns the accumulator after `n` iterations at the accumulator's declared shape. The result shapes differ structurally; conflating them via predicate-tricks breaks the catamorphism's uniqueness property and conflicts with ADR-019's initial-algebra commitment.
 
 *Rejected alternative 5*: Carry the iteration counter through an explicit `Term::Application` with a `PrimitiveOp::IterIndex` discriminant that the catamorphism interprets as "current iteration counter at the enclosing Recurse/FirstAdmit." Rejected — `PrimitiveOp` is the substrate's first-order operation vocabulary; `IterIndex` is a binding-resolution mechanism, not a primitive operation. Smuggling a binding through `PrimitiveOp` violates the architectural separation between Term variants (which carry binding semantics) and PrimitiveOp discriminants (which carry first-order operations).
+
+=== ADR-035 — ψ-chain Term variants: closure-body grammar lowering targets for the ψ_1..ψ_9 ontology pipeline
+
+*Status*: Accepted.
+
+*Context*: The framework's `op:InferenceOperation` is `ι = P ∘ Π ∘ G` — the ψ-pipeline composed (per `spec/src/namespaces/op.rs` in the UOR-Foundation/UOR-Framework ontology). The ψ-pipeline (ψ_1..ψ_6) is the resolution arm: Ring → Constraints → Sites → Partition → Refinement, delivering a partition of the ring per resolved type per the ontology's `op:Pipeline` verification domain. The ψ-chain (ψ_1..ψ_9, per `spec/src/namespaces/op.rs` and `spec/src/namespaces/homology.rs`) is the structural-witness arm: nine ontology-defined identity maps composing into a structural-correctness pipeline that witnesses the partition's homology-class identities. Both arms together compose `op:InferenceOperation`; real-time inference IS the ψ-pipeline with ψ-chain witnesses.
+
+The closure-body grammar's twelve combinatorial Term variants (Literal, Variable, Application, Lift, Project, Match, Recurse, Unfold, Try, AxisInvocation, ProjectField, FirstAdmit) admit the ψ-pipeline's resolution mechanics — combinatorial operations on byte-level operands evaluate Term arenas to byte values. None of them is a ψ-map. The closure-body grammar admits no syntactic form lowering to "construct the constraint nerve," "compute the chain complex," "extract the homology class," "dualize to the cochain complex," "truncate the Postnikov tower," "extract the k-invariant," or any other ψ-pipeline operation. Verb bodies cannot witness the structural-correctness arm of `op:InferenceOperation`; foundation's catamorphism evaluates the combinatorial arm but the structural-witness arm is inaccessible from prism vocabulary.
+
+The framework's verifiability commitment per ADR-001 + ADR-019 — canonical computational equivalences as homology classes; pipeline as a valuation map from Term arenas to homology-class-witnessed values — cannot be realized when the ψ-chain is unreachable from verb bodies. Real-time inference, the prism pipeline's value proposition, depends on per-value structural admission witnessing — the property that admission is a *structural property of the value's CONSTRAINTS-induced homology* rather than a runtime predicate. Without ψ-Term variants, verb authors must encode admission as runtime predicates that `Term::FirstAdmit` enumerates over, recovering the homology relationship by brute-force search rather than by structural witness. The catamorphism evaluates combinatorial Term arenas, but the structural-witness shape (admission IS a homology property of the value) is unstated in prism vocabulary.
+
+Until verb bodies can lower to ψ-Term variants, no amount of restructuring on the application side escapes the brute-force evaluator; the prism pipeline's claim to be a verifiability layer (rather than a search-with-better-cancellation layer) rests on the ψ-chain being reachable from verb bodies.
+
+*Decision*: The architecture commits to nine new Term variants — the *ψ-chain Term variants* — one per ontology-defined ψ-map (ψ_1..ψ_9). Each variant is a thin Term-level lowering target for its ontology individual; the per-variant fold-rule delegates to foundation's homology surface (some operations evaluate without per-value content; some consult the model declaration's `R: ResolverTuple` per ADR-036). The Term enum extends from twelve variants (after ADR-034's `FirstAdmit`) to twenty-one. ψ-Term variants are uniform with combinatorial Term variants — the catamorphism's per-variant fold-rule pattern is the same; what differs per variant is the fold-rule's content (foundation API delegation, ResolverTuple consultation, or composition with prior fold-rule outputs).
+
+*The nine ψ-chain Term variants* (paralleling ψ_1..ψ_9 per `spec/src/namespaces/op.rs` and `spec/src/namespaces/homology.rs`):
+
+[source,rust]
+----
+pub enum Term {
+    // ... existing 12 variants per ADR-029 + ADR-030 + ADR-033 + ADR-034
+
+    /// ψ_1: Constraints → SimplicialComplex (nerve construction).
+    /// Maps the per-value byte sequence to its nerve simplicial complex
+    /// per ψ_1's identity `N(constraints) → SimplicialComplex`. The
+    /// NerveResolver receives the per-value bytes and constructs the
+    /// per-value constraint nerve; the resolver's resolve method encodes
+    /// the application's "what constraints does this value induce?"
+    /// semantics — for example, an admission-by-homology application's
+    /// NerveResolver receives the value bytes and produces a constraint
+    /// nerve whose β-structure encodes the application's admission
+    /// criterion (e.g., a relational predicate over the bytes) as
+    /// constraint-nerve topology.
+    /// Lowers from `nerve(<value_expr>)` closure-body form (G21).
+    /// Resolver-bound: consults the ResolverTuple's NerveResolver per ADR-036.
+    Nerve {
+        value_index: u32,
+    },
+
+    /// ψ_2: SimplicialComplex → ChainComplex (chain functor).
+    /// Lowers from `chain_complex(<simplicial_expr>)` (G22).
+    /// Resolver-bound: ChainComplexResolver per ADR-036.
+    ChainComplex {
+        simplicial_index: u32,
+    },
+
+    /// ψ_3: ChainComplex → HomologyGroups (homology functor): H_k(C) = ker(∂_k) / im(∂_{k+1}).
+    /// Lowers from `homology_groups(<chain_expr>)` (G23).
+    /// Resolver-bound: HomologyGroupResolver per ADR-036.
+    HomologyGroups {
+        chain_index: u32,
+    },
+
+    /// ψ_4: HomologyGroups → BettiNumbers (extraction functor): β_k(K).
+    /// Pure computation on resolved homology groups; no resolver consultation.
+    /// Lowers from `betti(<homology_expr>)` (G24).
+    Betti {
+        homology_index: u32,
+    },
+
+    /// ψ_5: ChainComplex → CochainComplex (dualization functor): C^k = Hom(C_k, R).
+    /// Lowers from `cochain_complex(<chain_expr>)` (G25).
+    /// Resolver-bound: CochainComplexResolver per ADR-036.
+    CochainComplex {
+        chain_index: u32,
+    },
+
+    /// ψ_6: CochainComplex → CohomologyGroups (cohomology functor): H^k(C) = ker(δ^k) / im(δ^{k-1}).
+    /// Lowers from `cohomology_groups(<cochain_expr>)` (G26).
+    /// Resolver-bound: CohomologyGroupResolver per ADR-036.
+    CohomologyGroups {
+        cochain_index: u32,
+    },
+
+    /// ψ_7: SimplicialComplex → PostnikovTower (Kan-completion + Postnikov truncation):
+    /// π_{≤k} for k = 0..dim(N(C)). The PostnikovResolver performs the Kan-completion
+    /// (per the homology namespace's KanComplex / HornFiller surface) as part of its
+    /// resolve semantics; the application provides a SimplicialComplex receiver
+    /// (typically a `Term::Nerve` emission), not a KanComplex. The ontology's ψ_7
+    /// identity (KanComplex → PostnikovTower) is preserved at the resolver-internal
+    /// level; the closure-body grammar surfaces the input/output of the composition
+    /// (SimplicialComplex → PostnikovTower) so verb authors do not need to construct
+    /// KanComplex values explicitly.
+    /// Lowers from `postnikov_tower(<simplicial_expr>)` (G27).
+    /// Resolver-bound: PostnikovResolver per ADR-036.
+    PostnikovTower {
+        simplicial_index: u32,
+    },
+
+    /// ψ_8: PostnikovTower → HomotopyGroups (homotopy extraction): π_k from each truncation stage.
+    /// Lowers from `homotopy_groups(<postnikov_expr>)` (G28).
+    /// Resolver-bound: HomotopyGroupResolver per ADR-036.
+    HomotopyGroups {
+        postnikov_index: u32,
+    },
+
+    /// ψ_9: HomotopyGroups → KInvariants (k-invariant computation): κ_k classifying the Postnikov tower.
+    /// Lowers from `k_invariants(<homotopy_expr>)` (G29).
+    /// Resolver-bound: KInvariantResolver per ADR-036.
+    KInvariants {
+        homotopy_index: u32,
+    },
+}
+----
+
+*Per-variant fold-rules (extending ADR-029)*. Each ψ-Term variant's fold-rule follows the established per-variant pattern: evaluate operands recursively, perform the variant's content operation (foundation API delegation, ResolverTuple consultation, or pure computation), emit a TermValue carrying the result. The eight resolver-bound variants (Nerve, ChainComplex, HomologyGroups, CochainComplex, CohomologyGroups, PostnikovTower, HomotopyGroups, KInvariants) consult the model declaration's `R: ResolverTuple` per ADR-036 to retrieve the application-provided resolver instance for the corresponding ontology category; the catamorphism's evaluation environment carries the ResolverTuple alongside the AxisTuple. Resolver consultation is parameterized by the model's H-axis per ADR-022 D5: each resolver trait is `Resolver<H>` (e.g., `NerveResolver<H>`, `ChainComplexResolver<H>`); the catamorphism's evaluation environment threads the H-axis alongside the ResolverTuple, and the resolver-bound fold-rules invoke the resolver's `resolve` method on the ResolverTuple's accessor for the appropriate category. The one resolver-free variant (Betti) is pure computation on already-resolved homology groups; no resolver consultation, no H-axis threading needed for its fold-rule.
+
+The fold-rule details for the nine variants are normatively specified in ADR-029's per-variant fold-rule list (extended by Block B per this ADR).
+
+*Composition along the ψ-chain*. The catamorphism evaluates ψ-Term arenas through normal recursive fold; nested emissions compose along the chain. A verb body emitting `betti(homology_groups(chain_complex(nerve(input.constraints))))` lowers to a Term arena where `Term::Betti` references `Term::HomologyGroups` references `Term::ChainComplex` references `Term::Nerve` references the input's constraints projection — the catamorphism evaluates inside-out per the standard recursive fold pattern, with each ψ-Term variant's fold-rule consuming its inner emission's byte serialization. The chain composes uniformly with combinatorial Term variants (ψ-Term arenas can include `Term::Match`, `Term::Application`, `Term::ProjectField` operations on the byte serializations as application logic requires).
+
+*Closure-body grammar forms G21..G29*. ADR-022 D3's grammar extends from G1..G20 to G1..G29 with nine new forms recognizing the ψ-Term variants:
+
+* *G21 — `nerve`*. Rust syntax: `nerve(<value_expr>)` where `<value_expr>` evaluates to a per-value byte sequence (typically `input` for a route input, or a `Term::ProjectField` emission extracting a specific field, or any other byte-shaped expression). Emitted: `Term::Nerve { value_index }`. The macro verifies `<value_expr>` resolves to a byte-shaped receiver (resolution-time check; non-byte-shaped receivers fail with closure-violation error). The NerveResolver consumes the per-value bytes and produces a constraint nerve whose β-structure encodes the application's "what constraints does this value induce?" semantics — the constraint nerve is per-value (varies with the value's bytes through the resolver), not value-independent. `nerve` is a reserved macro-vocabulary identifier.
+
+* *G22 — `chain_complex`*. Rust syntax: `chain_complex(<simplicial_expr>)`. Emitted: `Term::ChainComplex`. Receiver-shape check: `<simplicial_expr>` must resolve to a simplicial-complex-shaped expression (typically a `nerve(...)` invocation). `chain_complex` is a reserved macro-vocabulary identifier.
+
+* *G23 — `homology_groups`*. Rust syntax: `homology_groups(<chain_expr>)`. Emitted: `Term::HomologyGroups`. Receiver-shape check: chain-complex-shaped. `homology_groups` is a reserved macro-vocabulary identifier.
+
+* *G24 — `betti`*. Rust syntax: `betti(<homology_expr>)`. Emitted: `Term::Betti`. Receiver-shape check: homology-groups-shaped. The result is a `[u32; MAX_BETTI_DIMENSION]` byte sequence; subsequent `Term::ProjectField` emissions extract individual β-numbers via `byte_offset = 4 * k`, `byte_length = 4`. `betti` is a reserved macro-vocabulary identifier.
+
+* *G25 — `cochain_complex`*. Rust syntax: `cochain_complex(<chain_expr>)`. Emitted: `Term::CochainComplex`. Receiver-shape check: chain-complex-shaped. `cochain_complex` is a reserved macro-vocabulary identifier.
+
+* *G26 — `cohomology_groups`*. Rust syntax: `cohomology_groups(<cochain_expr>)`. Emitted: `Term::CohomologyGroups`. Receiver-shape check: cochain-complex-shaped. `cohomology_groups` is a reserved macro-vocabulary identifier.
+
+* *G27 — `postnikov_tower`*. Rust syntax: `postnikov_tower(<simplicial_expr>)`. Emitted: `Term::PostnikovTower { simplicial_index }`. Receiver-shape check: simplicial-complex-shaped (typically a `Term::Nerve` emission). The PostnikovResolver performs Kan-completion (per the homology namespace's `KanComplex` / `HornFiller` surface) as part of its `resolve` semantics, then computes the truncation tower per ψ_7's identity; verb authors do not need to construct KanComplex values explicitly. `postnikov_tower` is a reserved macro-vocabulary identifier.
+
+* *G28 — `homotopy_groups`*. Rust syntax: `homotopy_groups(<postnikov_expr>)`. Emitted: `Term::HomotopyGroups`. Receiver-shape check: Postnikov-tower-shaped. `homotopy_groups` is a reserved macro-vocabulary identifier.
+
+* *G29 — `k_invariants`*. Rust syntax: `k_invariants(<homotopy_expr>)`. Emitted: `Term::KInvariants`. Receiver-shape check: homotopy-groups-shaped. `k_invariants` is a reserved macro-vocabulary identifier.
+
+*Closure-body grammar's identifier-resolution order extension*. ADR-026 G12 disambiguation, TR-12, and ADR-030's *Closure check at `prism_model!` invocation* paragraph all enumerate the same five-step identifier-resolution order. ADR-035 extends step (1)'s reserved macro-vocabulary identifier set with nine new identifiers: `nerve`, `chain_complex`, `homology_groups`, `betti`, `cochain_complex`, `cohomology_groups`, `postnikov_tower`, `homotopy_groups`, `k_invariants`. The full reserved-identifier set after ADR-035 is twenty identifiers — the eleven existing (`parallel`, `fold_n`, `tree_fold`, `first_admit`, `partition_product`, `partition_coproduct`, `hash`, `recurse`, `unfold`, `lift`, `project`) plus the nine ψ-chain identifiers above.
+
+*Closure check at `prism_model!` / `verb!` invocation*. Each ψ-Term variant is emitted only by the macro's recognition of its corresponding closure-body grammar form (G21..G29). The macro verifies (per the per-variant grammar form's resolution rules above):
+
+* Receiver-shape compatibility per the variant's domain. Resolution-time checks against the receiver expression's statically-inferable shape; mismatches fail with closure-violation error.
+* Resolver-tuple presence per ADR-036: the enclosing `prism_model!` declaration must declare a `R: ResolverTuple` parameter that includes a resolver instance for each resolver-bound ψ-Term variant the verb body emits. The macro emits a closure-violation error at proc-macro expansion if the verb body emits a `Term::Nerve` (or any other resolver-bound ψ-Term) without the model declaring a corresponding `NerveResolver` (or ChainComplexResolver, etc.) in its ResolverTuple. `Term::Betti` is resolver-free (pure computation on already-resolved homology groups) and emits without ResolverTuple validation.
+* Foundation capacity caps per the underlying homology surface: `Term::Betti` outputs are bounded by `MAX_BETTI_DIMENSION × 4` bytes; `Term::Nerve` outputs are bounded by `NERVE_CONSTRAINTS_CAP × <constraint-record-byte-width>`; chain-complex / cochain-complex / homology-groups / cohomology-groups / Postnikov-tower / homotopy-groups / k-invariants byte serializations are bounded by foundation's existing capacity table per the homology bridge's Handle/Record types. Outputs exceeding the substrate's TermValue ceiling (4096 bytes per ADR-028's reconciliation) propagate `CAPACITY_EXCEEDED` impossibility witnesses through `Term::Try`.
+
+*Cross-axis composition*. ψ-Term emissions compose with combinatorial-Term emissions in the same Term arena. The catamorphism's per-variant fold-rule pattern is uniform across ψ-Term and combinatorial-Term variants — same recursive fold, same TermValue carrier. ψ-Term emissions can be operands of combinatorial-Term variants (e.g., `Term::ProjectField` extracting a 4-byte slice from a `Term::Betti` emission to recover the k-th Betti number; `Term::Application { operator: PrimitiveOp::Eq }` comparing two `Term::KInvariants` emissions for k-invariant equality); combinatorial-Term emissions can be operands of ψ-Term variants (the constraints / simplicial / chain / homology / cochain / Kan / Postnikov / homotopy operands are typically `Term::ProjectField` emissions extracting structural components from the route input). ψ-Term emissions also compose with `Term::AxisInvocation` emissions per ADR-030 — ψ-pipeline operations may delegate Hasher-dependent sub-operations through axis-trait method calls (e.g., a `ChainComplexResolver` impl that hashes simplicial-complex byte sequences using the model's H-axis to produce content-addressed chain-complex fingerprints).
+
+*Substrate-amendment-via-foundation rule*. ADR-013/TR-08 covers the nine new variants. Foundation extends the `Term` enum with the nine ψ-Term variants, the wire format (per the trace replay format) bumps the format-version constant, the catamorphism's per-variant fold-rules extend with the nine new variants. Foundation also extends `pipeline::run_route`'s evaluation environment with the ResolverTuple per ADR-036 (the architectural co-commitment); this ADR depends on ADR-036's mechanism for the resolver-bound variants' fold-rules.
+
+*Consequences*: Verb bodies can express the framework's full ψ-chain — the structural-witness arm of `op:InferenceOperation` — directly through prism vocabulary. The framework's verifiability commitment per ADR-001 + ADR-019 is realized at the closure-body grammar layer: the Term arena's evaluation produces homology-class-witnessed values; canonical computational equivalences flow through the typed-iso surface; the catamorphism evaluates the ψ-chain alongside the ψ-pipeline through one uniform fold pattern.
+
+Per-value structural admission witnessing flows through the ψ-chain: the application provides resolvers per ADR-036 that encode the per-value content (per-value constraint nerves through `NerveResolver`; per-value chain complexes through `ChainComplexResolver`; etc.); the verb body emits ψ-Term variants whose fold-rules consult the resolvers; admission relationships expressible as homology-class equivalences (chain-certificate composition, k-invariant equality, Postnikov-truncation matching, Betti-number constraints) become structurally witnessed rather than runtime-searched.
+
+The brute-force `Term::FirstAdmit` enumeration retires from verb bodies whose admission relationships have a structural-witness expression. Verb bodies whose admission relationships are inherently search-shaped (no structural-witness expression — e.g., constraint-satisfaction problems whose admission is a property of the search history rather than the value) retain `Term::FirstAdmit` but no longer carry structural-correctness work that the ψ-chain can express.
+
+*Rejected alternative 1*: Generalize an existing Term variant (e.g., `Term::Application` with new `PrimitiveOp` discriminants like `PrimitiveOp::NerveBetti`) to absorb the ψ-pipeline operations. Rejected — `PrimitiveOp` is the substrate's first-order operation vocabulary (arithmetic / bitwise / comparison / packing on byte-shaped operands). The ψ-pipeline operations operate on shape-typed receivers (the nerve's source is a constraint-set, not a byte-shaped operand) and produce structurally-rich outputs (simplicial complexes, chain complexes, homology groups, etc.). Smuggling them through `PrimitiveOp` violates the architectural separation between Term variants (which carry binding semantics and shape-typed evaluations) and PrimitiveOp discriminants (which carry byte-shaped first-order operations).
+
+*Rejected alternative 2*: Introduce a single `Term::PsiPipeline` variant with a discriminator field naming the specific ψ-map. Rejected — conflates nine semantically-distinct operations into one Term variant with branching fold-rule. Each ψ-map has its own operand structure (Nerve takes constraints; ChainComplex takes a simplicial complex; Betti takes homology groups; KInvariants takes homotopy groups; etc.); a unified variant would need a sum-type-shaped field structure, which doesn't fit the architecture's per-variant fold-rule pattern (each variant has fixed-arity operands and one fold-rule).
+
+*Rejected alternative 3*: Express ψ-pipeline operations as axis-trait methods (per ADR-030) — define a `HomologyAxis` trait with methods `nerve`, `chain_complex`, etc., and have each `prism_model!` declaration include a `HomologyAxis` in its AxisTuple. Rejected — ψ-pipeline operations are foundation-vetted substrate machinery defined in the ontology (`spec/src/namespaces/op.rs` + `spec/src/namespaces/homology.rs`), not domain-specific axes. The substitution-axis mechanism per ADR-030 is for *application-domain extension* (axes carry domain-specific semantics like "which hash function to use"); the ψ-pipeline IS substrate (the ontology-defined structural-witness arm of `op:InferenceOperation`). Architecturally, ψ-Term variants are first-class substrate constructs paralleling combinatorial-Term variants. The ResolverTuple per ADR-036 is the per-value content provision mechanism for ψ-pipeline operations; resolvers are not axes (resolvers carry per-value content, axes carry per-domain operation kernels).
+
+*Rejected alternative 4*: Lower ψ-pipeline operations to combinations of existing combinatorial-Term variants — encode the nerve construction as `Term::Recurse` over the constraint-set graph traversal, the chain complex as a `Term::Match`-tree over simplicial dimensions, etc. Rejected — the ψ-pipeline mathematics is non-trivially complex (Smith normal form for boundary operator rank, persistence-pair computation for chain complexes, Kan-condition completion for simplicial complexes, Postnikov-level k-invariant extraction); encoding in combinatorial-Term variants would require Term arenas hundreds-to-thousands of nodes deep per closure invocation, dominated by structural plumbing rather than mathematical content. The architectural shape — ψ-pipeline operations as primitive Term variants delegating to foundation's existing surface (with per-value content provided through the ResolverTuple per ADR-036) — keeps the Term arena minimal and the fold-rule per variant straightforward; the complexity lives in foundation's existing API rather than in unrolled Term arena structure.
+
+*Rejected alternative 5*: Defer the ψ_5..ψ_9 variants (cohomology and homotopy arms) to future amendments, committing only to the ψ_1..ψ_4 homology arm in ADR-035. Rejected — the ontology defines all nine maps as a connected chain; ADR-035 commits to the full chain so the architectural shape is coherent and foundation/SDK reconciliation has unambiguous scope. Partial coverage gates the framework's verifiability commitment on which ontology-defined operations a future ADR happens to land; full coverage commits the architecture once.
+
+*Rejected alternative 6*: Defer the ResolverTuple mechanism to a future amendment, committing only to the resolver-free ψ_4 (Betti) variant in ADR-035 and noting the resolver-bound variants as "future scope." Rejected — the ontology defines resolvers as Bridge-space constructs (`spec/src/namespaces/resolver.rs`: "Resolvers implement the map Π : T_n → Part(R_n)"); they are first-class architectural constructs, not afterthoughts. Per-value structural admission witnessing — the prism pipeline's load-bearing capability — depends on the resolver-bound ψ-Term variants. Deferring them defers the framework's verifiability commitment for any verb body needing per-value structural witnessing. ADR-035 + ADR-036 land together so the architectural commitment is delivered end-to-end.
+
+*Rejected alternative 7*: Scope ADR-035 to "what foundation 0.4.0's Rust API currently admits" and defer the rest to future ADRs. Rejected — the wiki commits the architecture; foundation reconciles by implementing what the wiki commits. Scoping the wiki to foundation's current implementation inverts the architectural ordering. The ontology has committed the ψ-chain since amendment 55 (`spec/src/namespaces/op.rs`'s ψ_7..ψ_9 additions); foundation's Rust API is partial implementation of that ontology commitment. ADR-035 commits the architectural shape; foundation extends its Rust API and catamorphism evaluator to match.
+
+=== ADR-036 — ResolverTuple substrate parameter: per-value content provision for resolver-bound substrate operations
+
+*Status*: Accepted.
+
+*Context*: The ontology defines resolvers as Bridge-space constructs (`spec/src/namespaces/resolver.rs`): "Resolvers implement the map Π : T_n → Part(R_n), transforming a type declaration into a partition of the ring. Resolution requests come from user-space; execution occurs in the kernel." Foundation's homology bridge (`foundation/src/bridge/homology.rs`) and certificate bridge (`foundation/src/bridge/cert.rs`) implement the resolver pattern as Handle/Record/Resolved triplets — the application provides a `Resolver<H>` instance (e.g., `ChainComplexResolver<H>`); the resolver maps a content-addressed `Handle<H>` to a per-value `Record<H>`; the catamorphism (or other substrate operations) consult the resolver at evaluation time when per-value content is needed.
+
+ADR-035 introduces nine ψ-Term variants whose fold-rules consult resolvers at evaluation time — eight resolver-bound variants (Nerve, ChainComplex, HomologyGroups, CochainComplex, CohomologyGroups, PostnikovTower, HomotopyGroups, KInvariants) and one resolver-free variant (Betti). The resolver-bound variants require the catamorphism's evaluation environment to carry resolver instances accessible during fold-rule evaluation. The current evaluation environment per ADR-022 D5 + ADR-030 carries the AxisTuple (axis-trait-method dispatch); it has no provision for resolver instances.
+
+Without a substrate mechanism for carrying resolvers through the evaluation environment, ADR-035's resolver-bound ψ-Term variants cannot evaluate end-to-end. The application provides resolver impls in foundation's Rust API (per the existing Handle/Record/Resolved triplet pattern), but the closure-body grammar's typed-iso surface has no path to consume them. The framework's verifiability commitment per ADR-001 + ADR-019 — and the prism pipeline's load-bearing capability for real-time inference (per-value structural admission witnessing) — depends on closing this gap.
+
+The architectural shape is established by precedent. ADR-030's AxisTuple mechanism committed the parallel pattern for axis-trait-method dispatch: a tuple-of-bounded-types parameter on the model declaration (`A: AxisTuple`); a tuple-position determines an `axis_index` for dispatch; a `KERNEL_<NAME>` const determines a `kernel_id` for method selection within an axis; the catamorphism's `Term::AxisInvocation` fold-rule consults the AxisTuple at evaluation time to retrieve the axis impl and call the appropriate method. The ResolverTuple mechanism parallels this pattern for resolver-bound substrate operations: a tuple-of-bounded-types parameter on the model declaration (`R: ResolverTuple`); a tuple-position determines a `resolver_index` for dispatch; the catamorphism's resolver-bound ψ-Term fold-rules consult the ResolverTuple at evaluation time to retrieve the resolver impl and call its `resolve` method.
+
+*Decision*: The architecture commits the ResolverTuple substrate parameter as a fourth model-declaration parameter alongside `H: Hasher`, `B: HostBounds`, `A: AxisTuple`. The model declaration's parameter shape extends from `<H, B, A>` to `<H, B, A, R>` where `R: ResolverTuple` carries application-provided resolver instances for the resolver-bound substrate operations. Foundation's `pipeline::run_route` evaluation environment extends to thread the ResolverTuple alongside the AxisTuple; ψ-Term fold-rules per ADR-035 consult the ResolverTuple at evaluation time. The architecture is uniform with the AxisTuple mechanism per ADR-030 — same tuple-of-bounded-types pattern, same dispatch through associated constants, same per-position-within-tuple semantics.
+
+*The ResolverTuple trait*. Foundation declares a sealed `ResolverTuple` trait paralleling `AxisTuple` per ADR-030:
+
+[source,rust]
+----
+/// Sealed trait for tuple-of-resolvers parameters on the model declaration.
+/// Applications declare ResolverTuple impls through the SDK's `resolver!` macro
+/// paralleling `axis!` per ADR-030. The standard library contributes
+/// application-neutral-within-domain resolver baselines paralleling axis
+/// baselines per ADR-031.
+pub trait ResolverTuple: __sdk_seal::Sealed {
+    /// Number of resolver positions in this tuple. Bounded by
+    /// MAX_RESOLVER_TUPLE_ARITY (a foundation-fixed const).
+    const ARITY: usize;
+
+    /// Resolver category at each tuple position. Each category corresponds
+    /// to one ψ-Term variant's resolver-bound fold-rule per ADR-035, or
+    /// to other resolver-bound substrate operations introduced by future
+    /// substrate amendments per ADR-013/TR-08.
+    const CATEGORIES: &'static [ResolverCategory];
+
+    // Per-category accessor methods emitted by the resolver! macro.
+    // The catamorphism's resolver-bound fold-rules consult these accessors
+    // at evaluation time. For ADR-035's nine ψ-Term variants, the accessors are:
+    //   - nerve_resolver()           -> &dyn NerveResolver<H>
+    //   - chain_complex_resolver()   -> &dyn ChainComplexResolver<H>
+    //   - homology_group_resolver()  -> &dyn HomologyGroupResolver<H>
+    //   - cochain_complex_resolver() -> &dyn CochainComplexResolver<H>
+    //   - cohomology_group_resolver()-> &dyn CohomologyGroupResolver<H>
+    //   - postnikov_resolver()       -> &dyn PostnikovResolver<H>
+    //   - homotopy_group_resolver()  -> &dyn HomotopyGroupResolver<H>
+    //   - k_invariant_resolver()     -> &dyn KInvariantResolver<H>
+    // (Term::Betti is resolver-free per ADR-035; no accessor in ResolverTuple.)
+    // Future substrate amendments per ADR-013/TR-08 may add resolver categories.
+}
+
+/// Resolver category enum: each variant identifies a resolver-bound
+/// substrate operation that may consult a ResolverTuple instance.
+pub enum ResolverCategory {
+    Nerve,
+    ChainComplex,
+    HomologyGroup,
+    CochainComplex,
+    CohomologyGroup,
+    Postnikov,
+    HomotopyGroup,
+    KInvariant,
+    // Future categories per ADR-013/TR-08 substrate amendments.
+}
+----
+
+*Resolver trait shape*. Each resolver category has a corresponding sealed `Resolver` trait declared by foundation, paralleling the ψ-pipeline's ontology-defined identities per ADR-035. The eight resolver traits each declare a `resolve` method; the input/output byte serializations are foundation-vetted (matching foundation's homology bridge Handle/Record types). The `Sealed` bound is the same `__sdk_seal::Sealed` mechanism per ADR-030 — only the SDK's `resolver!` macro can emit impl blocks satisfying the bound.
+
+[source,rust]
+----
+// ψ_1: per-value bytes → SimplicialComplex (per ADR-035's Term::Nerve which
+// takes per-value bytes and lets the NerveResolver construct the per-value
+// constraint nerve internally — the resolver encodes the application's
+// "what constraints does this value induce?" semantics).
+pub trait NerveResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        value_bytes: &[u8],
+    ) -> Result<SimplicialComplexRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_2: SimplicialComplex → ChainComplex
+pub trait ChainComplexResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        simplicial_complex: &SimplicialComplexRecord<H>,
+    ) -> Result<ChainComplexRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_3: ChainComplex → HomologyGroups (kernel computation
+// ker(∂_k) / im(∂_{k+1}))
+pub trait HomologyGroupResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        chain_complex: &ChainComplexRecord<H>,
+    ) -> Result<HomologyGroupsRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_5: ChainComplex → CochainComplex (dualization C^k = Hom(C_k, R))
+pub trait CochainComplexResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        chain_complex: &ChainComplexRecord<H>,
+    ) -> Result<CochainComplexRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_6: CochainComplex → CohomologyGroups (kernel computation
+// ker(δ^k) / im(δ^{k-1}))
+pub trait CohomologyGroupResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        cochain_complex: &CochainComplexRecord<H>,
+    ) -> Result<CohomologyGroupsRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_7: SimplicialComplex → PostnikovTower (per ADR-035's Term::PostnikovTower
+// which takes SimplicialComplex; the PostnikovResolver performs Kan-completion
+// internally per the homology namespace's KanComplex / HornFiller surface,
+// then computes the truncation tower π_{≤k} for k = 0..dim(N(C))).
+pub trait PostnikovResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        simplicial_complex: &SimplicialComplexRecord<H>,
+    ) -> Result<PostnikovTowerRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_8: PostnikovTower → HomotopyGroups (extraction π_k from each
+// truncation stage)
+pub trait HomotopyGroupResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        postnikov_tower: &PostnikovTowerRecord<H>,
+    ) -> Result<HomotopyGroupsRecord<H>, GenericImpossibilityWitness>;
+}
+
+// ψ_9: HomotopyGroups → KInvariants (k-invariant computation κ_k
+// classifying the Postnikov tower)
+pub trait KInvariantResolver<H: Hasher>: __sdk_seal::Sealed {
+    fn resolve(
+        &self,
+        homotopy_groups: &HomotopyGroupsRecord<H>,
+    ) -> Result<KInvariantsRecord<H>, GenericImpossibilityWitness>;
+}
+----
+
+The eight `*Record<H>` types are foundation's existing wire-format byte serializations per the homology bridge's Handle/Record/Resolved triplet pattern. The Hasher type `H` is the model's H-axis per ADR-022 D5; resolver impls compute content-addressed fingerprints using the model's Hasher. Resolver impossibility-witnesses use the existing `GenericImpossibilityWitness` enum from `foundation/src/enforcement.rs` with the discriminator `RESOLVER_ABSENT` indicating a `Null*` resolver impl returned no content (added to the existing discriminator set per the substrate amendment); other discriminators (`CAPACITY_EXCEEDED`, `SHAPE_VIOLATION`, etc.) propagate through the same mechanism.
+
+*The `resolver!` SDK macro*. Application authors declare ResolverTuple impls through a new SDK macro paralleling `axis!` per ADR-030. The macro recognizes a fixed field-name-to-category mapping — foundation defines the eight canonical field names that the macro accepts, each corresponding to one `ResolverCategory` variant:
+
+[source,rust]
+----
+// The resolver! macro recognizes these eight canonical field names,
+// each mapping to one ResolverCategory variant. Field names are
+// foundation-fixed; applications must use these exact names. Any
+// subset is admissible (the macro emits Has<Category>Resolver<H>
+// satisfactions only for fields present); future substrate amendments
+// per ADR-013/TR-08 add field names by extending the recognized set.
+//
+//   field name              | ResolverCategory variant | resolver trait
+//   ------------------------+--------------------------+--------------------------
+//   nerve                   | Nerve                    | NerveResolver<H>
+//   chain_complex           | ChainComplex             | ChainComplexResolver<H>
+//   homology_groups         | HomologyGroup            | HomologyGroupResolver<H>
+//   cochain_complex         | CochainComplex           | CochainComplexResolver<H>
+//   cohomology_groups       | CohomologyGroup          | CohomologyGroupResolver<H>
+//   postnikov               | Postnikov                | PostnikovResolver<H>
+//   homotopy_groups         | HomotopyGroup            | HomotopyGroupResolver<H>
+//   k_invariants            | KInvariant               | KInvariantResolver<H>
+
+resolver! {
+    pub struct MyApplicationResolvers<H: Hasher> {
+        nerve: MyNerveResolver<H>,
+        chain_complex: MyChainComplexResolver<H>,
+        homology_groups: MyHomologyGroupResolver<H>,
+        // ... only the fields the application's verbs require;
+        //     unused categories are admitted by foundation's Null*
+        //     resolvers if they appear in a verb body's ψ-Term emissions.
+    }
+}
+----
+
+The macro emits the `ResolverTuple` impl, the per-category accessor methods (`nerve_resolver()`, `chain_complex_resolver()`, etc.), the `CATEGORIES` const enumerating the categories present in this tuple (from the field names declared), and the `Has<Category>Resolver<H>` satisfactions for each declared field. Field-name validation is at proc-macro expansion: unrecognized field names fail with a closure-violation error citing the recognized field-name set.
+
+[source,rust]
+----
+prism_model! {
+    pub struct MyModel<
+        H: Hasher,
+        B: HostBounds,
+        A: AxisTuple,
+        R: ResolverTuple,    // per ADR-036
+    >
+    where
+        R: HasNerveResolver<H> + HasChainComplexResolver<H> + HasHomologyGroupResolver<H>,
+    {
+        // routes / verbs ...
+    }
+}
+----
+
+The where-clause's `Has<Category>Resolver<H>` bounds (foundation-emitted marker traits) constrain the ResolverTuple to include resolvers for each category the model's verbs require. Foundation declares one marker trait per `ResolverCategory` variant, each providing the typed accessor for that category:
+
+[source,rust]
+----
+pub trait HasNerveResolver<H: Hasher>: ResolverTuple {
+    fn nerve_resolver(&self) -> &dyn NerveResolver<H>;
+}
+
+pub trait HasChainComplexResolver<H: Hasher>: ResolverTuple {
+    fn chain_complex_resolver(&self) -> &dyn ChainComplexResolver<H>;
+}
+
+// ... and analogously for HasHomologyGroupResolver, HasCochainComplexResolver,
+// HasCohomologyGroupResolver, HasPostnikovResolver, HasHomotopyGroupResolver,
+// HasKInvariantResolver — eight marker traits total, one per ResolverCategory
+// variant. The `resolver!` macro emits impl blocks for the marker traits the
+// declared fields satisfy.
+----
+
+*SDK proc-macro analysis for where-clause inference*. The SDK proc-macro infers the required `Has<Category>Resolver<H>` bounds from the verb bodies' ψ-Term emissions: each `Term::Nerve` emission in the model's verbs implies a `HasNerveResolver<H>` bound; each `Term::ChainComplex` implies `HasChainComplexResolver<H>`; etc. The analysis walks each verb body's Term arena (the same arena the catamorphism evaluates) at proc-macro expansion time, collecting the set of resolver-bound ψ-Term variants emitted across the model's complete verb set; it emits the union of corresponding `Has<Category>Resolver<H>` bounds in the model declaration's where-clause. The analysis is purely structural — no per-verb ResolverTuple-shape inference; the model's ResolverTuple impl satisfies the union of bounds across all verbs. Inference failure (the application's `ResolverTuple` impl does not satisfy a required `Has<Category>Resolver<H>` bound) is reported as a standard Rust trait-bound-not-satisfied compile error naming the missing marker trait; application authors add the missing field to their `resolver!` declaration to satisfy the bound.
+
+*Foundation pipeline integration*. Foundation's `pipeline::run_route` evaluation environment extends from `(AxisTuple, /* other context */)` to `(AxisTuple, ResolverTuple, /* other context */)`. The catamorphism's per-variant fold-rules access the ResolverTuple alongside the AxisTuple; resolver-bound ψ-Term fold-rules per ADR-035 invoke the ResolverTuple's accessor methods at evaluation time. Foundation's `pipeline::run_route` signature extends:
+
+[source,rust]
+----
+pub fn run_route<H, B, A, R, Input, Output>(
+    input: Input,
+    axes: &A,
+    resolvers: &R,    // per ADR-036
+    // ... other parameters
+) -> Result<Output, RouteError>
+where
+    H: Hasher,
+    B: HostBounds,
+    A: AxisTuple,
+    R: ResolverTuple,
+    // ...
+{
+    // ... evaluator threads `resolvers` alongside `axes` through the
+    // catamorphism's evaluation environment
+}
+----
+
+*Application-side resolver instantiation*. The application instantiates its `ResolverTuple` impl through a constructor on the `resolver!`-emitted struct and passes the instance to `pipeline::run_route`. The model declaration emits a route-invocation API that accepts the resolver instance alongside the axis instance and the input value:
+
+[source,rust]
+----
+// Application instantiates the resolver tuple and the axis tuple,
+// then invokes the model's routes through the model-emitted API.
+// The model's emitted API forwards to pipeline::run_route, threading
+// the resolver tuple through the catamorphism's evaluation environment.
+
+let axes = MyApplicationAxes::<MyHashAxisImpl>::new(/* axis impls */);
+let resolvers = MyApplicationResolvers::<MyHashAxisImpl>::new(
+    MyNerveResolver::new(/* application's per-value-content-encoding logic */),
+    MyChainComplexResolver::new(/* ... */),
+    MyHomologyGroupResolver::new(/* ... */),
+    // ... only the categories the application's verbs require;
+    //     unused categories default to NullResolverTuple's Null* impls.
+);
+
+let result = MyModel::<MyHashAxisImpl, MyHostBounds, _, _>::run_route(
+    /* route_id */,
+    input,
+    &axes,
+    &resolvers,
+);
+----
+
+The model's emitted route-invocation API is the application's entry point; the application owns resolver instance lifetime, axis instance lifetime, and input value lifetime. Foundation's `pipeline::run_route` borrows (`&R`, `&A`, `Input`) and returns the route's output; the catamorphism evaluates without mutating the resolver or axis instances (the resolver's `resolve` method takes `&self` per the trait shape, so resolvers are immutable from foundation's perspective; applications that need mutable internal state in their resolvers use interior mutability per Rust's standard pattern, with the application accepting any thread-safety implications).
+
+*Standard library resolver baselines*. The standard library (per ADR-031's "prism is the standard library" framing) contributes application-neutral-within-domain resolver baselines paralleling axis baselines. For example, `prism-numerics` may contribute a `ConstraintNerveResolver` that constructs nerves from numerical constraints (linear inequalities, polynomial constraints, etc.); `prism-crypto` may contribute resolvers that compose with cryptographic Hashers; `prism-tensor` may contribute resolvers for tensor-typed constraint structures. These are sub-crates of the prism standard library, published from the Prism repository per ADR-031; the closure discipline applies identically to standard-library and third-party resolvers (both are application-provided, both go through the resolver! macro, both are seal-checked at proc-macro expansion).
+
+*Null resolver baselines*. Foundation provides eight Null* resolver impls (paralleling the existing `NullChainComplex`, `NullHomologyGroup`, etc. types in `foundation/src/bridge/homology.rs`) — one per resolver category. Each Null* impl's `resolve` method returns a `GenericImpossibilityWitness` carrying the `RESOLVER_ABSENT` discriminator, signaling that the application provided no concrete resolver for this category:
+
+[source,rust]
+----
+pub struct NullNerveResolver<H: Hasher>(PhantomData<H>);
+
+impl<H: Hasher> __sdk_seal::Sealed for NullNerveResolver<H> {}
+
+impl<H: Hasher> NerveResolver<H> for NullNerveResolver<H> {
+    fn resolve(
+        &self,
+        _value_bytes: &[u8],
+    ) -> Result<SimplicialComplexRecord<H>, GenericImpossibilityWitness> {
+        Err(GenericImpossibilityWitness::resolver_absent(
+            ResolverCategory::Nerve,
+        ))
+    }
+}
+
+// Analogously for NullChainComplexResolver<H>, NullHomologyGroupResolver<H>,
+// NullCochainComplexResolver<H>, NullCohomologyGroupResolver<H>,
+// NullPostnikovResolver<H>, NullHomotopyGroupResolver<H>,
+// NullKInvariantResolver<H>.
+----
+
+Foundation also provides a `NullResolverTuple<H>` — the resolver-absent default ResolverTuple impl that returns the corresponding Null* resolver for each category accessor. Verbs whose ψ-Term emissions consult resolver-bound categories with a NullResolverTuple fail at evaluation time with `RESOLVER_ABSENT` propagated through `Term::Try` per ADR-022 D3 G9. Applications must provide non-null resolvers for the categories their verbs require — verified statically by the model declaration's where-clause: the where-clause's `Has<Category>Resolver<H>` bounds reject NullResolverTuple at the categories where the application's verbs emit ψ-Terms (since NullResolverTuple's accessor returns the Null* resolver, which satisfies `Has<Category>Resolver<H>` only because foundation marks Null* resolvers as satisfying the bound for ergonomic reasons — the runtime check still fires through the `RESOLVER_ABSENT` impossibility-witness). The standard library's resolver baselines are non-null impls for common categories per ADR-031.
+
+*MAX_RESOLVER_TUPLE_ARITY*. Foundation declares a fixed cap on ResolverTuple arity (paralleling `MAX_AXIS_TUPLE_ARITY` per ADR-030). The cap is foundation-vetted; tuples exceeding the cap fail at proc-macro expansion. ResolverTuple's cap is set to twice the AxisTuple cap to accommodate the eight ADR-035 ψ-Term resolver categories with eight headroom positions for future substrate amendments per ADR-013/TR-08. The asymmetry with `MAX_AXIS_TUPLE_ARITY` reflects the architectural separation: resolvers cover the substrate's per-value content provision surface (ψ-pipeline plus future resolver-bound operations), which the ontology already commits as a multi-category surface; axes cover application-domain extension (one axis per domain typically suffices). The cap is foundation-fixed; future amendments raise the cap by foundation revision per ADR-013/TR-08 (no application-side override).
+
+*Substrate-amendment-via-foundation rule*. ADR-013/TR-08 covers the ResolverTuple substrate amendment. Foundation declares the `ResolverTuple` trait, the `ResolverCategory` enum, the eight resolver traits per ADR-035 (NerveResolver, ChainComplexResolver, etc.), the marker traits (`HasNerveResolver<H>`, etc.), the `MAX_RESOLVER_TUPLE_ARITY` const, and the Null* resolver impls. Foundation's `pipeline::run_route` extends to thread the ResolverTuple through the evaluation environment. Foundation's wire format (per the trace replay format) bumps the format-version constant for the substrate amendment. Future substrate amendments per ADR-013/TR-08 add resolver categories by extending the `ResolverCategory` enum and declaring corresponding resolver traits.
+
+*Consequences*: The closure-body grammar's evaluation environment carries application-provided resolver instances accessible from ψ-Term variant fold-rules per ADR-035. Per-value structural admission witnessing — the prism pipeline's load-bearing capability for real-time inference — flows through the typed-iso surface end-to-end. The application provides resolver impls (per-value constraint nerves through `NerveResolver`; per-value chain complexes through `ChainComplexResolver`; etc.) through the `resolver!` macro; the model declares the ResolverTuple parameter; foundation's catamorphism evaluates ψ-Term variants by consulting the ResolverTuple at evaluation time.
+
+The framework's `op:InferenceOperation` (`ι = P ∘ Π ∘ G`, the ψ-pipeline composed) is fully realized at the closure-body grammar layer: the ψ-pipeline's resolution arm flows through combinatorial Term variants per the existing substrate; the ψ-chain's structural-witness arm flows through ψ-Term variants per ADR-035 with per-value content provided through the ResolverTuple per ADR-036. Real-time inference is the ψ-pipeline producing a partition of the ring with the ψ-chain producing the homology-class identities that witness the partition's structural correctness; the ResolverTuple is the per-value content provision mechanism that lets the ψ-chain operate on per-value content rather than only shape-level structure.
+
+*Rejected alternative 1*: Carry resolver instances through the AxisTuple by introducing a dedicated `ResolverAxis` trait whose method names match resolver categories. Rejected — conflates two architecturally-distinct concerns: AxisTuple carries per-domain operation kernels (axis-realized operations whose semantics differ per axis impl); ResolverTuple carries per-value content provision (resolver-realized lookups whose semantics are the same per category but whose data differs per resolver impl). The substitution-axis mechanism per ADR-030 is for *application-domain extension*; resolvers are *substrate constructs* (ontology-defined Bridge-space constructs per `spec/src/namespaces/resolver.rs`); architecturally they parallel axes but are categorically distinct. Smuggling resolvers through the AxisTuple violates this separation and complicates ADR-030's axis dispatch logic.
+
+*Rejected alternative 2*: Thread resolvers through `pipeline::run_route` as ad-hoc parameters per resolver category (separate function arguments for `nerve_resolver`, `chain_complex_resolver`, etc.). Rejected — the function signature would extend with one parameter per resolver category, growing unboundedly with each substrate amendment that adds a new ψ-Term variant or other resolver-bound operation. The tuple-of-bounded-types pattern per ADR-030 is specifically designed to handle this — one parameter (`R: ResolverTuple`) carries an arbitrary-arity collection of resolver instances, with dispatch through associated constants. ADR-036 reuses this pattern for architectural consistency.
+
+*Rejected alternative 3*: Make resolvers globally accessible through a thread-local or singleton mechanism. Rejected — global state breaks the framework's pure-functional commitment; `pipeline::run_route` is a deterministic mapping from inputs to outputs, and global resolver state would introduce hidden inputs. Foundation's existing evaluation environment is parameter-threaded (the AxisTuple is passed as a parameter); ResolverTuple follows the same pattern.
+
+*Rejected alternative 4*: Defer the ResolverTuple mechanism to a future amendment, committing only to the resolver-free ψ_4 (Betti) variant in ADR-035 (with the resolver-bound variants noted as "future scope"). Rejected — per-value structural admission witnessing is the prism pipeline's load-bearing capability; deferring the resolver-bound variants defers the framework's verifiability commitment for any verb body needing per-value structural witnessing. ADR-035 + ADR-036 land together so the architectural commitment is delivered end-to-end.
+
+*Rejected alternative 5*: Provide resolver implementations as part of foundation rather than application-provided. Rejected — the ontology classifies resolvers as Bridge-space constructs ("user-requested, kernel-executed"); resolution is application-content-bound by ontology design (the per-value content is application-specific). Foundation provides the trait surface, the Handle/Record/Resolved triplet pattern, and Null* resolver baselines for resolver-absent contexts; applications provide concrete resolver impls for their per-value content. The standard library contributes application-neutral-within-domain baselines per ADR-031, but these are still application-provided in the architectural sense (the prism standard library is, per ADR-031, just a set of sub-crates with no foundation-special status).
