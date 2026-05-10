@@ -831,12 +831,12 @@ Every signature in
 pattern; `[u8; FINGERPRINT_MAX_BYTES]` referring to a free-standing
 constant is non-conforming.
 
-**Consequences**: An application — for example, a Bitcoin Proof-of-Work
-consumer — that requires specific bit-widths (256-bit fingerprints, a
+**Consequences**: An application — for example, a content-addressing
+consumer that requires specific bit-widths (256-bit fingerprints, a
 specific algebraic level ceiling, a specific trace ceiling for its
-operational regime) selects those by providing a `HostBounds` impl that
-declares them. The principal data path, the seal regime, the trace wire
-format, the certificate wire format, and the replay surface are all
+operational regime) — selects those by providing a `HostBounds` impl
+that declares them. The principal data path, the seal regime, the trace
+wire format, the certificate wire format, and the replay surface are all
 monomorphized against that selection at the application’s compile time.
 The resulting executable is a structure-preserving compile-time
 specialization of the abstract Prism architecture: every architectural
@@ -1264,12 +1264,12 @@ Compilation as Monomorphism) lower the dynamic-validation burden
 compared to systems that reach IL 3 through dynamic monitoring.
 Consumer-class bands:
 
-| Consumer class              | Example                                   | IL band |
-|-----------------------------|-------------------------------------------|---------|
-| Entertainment / educational | Toy demonstrators                         | IL 1    |
-| Financial-substrate         | Bitcoin proof-of-work consumers           | IL 3    |
-| Cryptographic-substrate     | Fully-homomorphic-encryption integrations | IL 3-4  |
-| Safety-of-life              | Not currently in scope                    | IL 4    |
+| Consumer class                 | Example                                                      | IL band |
+|--------------------------------|--------------------------------------------------------------|---------|
+| Entertainment / educational    | Toy demonstrators                                            | IL 1    |
+| Cryptographic-search consumers | High-cardinality bounded first-admission search applications | IL 3    |
+| Cryptographic-substrate        | Fully-homomorphic-encryption integrations                    | IL 3-4  |
+| Safety-of-life                 | Not currently in scope                                       | IL 4    |
 
 IL 3 deliverable set: V&V plan + concept-of-operations document (IEEE
 1012 §5); requirements traceability matrix from `src/` to source;
@@ -1295,8 +1295,8 @@ decisions rather than re-litigating them.
 
 The IL parameterization means a single Prism deliverable is not "IL N"
 globally; consumer-class-specific assurance arguments cite the relevant
-IL band for their context. A Bitcoin-substrate consumer’s V&V plan cites
-IL 3; an FHE consumer’s V&V plan cites IL 3-4 with the
+IL band for their context. A cryptographic-search consumer’s V&V plan
+cites IL 3; an FHE consumer’s V&V plan cites IL 3-4 with the
 cryptographic-substrate justification; a hypothetical safety-of-life
 consumer would have to add explicit hazard analysis and independent
 assurance review per IL 4 themselves.
@@ -1403,13 +1403,13 @@ closure-bodied `route` function inside the model’s declaration:
 ``` rust
 prism_model! {
     pub struct MyModel;
-    impl PrismModel<MyHostTypes, MyHostBounds, MyHasher> for MyModel {
+    impl PrismModel<MyHostTypes, MyHostBounds, MyAxisTuple> for MyModel {
         type Input  = MyInputShape;
         type Output = MyOutputShape;
         fn route(input: Self::Input) -> Self::Output {
             // closure body — Rust expression syntax, parsed by the
             // macro into a Term tree at expansion time.
-            sha256d(serialize_header(input.template_prefix, input.nonce))
+            hash(concat(input.left, input.right))
         }
     }
 }
@@ -1632,13 +1632,15 @@ where Self: __sdk_seal::Sealed {
 ```
 
 The model author selects the axes at the `impl` site:
-`impl PrismModel<DefaultHostTypes, MyHostBounds, (Sha256dHasher,)> for MyModel { … }`
+`impl PrismModel<DefaultHostTypes, MyHostBounds, (MyHashAxisImpl,)> for MyModel { … }`
 — the third position is now an `AxisTuple` per ADR-030, with single-axis
-selections written as a 1-tuple. The trait itself stays at three
-associated types (Input, Output, Route), preserving ADR-020’s contract
-surface. The axis-as-trait-parameter form expresses the H-indexed family
-(ADR-019, **Consequences**) directly: each `impl` block names the family
-member. An application that uses two distinct axis selections has two
+selections written as a 1-tuple (e.g., a single `HashAxis` impl from
+prism-crypto for content-addressing routes; multi-axis tuples for
+cross-domain models). The trait itself stays at three associated types
+(Input, Output, Route), preserving ADR-020’s contract surface. The
+axis-as-trait-parameter form expresses the H-indexed family (ADR-019,
+**Consequences**) directly: each `impl` block names the family member.
+An application that uses two distinct axis selections has two
 `impl PrismModel<…> for MyModel` blocks (one per selection); each is a
 distinct member of the indexed family and produces its own monomorphized
 `forward`.
@@ -1762,9 +1764,10 @@ commitment without violating Rust’s visibility rules.
 literal-arena syntax. Rejected — verbose to write, alien to Rust
 developers, and the closure-bodied form is what the architecture wants
 developers to read as "this is just a function." Hundreds of nested
-`Term::Application` constructors per model would replicate the
-prism-btc-shaped failure mode: the architecture’s intent gets lost
-behind hand-rolled term-tree literals that no one reads.
+`Term::Application` constructors per model would replicate the failure
+mode the closure-bodied form is meant to avoid: the architecture’s
+intent gets lost behind hand-rolled term-tree literals that no one
+reads.
 
 **Rejected alternative (D4)**: Six associated types on `PrismModel`
 (`Input`, `Output`, `Route` plus `HostTypes`, `HostBounds`, `Hasher`).
@@ -1938,14 +1941,14 @@ text: substrate vocabulary in, no extension. As the framework matures
 and applications declare structured routes (ADR-020), a second closure
 surface appears at the `prism` layer — the operator set application
 authors compose to express routes — and a third at each implementation,
-where domain-specific verbs (e.g., `Sha256Compression`,
-`MerkleRootDerivation` in a Bitcoin-substrate implementation) compose
-prism operators into named, reusable units. The architecture has three
-closures, not one; ADR-013’s text addresses only the first. Without an
-explicit framing of the three-layer structure, the relationship between
-operator-set commitments (ADR-025, ADR-026) and the existing closure
-commitment (ADR-013) is unstated, and the implementation layer’s closure
-pattern is not architecturally named.
+where domain-specific verbs (named compositions of prism operators
+applied to substrate primitives, declared by a Layer-3 implementation
+crate) compose prism operators into named, reusable units. The
+architecture has three closures, not one; ADR-013’s text addresses only
+the first. Without an explicit framing of the three-layer structure, the
+relationship between operator-set commitments (ADR-025, ADR-026) and the
+existing closure commitment (ADR-013) is unstated, and the
+implementation layer’s closure pattern is not architecturally named.
 
 **Decision**: The architecture commits to **three layers of algebraic
 closure**, each with its own carrier, its own operator set, and its own
@@ -1975,9 +1978,9 @@ expression of prism closure for whole-route declarations.
 Layer 3 — **Implementation closure**. Carrier: each implementation’s
 verb set — named, reusable compositions of prism operators applied to
 substrate primitives, declared by the implementation for use within its
-own routes (e.g., a Bitcoin-substrate implementation declares
-`Sha256Compression`, `Sha256dProjection`, `HeaderSerialization`,
-`MerkleRootDerivation`, `NonceFiberTraversal`, etc.). Operators:
+own routes (each Layer-3 crate declares verbs whose names and semantics
+are domain-specific to that crate’s substrate; the architecture commits
+to the closure pattern, not to specific verb identifiers). Operators:
 composition under prism operators only — the implementation introduces
 no new operators, only new named compositions. Closure check: every verb
 is a composition of prism operators applied to substrate primitives ∪
@@ -1992,7 +1995,7 @@ route declaration:
 
 ``` rust
 verb! {
-    pub fn sha256_compression(input: ...) -> ... {
+    pub fn my_named_verb(input: ...) -> ... {
         // closure body composed of prism operators (G12–G19)
         // applied to substrate primitives (G1–G11) and other
         // verbs declared in this implementation
@@ -2086,10 +2089,11 @@ conformance checks.
 
 **Rejected alternative 2**: Merge the prism and implementation layers —
 treat verbs as just another kind of prism operator. Rejected because
-verbs are domain-specific (a Bitcoin-substrate implementation’s verbs
-are not appropriate for an FHE-substrate implementation) while prism
-operators are domain-agnostic; conflating them would require prism’s
-release to enumerate every domain’s verbs, defeating the
+verbs are domain-specific (the verb set of one Layer-3 implementation is
+not appropriate for an unrelated Layer-3 implementation — a
+tensor-compute crate’s verbs do not transfer to an FHE crate, etc.)
+while prism operators are domain-agnostic; conflating them would require
+prism’s release to enumerate every domain’s verbs, defeating the
 substrate-stability property and contradicting ADR-014’s "operation
 declaration vs operation shipment" separation.
 
@@ -2404,12 +2408,14 @@ Each operator is parametric in `(H, B, A)`: no const literals are
 architecturally privileged, no caps are hardcoded, no specific WittLevel
 is required. The same operator-set ADR holds for an FHE-substrate
 consumer (different `B`, different ring-level operations) as for a
-Bitcoin-substrate consumer (W32 fiber, SHA-256d hasher) — the operator
-definitions don’t change, only the substitution-axis selections do. The
-operator set’s **closure** is the architectural commitment: any route
-reachable through these seven operators applied to substrate-closed
-primitives is prism-closed; any route requiring an operator outside the
-seven requires an ADR amendment to extend the set.
+cryptographic-search consumer (e.g., a W32-domain consumer with a
+content-addressing axis selection) as for a tensor-compute consumer
+(different `B`, tensor-axis selections) — the operator definitions don’t
+change, only the substitution-axis selections do. The operator set’s
+**closure** is the architectural commitment: any route reachable through
+these seven operators applied to substrate-closed primitives is
+prism-closed; any route requiring an operator outside the seven requires
+an ADR amendment to extend the set.
 
 **first_admit’s three-way runtime responsibility**: The
 structural-inference operator `first_admit` requires evaluation of the
@@ -3467,10 +3473,11 @@ implementation closure as Layer 3 — each implementation declares verbs
 (named compositions of prism operators applied to substrate primitives)
 and, per ADR-030, axes (substrate-extension vocabularies declared via
 `axis!`). Layer-3 crates are how domain knowledge enters the framework:
-a Bitcoin-substrate crate declares Bitcoin verbs, an FHE-substrate crate
-declares FHE axes, a tensor-compute crate declares tensor axes. The
-architecture admits Layer-3 crates uniformly — same closure discipline,
-same SDK-macro surface, same content-addressing.
+a cryptographic-substrate crate declares cryptographic axes and verbs,
+an FHE-substrate crate declares FHE axes, a tensor-compute crate
+declares tensor axes. The architecture admits Layer-3 crates uniformly —
+same closure discipline, same SDK-macro surface, same
+content-addressing.
 
 ADR-015 commits to a repository allocation: `uor-foundation` lives in
 the `UOR-Framework` repository alongside the wiki; `prism` and
@@ -3560,10 +3567,13 @@ the standard library if and only if all of the following hold:
 
 - **Application-neutral within domain**. The sub-crate’s axes and verbs
   are reusable across multiple unrelated applications within the domain.
-  A `prism-crypto` sub-crate’s `HashAxis` is reused by Bitcoin,
-  Ethereum, ZK applications, signature-verification applications, etc. A
-  `prism-btc` crate’s Bitcoin-specific verbs are
-  application-domain-specific (one blockchain) and remain third-party.
+  A `prism-crypto` sub-crate’s `HashAxis` is reused across
+  content-addressing, signature-verification, ZK proof systems, and any
+  other application that needs cryptographic projections. By contrast, a
+  third-party crate’s application-domain-specific verbs (verbs that
+  target one specific application or one specific protocol) are not
+  reusable in this sense and remain third-party rather than
+  standard-library.
 
 - **Built on foundation primitives + uor-prism std_types + lower
   standard-library sub-crates**. Each sub-crate’s axes and verbs
@@ -3693,20 +3703,21 @@ authors.
 **Application crates** (third-party Layer-3 implementations) depend on
 `prism` for the standard-library vocabulary they consume and for the SDK
 macros (themselves re-exported through `prism`) used to declare their
-own axes and verbs. prism-btc depends on `prism` (consuming
-`` prism::crypto’s HashAxis::sha256 for SHA-256d composition; the prior `Sha256dHasher ``
-impl migrates to a verb composing two HashAxis::sha256 calls).
-Architecture-specific ML inference crates (transformer-architecture
-crates, convolutional-network crates, state-space-model crates, etc.)
-depend on `prism` and contribute their architecture-specific verbs
-(e.g., `TransformerBlockVerb` in a transformer-architecture crate).
-Format-import tools (graph-format-to-`prism_model!` translators for
-ONNX, GGUF, TensorFlow GraphDef, PyTorch JIT, and others) consume
-`prism::tensor` as a target vocabulary; the architecture admits any
-number of such tools without committing to specific formats. ZK-ML
-applications combining tensor inference with cryptographic commitments
-depend on `prism` (consuming `prism::tensor` + `prism::crypto`
-together).
+own axes and verbs. A protocol-specific application crate (e.g., a crate
+targeting one cryptographic protocol or one search domain) depends on
+`prism` and consumes the relevant standard-library axes
+(`prism::crypto`, `prism::numerics`, etc.) while contributing its own
+protocol-specific verbs as named compositions. Architecture-specific
+compute crates (transformer-architecture crates, convolutional-network
+crates, state-space-model crates, etc.) depend on `prism` and contribute
+their architecture-specific verbs (e.g., a transformer-block verb
+composing the standard-library tensor-axis primitives). Format-import
+tools (graph-format-to-`prism_model!` translators for arbitrary external
+model formats) consume `prism::tensor` as a target vocabulary; the
+architecture admits any number of such tools without committing to
+specific formats. Cross-domain applications combining e.g. tensor
+inference with cryptographic commitments depend on `prism` (consuming
+`prism::tensor` + `prism::crypto` together through a single AxisTuple).
 
 **Content-addressing across the ecosystem**. The closure rule (per
 ADR-017) makes IRIs content-deterministic. Each sub-crate’s axes have
@@ -3753,13 +3764,15 @@ selects axes from the standard library (or from third-party crates
 declaring their own axes), composes the model through the closure-body
 grammar, and compiles to a foundation-sealed Grounded carrying the
 typed-iso path attestation and the output value. The same
-developer-facing surface compiles a Bitcoin π-projection (using
-\`prism::crypto’s HashAxis), a SHA-256d-MAC (using \`prism::crypto’s
-HMAC verb), a tensor-compute inference (using \`prism::tensor’s
-TensorAxis composed with the architecture-specific verbs an
-architecture-specific crate provides), or an FHE-encrypted computation
-(using \`prism::fhe’s FheAxis composed with \`prism::tensor’s TensorAxis
-under the FHE scheme’s homomorphic operations).
+developer-facing surface compiles a content-addressing search (using
+`` prism::crypto’s `HashAxis ``), a keyed-MAC computation (using
+`` prism::crypto’s HMAC verb composed over a `HashAxis `` selection), a
+tensor-compute inference (using `` prism::tensor’s `TensorAxis ``
+composed with the architecture-specific verbs an architecture-specific
+crate provides), or an FHE-encrypted computation (using
+`` prism::fhe’s `FheAxis `` composed with
+`` prism::tensor’s `TensorAxis `` under the FHE scheme’s homomorphic
+operations).
 
 **Rejected alternative 1**: Foundation maintains all Layer-3 crates; no
 third-party Layer-3 crates exist. Rejected — Layer-3 closure (per
@@ -3927,10 +3940,10 @@ existing commitment.
 domain-cardinality literal for `first_admit` against any declared
 domain. ADR-026 G16’s structural-declaration commitment is realized at
 proc-macro time without the implementation-runtime override carrying the
-cardinality. prism-btc’s `nonce_fiber_traversal` verb body declares
-`first_admit(WittLevel::W32, |nonce| …​)`; SDK reads
-`WittLevel::W32::CYCLE_SIZE = 4294967296`; the emitted Term arena’s
-`domain_size_index` (per ADR-034’s
+cardinality. A model that declares
+`first_admit(WittLevel::W32, |idx| …​)` over a 32-bit search domain
+causes SDK to read `WittLevel::W32::CYCLE_SIZE = 4294967296` and emit a
+Term arena whose `domain_size_index` (per ADR-034’s
 `Term::FirstAdmit { domain_size_index, predicate_index }` lowering)
 references a
 `Term::Literal { value: 4294967296, level: WittLevel::W64 }`.
@@ -4009,31 +4022,33 @@ implementation runtime extracts components per the application’s
 wire-format knowledge, with the typed-iso surface treating the input as
 an opaque byte sequence.
 
-prism-btc’s `nonce_fiber_traversal` verb is the field example. The verb
-body wants to express:
+A representative example is a verb that performs bounded first-admission
+search over a 32-bit candidate domain whose predicate combines a
+content-addressing axis with a product-shaped input. The verb body wants
+to express:
 
 ``` rust
-first_admit(WittLevel::W32, |nonce| {
-    hash(concat(input.prefix, nonce)) <= input.target
+first_admit(WittLevel::W32, |candidate| {
+    hash(concat(input.prefix, candidate)) <= input.threshold
 })
 ```
 
 with `input` being a product shape
-`partition_product!(Prefix76, Target32)`. SDK 0.3.6 has no recognition
-for `input.prefix` or `input.target` syntax; the verb’s body uses
-`input` as an opaque byte-shape token in two semantically-distinct
-positions (lines 102-104 of `crates/prism-btc/src/verbs.rs` at HEAD
-`b233785`):
+`partition_product!(PrefixShape, ThresholdShape)`. Without G20’s
+field-access projection, the closure-body grammar has no recognition for
+`input.prefix` or `input.threshold` syntax; the verb’s body would have
+to use `input` as an opaque byte-shape token in two
+semantically-distinct positions:
 
 ``` rust
-first_admit(uor_foundation::WittLevel::W32, |nonce| {
-    hash(concat(input, nonce)) <= input
+first_admit(uor_foundation::WittLevel::W32, |candidate| {
+    hash(concat(input, candidate)) <= input
 })
 ```
 
-The runtime layout (prism-btc’s `MiningInput` carrying both prefix and
-target in its `IntoBindingValue` byte serialization) carries the
-destructuring semantics outside the typed-iso surface.
+and the runtime layout (the Layer-3 crate’s `Input` shape carrying both
+prefix and threshold in its `IntoBindingValue` byte serialization) would
+carry the destructuring semantics outside the typed-iso surface.
 
 **Decision**: ADR-022 D3’s closure-body grammar extends with G20:
 field-access projection on product-of-shapes inputs. The grammar form
@@ -4080,12 +4095,12 @@ names. The `partition_product!` macro extends to admit a named-tuple
 form:
 
 ``` rust
-partition_product!(MiningInputShape, prefix: Prefix76, target: Target32);
+partition_product!(MyInputShape, prefix: PrefixShape, threshold: ThresholdShape);
 ```
 
 emitting a `ConstrainedTypeShape` whose structural metadata includes the
 field names. Positional-form
-`partition_product!(MiningInputShape, Prefix76, Target32)` emits
+`partition_product!(MyInputShape, PrefixShape, ThresholdShape)` emits
 anonymous fields accessible only by index (`input.0`, `input.1`).
 
 **Named-field metadata mechanism**. The named-tuple `partition_product!`
@@ -4181,12 +4196,13 @@ foundation catamorphism evaluates the field-access projections through
 \`Term::ProjectField’s fold-rule.
 
 Combined with ADR-032’s CYCLE_SIZE introspection (so the SDK emits the
-W32 cardinality as the measure literal) and foundation 0.3.5+'s
-recursive Term::Recurse evaluator (per ADR-029), the entire mining
-inference flows through
-`` pipeline::run_route’s catamorphism. prism-btc’s `traverse_sequential ``
-and `traverse_parallel` retire — the typed-iso surface carries the
-inference end-to-end.
+appropriate domain-cardinality measure literal) and foundation 0.3.5+'s
+recursive Term::Recurse evaluator (per ADR-029), the entire
+bounded-search inference flows through \`pipeline::run_route’s
+catamorphism. Layer-3 implementations that previously carried
+out-of-band traversal helpers (e.g., a sequential or parallel
+candidate-iteration runtime) can retire those helpers — the typed-iso
+surface carries the inference end-to-end.
 
 The eleven-variant Term enum (the original ten plus `ProjectField`;
 ADR-034 subsequently adds `FirstAdmit` as the twelfth) keeps the
@@ -4271,22 +4287,23 @@ no `idx` admits. These are structurally distinct: bounded recursion is a
 fold, search is a partial function. Conflating them at the Term variant
 level forces foundation’s evaluator into iterating the entire domain
 even when the predicate has admitted, which makes `first_admit`
-infeasible end-to-end at any nontrivial cardinality (the prism-btc
-Bitcoin mining case at `WittLevel::W32` requires ~6 hours wall-clock per
-call under unconditional iteration). ADR-026 G16’s three-way
-responsibility split sanctions implementation-runtime overrides for
-strategy (sequential vs parallel, cancellation policy), but the
-search-vs-fold distinction is structural correctness, not strategy.
+infeasible end-to-end at any nontrivial cardinality (e.g., a
+`WittLevel::W32` search domain at `2^32 = 4294967296` candidates would
+require iterating the full domain regardless of when the predicate first
+admits, taking many hours of wall-clock time per call under
+unconditional iteration). ADR-026 G16’s three-way responsibility split
+sanctions implementation-runtime overrides for strategy (sequential vs
+parallel, cancellation policy), but the search-vs-fold distinction is
+structural correctness, not strategy.
 
 Without architectural commitments closing both gaps, foundation’s
 catamorphism cannot evaluate `fold_n` (large counts) or `first_admit`
 end-to-end. The implementation runtime is required to thread the
 iteration counter and to short-circuit on admission. ADR-026 G16’s
 three-way responsibility split currently absorbs both as
-implementation-runtime work; for prism-btc’s
-`ops/traversal::traverse_sequential` to retire (the goal stated
-explicitly across the prior conversation — the typed-iso surface carries
-the inference end-to-end), the architecture must commit to the missing
+implementation-runtime work; for Layer-3 implementations' bounded-search
+runtime helpers to retire (so the typed-iso surface carries the
+inference end-to-end), the architecture must commit to the missing
 semantics structurally.
 
 **Decision**: The architecture commits to two complementary mechanisms.
@@ -4406,10 +4423,10 @@ directly to `Term::Variable { name_index: FIRST_ADMIT_IDX_NAME_INDEX }`
 — the foundation-fixed name index is the SDK’s canonical lowering target
 for this binding, not a fresh per-invocation index. The closure
 parameter `<idx_ident>` is a Rust source-level identifier the
-application author chooses (for example, `nonce` in the prism-btc
-Bitcoin mining verb); the macro treats it as an alias for the
-foundation-fixed name during the predicate body’s lowering. Foundation’s
-catamorphism resolves
+application author chooses (a name that reads naturally for the
+search-domain semantic — `candidate`, `key`, `index`, etc.); the macro
+treats it as an alias for the foundation-fixed name during the predicate
+body’s lowering. Foundation’s catamorphism resolves
 `Term::Variable { name_index: FIRST_ADMIT_IDX_NAME_INDEX }` references
 within the enclosing
 `` Term::FirstAdmit’s predicate subtree to the candidate `idx `` per the
@@ -4429,10 +4446,11 @@ traversal, cancellation policy on first admission, cost-budget
 enforcement); it is no longer load-bearing for structural correctness.
 
 **Cross-axis composition**. Models that use `first_admit` over a domain
-whose `predicate_index` body invokes axis-trait methods (e.g., a Bitcoin
-mining predicate that calls `HashAxis::sha256` per ADR-031’s
-prism-crypto sub-crate) compose cleanly: the catamorphism’s per-variant
-fold-rules cover `Term::AxisInvocation` per ADR-029 + ADR-030, and
+whose `predicate_index` body invokes axis-trait methods (e.g., a
+content-addressing search predicate that calls `HashAxis::sha256` per
+ADR-031’s prism-crypto sub-crate) compose cleanly: the catamorphism’s
+per-variant fold-rules cover `Term::AxisInvocation` per ADR-029 +
+ADR-030, and
 `` Term::FirstAdmit’s fold-rule evaluates `predicate_index ``
 recursively, so axis-trait calls inside the predicate body resolve
 through the AxisTuple dispatch surface as they would in any other
@@ -4444,10 +4462,10 @@ cover every shape the typed-iso surface admits as a search domain.
 **TermValue capacity for FirstAdmit**. The carrier value’s byte length
 is one byte (the discriminator) plus
 `` <Domain>’s WittLevel byte width (the `idx `` payload, packed at the
-domain’s level). For `WittLevel::W32` (the prism-btc Bitcoin mining
-case), the result is 5 bytes: 1 discriminator byte + 4 idx bytes. The
-value is bounded by the substrate’s existing TermValue ceiling (4096
-bytes per ADR-028’s reconciliation); no new ceiling required.
+domain’s level). For a `WittLevel::W32` search domain, the result is 5
+bytes: 1 discriminator byte + 4 idx bytes. The value is bounded by the
+substrate’s existing TermValue ceiling (4096 bytes per ADR-028’s
+reconciliation); no new ceiling required.
 
 **Closure check at `prism_model!` / `verb!` invocation**.
 `Term::FirstAdmit` is emitted only by the macro’s recognition of ADR-026
@@ -4466,15 +4484,18 @@ calls, or other Term forms is admissible without WittLevel restriction.
 **Consequences**: Foundation’s catamorphism evaluates `first_admit`
 end-to-end with structural short-circuit; the implementation-runtime
 override per ADR-026 G16’s three-way split becomes optional for strategy
-rather than load-bearing for structural correctness. prism-btc’s
-`ops/traversal::traverse_sequential` retires — the verb body
-`first_admit(WittLevel::W32, |nonce| { hash(concat(input.prefix, nonce)) ⇐ input.target })`
+rather than load-bearing for structural correctness. Layer-3
+implementations whose previous bounded-search runtime helpers
+(sequential or parallel candidate-iteration loops outside the typed-iso
+surface) carried the search semantics can retire those helpers — a verb
+body of the shape
+`first_admit(WittLevel::W32, |candidate| { hash(concat(input.left, candidate)) ⇐ input.threshold })`
 over
-`Input = partition_product!(MiningInputShape, prefix: Prefix76, target: Target32)`
+`Input = partition_product!(MyInputShape, left: LeftShape, threshold: ThresholdShape)`
 flows through
-`` pipeline::run_route’s catamorphism, with foundation iterating `nonce ``
+`` pipeline::run_route’s catamorphism, with foundation iterating `candidate ``
 ascending across the half-open range `[0, 2^32)` and short-circuiting at
-the first admitting nonce. ADR-026 G16’s three-way responsibility
+the first admitting candidate. ADR-026 G16’s three-way responsibility
 split’s implementation-runtime override remains available for strategy
 (parallel coset traversal, cancellation policy, cost-budget enforcement)
 but the typed-iso surface carries the structural commitment.
@@ -4507,11 +4528,11 @@ Each Term variant should have one clear semantic; primitive recursion
 implementation-runtime override per ADR-026 G16 indefinitely. Rejected —
 the typed-iso surface cannot carry the inference end-to-end;
 foundation’s catamorphism iterates 2^32 times unconditionally for
-`WittLevel::W32` (~6 hours wall-clock per call). The
+`WittLevel::W32` (many hours of wall-clock per call). The
 implementation-runtime override is sanctioned for strategy selection,
 not for structural correctness gaps that make foundation’s catamorphism
-infeasible. prism-btc’s `traverse_sequential` cannot retire under this
-alternative.
+infeasible. Layer-3 implementations' bounded-search runtime helpers
+cannot retire under this alternative.
 
 **Rejected alternative 3**: Add `Term::FoldIter` as a separate variant
 for `fold_n` (with iteration-counter binding) AND `Term::FirstAdmit` for
