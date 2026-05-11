@@ -149,17 +149,19 @@ alt="Scenario 1: Principal Data Path Execution" />
     TC-05) holds by construction. `Validated`, `Grounded`, and
     `Certified` are constructed by \`prism’s seal regime.
 
-9.  The `Hasher` impl (now declared as `HashAxis` by the prism-crypto
-    standard-library sub-crate per ADR-031, consumed through the
-    `AxisTuple` mechanism per ADR-030) is invoked exactly once during
-    the pipeline execution, at the certificate emission stage, to
-    compute the `ContentFingerprint` carried by the
-    `GroundingCertificate`. (Note: `Term::AxisInvocation` evaluations
-    are part of the catamorphism’s structural fold and are distinct from
-    the certificate-emission `Hasher` invocation; route bodies that
-    include `hash(input)` calls invoke the application’s chosen
-    `HashAxis` impl per `AxisInvocation` evaluation in addition to the
-    certificate-emission invocation.)
+9.  The canonical hash axis (`HashAxis` from prism-crypto per ADR-031,
+    consumed type-associatedly through the `A: AxisTuple + Hasher`
+    substrate parameter per ADR-030 + ADR-036 via
+    `<A as Hasher>::initial()`) is invoked exactly once during pipeline
+    execution — at the certificate emission stage, to compute the
+    `ContentFingerprint` carried by the `GroundingCertificate`. The verb
+    body itself contains no axis-method invocations (ADR-035’s
+    ψ-residuals discipline forbids `Term::AxisInvocation` emissions in
+    verb bodies); resolver impls invoked by resolver-bound ψ-Term
+    fold-rules may internally call the canonical hash axis as part of
+    producing per-value structural witnesses, but those calls are
+    resolver-internal and conceptually distinct from the
+    certificate-emission invocation.
 
 10. The application receives `(Grounded<Output>, Trace)` and proceeds
     with its domain logic. The output value is read from the Grounded
@@ -186,18 +188,17 @@ This scenario satisfies the following normative properties:
   are resolved by the Rust toolchain at the application author’s compile
   time.
 
-- The `Hasher` (now `HashAxis` per ADR-031, consumed through `AxisTuple`
-  per ADR-030) is invoked exactly once at the certificate-emission stage
-  to compute the `ContentFingerprint` carried by the
-  `GroundingCertificate`. Routes whose closure body contains
-  `hash(input)` invocations emit `Term::AxisInvocation` variants
-  (ADR-026 G19, generalized per ADR-030); these are evaluated by the
-  catamorphism per ADR-029’s fold-rule and constitute additional axis
-  invocations **within** the structural fold (the verb’s body lives in
-  the application’s chosen axis impl within the AxisTuple). The
-  certificate-emission invocation remains exactly once; `AxisInvocation`
-  invocations are domain-logic invocations the route author requested
-  explicitly.
+- The canonical hash axis (`HashAxis` from prism-crypto per ADR-031,
+  consumed type-associatedly through the `A: AxisTuple + Hasher`
+  substrate parameter) is invoked exactly once at the
+  certificate-emission stage to compute the `ContentFingerprint` carried
+  by the `GroundingCertificate`. Verb bodies emit no
+  `Term::AxisInvocation` (forbidden per ADR-035’s ψ-residuals
+  discipline); resolver impls invoked by resolver-bound ψ-Term
+  fold-rules may invoke the canonical hash axis internally as part of
+  producing per-value structural witnesses, but those are
+  resolver-internal calls distinct from the certificate-emission
+  invocation. The certificate-emission invocation remains exactly once.
 
 - The `Trace` is constructed from the same intermediate values that
   produced the `Grounded<T>`. The trace is not a separate computation;
