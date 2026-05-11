@@ -69,18 +69,22 @@ alt="Scenario 1: Principal Data Path Execution" />
 6.  When all phases succeed, the builder produces
     `Validated<CompileUnit, FinalPhase>`.
 
-7.  The application invokes `` prism’s `pipeline::run `` with the
-    `Validated<CompileUnit, FinalPhase>` and the substitution-axis
-    selections (`HostTypes`, `HostBounds`, `AxisTuple` per ADR-030 — the
-    third position generalizing ADR-007’s original single `Hasher` axis
-    to a tuple of axis trait selections such as `HashAxis` from
-    prism-crypto per ADR-031) plus the model declaration’s
-    `ResolverTuple` (the fourth substrate parameter per ADR-036,
-    carrying application-provided per-value content for resolver-bound
-    ψ-Term variants per ADR-035). The `Datum` admission in step 3 was
-    produced by `` uor-foundation’s `mint_datum `` primitive (called
-    from inside the `Grounding` impl); subsequent UOR-domain admissions
-    (`Triad`, `Derivation`, `FreeRank`) are produced by
+7.  The application invokes `` prism’s `pipeline::run `` (or
+    higher-level `pipeline::run_route`) with the
+    `Validated<CompileUnit, FinalPhase>` and the substrate parameters
+    per ADR-030 + ADR-036: `H: HostTypes`, `B: HostBounds`,
+    `A: AxisTuple + Hasher` (the substitution-axis tuple with the
+    canonical hash axis bound — for the canonical first axis, `HashAxis`
+    from prism-crypto per ADR-031), and `R: ResolverTuple` (defaulting
+    to `NullResolverTuple` for verb bodies that emit no resolver-bound
+    ψ-Term variants; otherwise carrying application-provided per-value
+    content). `H`/`B`/`A` flow as type parameters only (axis methods are
+    type-associated and invoked through `<A as Hasher>::initial()`); `R`
+    flows as a value reference (`resolvers: &R`). The `Datum` admission
+    in step 3 was produced by `` uor-foundation’s `mint_datum ``
+    primitive (called from inside the `Grounding` impl); subsequent
+    UOR-domain admissions (`Triad`, `Derivation`, `FreeRank`) are
+    produced by
     `` uor-foundation’s mint primitives, called from inside `pipeline::run ``
     at the corresponding stages.
 
@@ -119,18 +123,25 @@ alt="Scenario 1: Principal Data Path Execution" />
     `CochainComplex`, `CohomologyGroups`, `PostnikovTower`,
     `HomotopyGroups`, `KInvariants`) lower from closure-body grammar
     forms G21-G29 and parallel the ontology-defined ψ-maps (ψ_1..ψ_9) —
-    eight of the variants are resolver-bound, consulting the model
-    declaration’s `R: ResolverTuple` per ADR-036 at evaluation time to
-    retrieve the application-provided per-value content (`Term::Nerve`
-    consults `NerveResolver<H>` to construct the per-value constraint
-    nerve;
-    `Term::ChainComplex`/`HomologyGroups`/`CochainComplex`/`CohomologyGroups`/`PostnikovTower`/`HomotopyGroups`/`KInvariants`
-    each consult their corresponding resolver), and the resolver-free
+    eight of the variants are resolver-bound, dispatching through the
+    `Has<Category>Resolver<A>` marker-trait accessors on the model’s
+    `R: ResolverTuple` per ADR-036 at evaluation time (each resolver’s
+    uniform
+    `fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`
+    writes the next ψ-stage’s byte serialization into the catamorphism’s
+    byte buffer with no per-stage allocation), and the resolver-free
     variant `Betti` extracts the Betti-number array directly from the
-    HomologyGroups byte serialization; resolver impossibility-witnesses
-    (`RESOLVER_ABSENT` for Null\* resolvers, `CAPACITY_EXCEEDED` for
-    oversized records) propagate through `Term::Try` per ADR-022 D3 G9.
-    The catamorphism produces output bytes, populated into the
+    HomologyGroups byte serialization; resolver shape-violations
+    (`RESOLVER_ABSENT` for
+    `` NullResolverTuple’s Null* impls, `CAPACITY_EXCEEDED `` for
+    oversized outputs) propagate through `Term::Try` per ADR-022 D3 G9.
+    The verb body’s ψ-residuals discipline per ADR-035 forbids
+    `Term::FirstAdmit`, `Term::AxisInvocation`, and
+    byte-comparison/concat PrimitiveOp emissions in verb-body terms; the
+    canonical compiled form is the k-invariants branch ψ_1 → ψ_7 → ψ_8 →
+    ψ_9 producing a constant-width κ-label that classifies the value’s
+    homotopy type up to weak equivalence. The catamorphism produces
+    output bytes, populated into the
     `` Grounded’s value payload (per ADR-028, accessible via `output_bytes() ``).
     The stage produces a `Grounded<Output>` (carrying both the metadata
     fingerprint and the value payload) and a `Trace` simultaneously,
