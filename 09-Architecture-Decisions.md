@@ -248,10 +248,21 @@ substitution-axis triple’s third position becomes `A: AxisTuple` — a
 tuple of axis trait selections each impl’d on `AxisExtension`. `Hasher`
 itself is declared by the prism-crypto standard-library sub-crate (per
 ADR-031) as `HashAxis`, with concrete impls (Sha256Hasher, Blake3Hasher,
-etc.) provided by the same sub-crate. The architectural commitment is
-the three-position structure (`HostTypes`, `HostBounds`, `AxisTuple`);
-the AxisTuple’s specific arity and member impls are application-side
-selections at the model declaration site.
+etc.) provided by the same sub-crate. ADR-036 strengthens the
+third-position bound from `A: AxisTuple` to `A: AxisTuple + Hasher` (the
+canonical hash axis bound is carried through the tuple so resolver-bound
+substrate operations parameterized by `H: Hasher` can consume the
+model’s canonical hash axis type-associatedly via
+`<A as Hasher>::initial()`). ADR-036 also introduces a **fourth**
+model-declaration substrate parameter `R: ResolverTuple` (defaulting to
+`NullResolverTuple`) that parallels AxisTuple structurally but carries
+per-value content provision (resolver instances threaded as a value
+reference) rather than per-domain operation kernels (axis methods
+invoked type-associatedly). The architectural commitment is the
+three-axis substitution structure plus the fourth substrate parameter;
+the AxisTuple’s specific arity and member impls + the ResolverTuple’s
+specific resolver selections are application-side choices at the model
+declaration site.
 
 **Consequences**: An implementation of any axis can be substituted only
 by the author and only at the author’s compile time. The foundation
@@ -2680,21 +2691,40 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   generalized per ADR-030). Recognized as axis-trait method call
   expressions where the called identifier resolves to a method on one of
   the model’s declared axis traits per ADR-030’s identifier-resolution
-  order. The reserved `hash` identifier maps to `HashAxis::hash`
-  (declared by the prism-crypto standard-library sub-crate per ADR-031),
-  but the form admits any axis-trait method call: `matmul(a, b)` for
-  `TensorAxis::matmul`, `conv2d(input, filter)` for
-  `TensorAxis::conv2d`, `homomorphic_add(c1, c2)` for `FheAxis::add`,
-  etc. The macro emits
+  order. The macro emits
   `Term::AxisInvocation { axis_index, kernel_id, inputs: TermList }`
   with `axis_index` resolved from the position in the model’s AxisTuple
   and `kernel_id` resolved from the called method’s KERNEL\_\<NAME\>
   const. The catamorphism evaluates it by dispatching through
   `A::dispatch(axis_index, kernel_id, &evaluated_inputs)` per ADR-030
-  and ADR-029’s per-variant fold-rule. Models that don’t use any
-  axis-trait method call in their closure body do not emit
+  and ADR-029’s per-variant fold-rule.
+
+  **ψ-residuals discipline restriction per ADR-035**:
+  `Term::AxisInvocation` is a **ψ-residual** — admission expressed as an
+  axis-method dispatch on byte values rather than a structural ψ-chain
+  witness. ADR-035’s ψ-residuals discipline forbids
+  `Term::AxisInvocation` emissions in verb-body terms; the canonical
+  hash axis is consumed by resolvers (the ResolverTuple per ADR-036),
+  not by verb-body composition. The reserved `hash` identifier remains
+  in the macro’s identifier-resolution order (the surface form is
+  admitted at proc-macro parse time per the resolution-order
+  specification), but any emission of `Term::AxisInvocation` from a verb
+  body fails at proc-macro expansion with a ψ-residuals-discipline
+  closure-violation error citing the verb’s name. `Term::AxisInvocation`
+  remains in the substrate’s `Term` enum for non-verb-body contexts:
+  resolver bodies use axis dispatch internally as part of their
+  `resolve` semantics (resolver impls live outside the verb-body
+  closure-grammar and are not subject to the ψ-residuals walk);
+  conformance-corpus generators and foundation-internal trace replay may
+  exercise the variant; tests that exercise the variant directly
+  construct Term arenas outside the verb-body lane. Application authors
+  whose verb logic naturally needed `hash(input)` express the equivalent
+  through the resolver-bound `Term::Nerve` (or other resolver-bound
+  ψ-Term) whose resolver impl internally invokes the canonical hash axis
+  as part of producing the per-value structural witness. Models that
+  emit no axis-trait method call in their verb bodies do not produce
   `Term::AxisInvocation` and route only through the `PrimitiveOp`-based
-  fold-rules.
+  fold-rules and the ψ-Term fold-rules.
 
 The seven operators are the closure of the prism operator set. Operators
 not in the seven are out of prism’s closure; reaching them requires

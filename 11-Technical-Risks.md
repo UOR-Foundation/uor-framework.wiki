@@ -427,3 +427,95 @@ deep direct composition; foundation’s documentation calls out the
 trade-off. The architectural commitment is to the catamorphism’s
 correctness, not to a specific stack budget; conformant implementations
 document their stack profile against representative term trees.
+
+## TR-14 — ψ-residuals discipline rejects naturally search-shaped verb bodies at proc-macro expansion
+
+**Description**: ADR-035’s ψ-residuals discipline forbids
+`Term::FirstAdmit`, `Term::AxisInvocation`, and byte-comparison/concat
+`PrimitiveOp` emissions in verb-body terms. The SDK’s `verb!` and
+`prism_model!` macros walk the verb body’s term arena at proc-macro
+expansion and reject ψ-residual emissions with a closure-violation error
+citing the ψ-residual category and the verb’s name. Application authors
+whose domain logic feels naturally search-shaped (e.g.,
+constraint-satisfaction problems whose admission seems to be a predicate
+over a value-bytes domain) hit the discipline at compile time and must
+restructure their verb body around the canonical ψ-chain (typically the
+k-invariants branch per ADR-035) instead.
+
+**Architectural impact**: The discipline is load-bearing for the
+framework’s verifiability commitment — admission is a structural
+property of the value’s k-invariant signature, not a search predicate
+over byte values. But authors who reach for `first_admit` over a
+parametric domain, or for `hash(input)` as a verb-body call, find
+themselves rejected at proc-macro expansion. The error message must
+localize to the offending span (the rejected emission site) and cite the
+ψ-residual category and the architectural reason; without that, authors
+face a cryptic "verb body emitted a ψ-residual" failure.
+
+**Mitigation posture**: The SDK’s proc-macro emits structured error
+output naming (a) which Term variant or PrimitiveOp emission was
+rejected, (b) the offending span in the verb body, (c) the ψ-residual
+category from ADR-035 (FirstAdmit-enumeration / AxisInvocation-dispatch
+/ byte-comparison / byte-concat), (d) the architectural reason
+(admission must be structural; the canonical k-invariants branch is the
+maximum-discriminating witness; resolvers consume the canonical hash
+axis internally rather than verb-body terms), (e) the recommended
+restructuring path (move axis dispatch into a resolver impl; express
+admission as a ψ-Term composition over the value’s structural
+decomposition; if the domain truly is search-shaped, use the substrate’s
+`Term::FirstAdmit` outside the verb-body lane in a conformance-corpus
+generator or foundation-internal trace-replay context). Foundation does
+not relax the discipline for application convenience; the architectural
+commitment is calibrated against the verifiability commitment per
+ADR-001 + ADR-019.
+
+## TR-15 — RESOLVER_ABSENT runtime path is the only mechanism reporting resolver-absent at evaluation time
+
+**Description**: ADR-036’s `NullResolverTuple` is the default for the
+`R: ResolverTuple` substrate parameter on `PrismModel`. When the model
+author omits the `R` parameter at the impl site (or selects
+`NullResolverTuple` explicitly) but the verb body emits a resolver-bound
+ψ-Term variant per ADR-035, the catamorphism dispatches to the
+corresponding `Null<Category>Resolver<H>` impl at evaluation time, which
+returns a `ShapeViolation` carrying the
+`https://uor.foundation/resolver/RESOLVER_ABSENT` shape IRI and the
+foundation-internal `RESOLVER_ABSENT_DISCRIMINATOR` byte. The
+catamorphism propagates the shape-violation through `Term::Try` per
+ADR-022 D3 G9 — the verb body’s outer `Term::Try` handler may recover
+the resolver-absent case, but absent that handler the propagation
+reaches
+`` pipeline::run_route’s `Result<Grounded<Output>, PipelineFailure> ``
+as a `PipelineFailure::ShapeViolation`.
+
+**Architectural impact**: Resolver-absent is a runtime failure mode, not
+a compile-time bound check. Authors who emit a `Term::Nerve` (or other
+resolver-bound ψ-Term) in their verb body but forget to declare the
+corresponding resolver field in their `resolver!` impl find the model
+compiles successfully (the `resolver!` macro’s "emit all eight impls"
+pattern satisfies
+`` run_route’s where-clause unconditionally) but fails at evaluation time on the first per-value invocation. The diagnostic signal at runtime is the `PipelineFailure::ShapeViolation ``
+carrying the `RESOLVER_ABSENT` IRI; from the author’s perspective this
+is structurally similar to other runtime shape-violations (e.g.,
+capacity-exceeded) but rooted in a missing resolver declaration rather
+than a value’s runtime properties.
+
+**Mitigation posture**: The SDK’s `verb!` and `prism_model!` macros
+perform a **proc-macro-time** analysis paralleling the ψ-residuals walk:
+each verb body’s emitted ψ-Term variants determine the required resolver
+categories; if any resolver-bound ψ-Term is emitted and the model
+declaration’s `R` is `NullResolverTuple` (or any concrete
+`ResolverTuple` whose declared field set does not cover the required
+categories), the macro emits a **warning** (or, optionally per the macro
+implementation’s configuration, a compile error) naming the missing
+resolver category and the verb that requires it. The warning is
+non-blocking by default (since the Null\* impls satisfy the type-system
+contract), but conformant macro implementations include this diagnostic
+so authors discover resolver-absent at compile time rather than at
+evaluation time. The architectural commitment is to the runtime
+`RESOLVER_ABSENT` mechanism (the foundation-internal byte
+discriminator + the shape IRI) as the load-bearing path; the proc-macro
+warning is a diagnostic convenience. Authors building applications under
+the canonical k-invariants branch declare the four required resolver
+fields (`nerve`, `postnikov`, `homotopy_groups`, `k_invariants`) in
+their `resolver!` invocation to avoid resolver-absent at evaluation
+time.
