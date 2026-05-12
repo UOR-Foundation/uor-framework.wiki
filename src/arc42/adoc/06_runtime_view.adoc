@@ -131,18 +131,24 @@ The four scenarios above compose to satisfy the system-level properties enumerat
 * *No author infrastructure mediates any scenario.* Scenarios 1 and 2 are local to the user's hardware. Scenario 3 is local to the author's compilation environment. Scenario 4 transits a distribution channel that Prism does not participate in (constraint TC-06).
 
 // ----------------------------------------------------------------------------
-// The four H2 sections below are retained from the arc42 upstream chapter as
-// placeholder headings to satisfy V1's structural-superset check. The actual
-// runtime scenarios for Prism are the four "Scenario" H2s above
-// (Scenario 1: Principal Data Path Execution; Scenario 2: Trace-Replay
-// Verification; Scenario 3: Compile-Time UORassembly Enforcement;
-// Scenario 4: Distribute and Run). The placeholder headings have no content.
+// The four H2 sections below carry the upstream arc42 template's
+// placeholder-numbered scenario names. Each is resolved by a cross-reference
+// to the substantive scenario above; the section names are retained verbatim
+// so the chapter is a structural superset of the upstream template per V1.
 // ----------------------------------------------------------------------------
 
 === <Runtime Scenario 1>
 
+Resolved by Scenario 1 above: *Principal Data Path Execution* — what happens at runtime when the application author's compiled executable processes input through `pipeline::run`.
+
 === <Runtime Scenario 2>
+
+Resolved by Scenario 2 above: *Trace-Replay Verification* — what happens when the application user invokes `certify_from_trace` against a `Trace` they received.
 
 === ...
 
+Resolved by Scenario 3 above: *Compile-Time UORassembly Enforcement* — the deterministic toolchain interaction during the application author's `cargo build` that enforces the UORassembly contract bilaterally at compile time.
+
 === <Runtime Scenario n>
+
+Resolved by Scenario 4 above: *Distribute and Run* — what happens between the application author finishing compilation and the user obtaining the final output. The four numbered scenarios above are exhaustive; the chapter specifies no further runtime scenarios.
