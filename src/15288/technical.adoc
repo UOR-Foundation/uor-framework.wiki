@@ -71,18 +71,30 @@ deliver the needed services. Prism's system-level requirements are:
   data-shape capacity caps plus 8 ψ-stage resolver output ceilings
   are `HostBounds` associated constants; two type-system tuple-impl-table
   caps (`MAX_AXIS_TUPLE_ARITY`, `MAX_RESOLVER_TUPLE_ARITY`) stay
-  foundation-vetted with explicit Rust-language carve-out. Per ADR-038,
-  the closed Observable taxonomy admits `observable:AxisProjectionObservable`
-  for axis-realized admission relations and `type:LessEqBound`'s predicate
-  form extends to byte-sequence-valued observables under canonical
-  big-endian unsigned ordering. Per ADR-039, the canonical k-invariants
-  branch realizes the ontology's three-primitive inhabitance verdict
-  structure (`cert:InhabitanceCertificate` envelope for positive
-  verdicts; `cert:InhabitanceImpossibilityCertificate` envelope with
+  foundation-vetted with explicit Rust-language carve-out. Per ADR-038
+  + ADR-040, the closed Observable taxonomy admits
+  `observable:AxisProjectionObservable` for axis-realized admission
+  relations; the closed `BoundShape` catalogue carries 7 individuals
+  with `type:LessEqBound` for integer-valued observables and
+  `type:LexicographicLessEqBound` for byte-sequence-valued
+  observables (canonical big-endian unsigned ordering). Per ADR-041,
+  the eight ψ-stage resolver traits thread typed-coordinate carriers
+  (`SimplicialComplexBytes<'a>`, `ChainComplexBytes<'a>`, …,
+  `KInvariantsBytes<'a>`) — zero-allocation `#[repr(transparent)]`
+  newtypes preserving type-system discrimination of ψ-stage outputs.
+  Per ADR-039 + ADR-042, the canonical k-invariants branch realizes
+  the ontology's three-primitive inhabitance verdict structure
+  (`cert:InhabitanceCertificate` envelope for positive verdicts;
+  `cert:InhabitanceImpossibilityCertificate` envelope with
   `proof:InhabitanceImpossibilityWitness` payload for negative
   verdicts; κ-label as homotopy-classification structural witness at
   ψ_9; concrete `cert:witness` ValueTuple derivable from `Term::Nerve`'s
-  0-simplices at ψ_1).
+  0-simplices at ψ_1); foundation provides typed Rust views
+  (`InhabitanceCertificate<'a, T>` over `&Grounded<T>`;
+  `InhabitanceImpossibilityCertificate<'a>` over `&PipelineFailure`)
+  with accessors for the verdict-envelope coordinates and an
+  optional `inhabitance::dispatch_through_table` helper for
+  `predicate:InhabitanceDispatchTable` consultation.
 * The three identifier conventions CV-01 through CV-03 (section 2).
 * The five quality scenarios QS-01 through QS-05 (section 10), each
   giving a measurable acceptance criterion for a quality goal.
