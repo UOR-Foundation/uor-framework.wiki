@@ -552,6 +552,94 @@ circuit; the data representation is minimal (input bytes + κ-label); the
 client is conceptually larger than the data it operates on; a complete
 model fuses into a single reference.
 
+Per ADR-037, the substrate’s data-shape capacity surface is
+`HostBounds`-parametric end-to-end. `<B as HostBounds>` carries the 14
+migrated data-shape capacity caps (`TERM_VALUE_MAX_BYTES`,
+`AXIS_OUTPUT_BYTES_MAX`, `FOLD_UNROLL_THRESHOLD`, `BETTI_DIMENSION_MAX`,
+`NERVE_CONSTRAINTS_MAX`, `NERVE_SITES_MAX`, `JACOBIAN_SITES_MAX`,
+`RECURSION_TRACE_DEPTH_MAX`, `OP_CHAIN_DEPTH_MAX`, `AFFINE_COEFFS_MAX`,
+`CONJUNCTION_TERMS_MAX`, `ROUTE_INPUT_BUFFER_BYTES`,
+`ROUTE_OUTPUT_BUFFER_BYTES`, `UNFOLD_ITERATIONS_MAX`) plus the eight
+ψ-stage resolver output byte-buffer ceilings (`NERVE_OUTPUT_BYTES_MAX`,
+`CHAIN_COMPLEX_OUTPUT_BYTES_MAX`, …, `K_INVARIANTS_OUTPUT_BYTES_MAX`).
+`DefaultHostBounds` carries the foundation’s prior defaults;
+applications declaring their own `HostBounds` impl select different
+values for their typed feature hierarchy’s needs. The two type-system
+tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
+`MAX_RESOLVER_TUPLE_ARITY`) stay foundation-vetted with explicit
+Rust-language carve-out from ADR-018’s discipline (per-arity impl
+emission cannot be parametric on downstream `HostBounds` impls);
+`MAX_RESOLVER_TUPLE_ARITY` is structurally bounded below by
+`card(ResolverCategory) = 8`, growing with future ADR-013/TR-08
+substrate amendments. ADR-018’s commitment — "the architecture admits no
+capacity bound outside \`HostBounds\`" — is restored across the
+substrate’s API surface for all data-shape capacities, with the
+impl-table carve-out explicit and bounded.
+
+Per ADR-038, the substrate’s closed Observable taxonomy is extended with
+`observable:AxisProjectionObservable` — a top-level Observable subclass
+parallel to the seven existing internally-derived categories (Stratum,
+Metric, Path, Reduction, Catastrophe, Curvature, Holonomy). The closed
+`BoundShape` catalogue of 6 individuals is unchanged in cardinality;
+`` type:LessEqBound’s predicate form `observable(datum) ⇐ bound ``
+extends by normative documentation amendment to byte-sequence-valued
+observables under the canonical big-endian unsigned ordering convention.
+The `ConstraintRef::Bound.args_repr: &'static str` wire commitment is
+preserved with new normative canonical-string-form encoding rules for
+AxisProjectionObservable arguments
+(`axis_address=<hex>;kernel=<symbolic>;sites=<site-list>[;target=<target-spec>]`);
+axis identification is by content-address (`AXIS_ADDRESS` per ADR-030),
+not by tuple position. Typed feature hierarchies whose admission
+relations express as "the axis-realized projection of typed sites is
+bounded by a target" declare their admission relation through
+`ConstraintRef::Bound` with the new Observable plus existing
+`LessEqBound` (or another existing BoundShape) closed-catalog
+references; the application’s ψ_1 NerveResolver consumes the constraint
+declaration and constructs the simplicial complex accordingly. The
+closed-catalog discipline holds — foundation owns the catalog;
+applications consume catalog variants through canonical-string-form
+`args_repr`.
+
+Per ADR-039, the canonical k-invariants branch realizes the ontology’s
+three-primitive inhabitance verdict structure. A successful
+`Grounded<Output>` IS a `cert:InhabitanceCertificate` envelope: the
+κ-label (the `Term::KInvariants` emission at ψ_9 per ADR-035) is the
+homotopy-classification structural witness; the concrete `cert:witness`
+ValueTuple is derivable from
+`` Term::Nerve’s 0-simplices at ψ_1; `cert:searchTrace `` is realized as
+`Grounded::derivation().replay()`. An `Err(PipelineFailure)` whose
+structural cause is "the constraint nerve has empty Kan completion"
+realizes a `cert:InhabitanceImpossibilityCertificate` envelope, carrying
+`proof:InhabitanceImpossibilityWitness` as proof payload with
+`proof:contradictionProof` as the canonical-form encoding of the failure
+trace. The κ-label and `cert:witness` are different witness
+granularities (homotopy classification vs. concrete ValueTuple); the
+canonical k-invariants branch produces both, at the ψ_9 and ψ_1 stages
+respectively. The framework’s four resolver-trait families — pipeline
+ψ-stage resolvers (8 traits per ADR-036, sealed), bridge
+Observable-category resolvers, user-surface morphism resolvers, ontology
+`resolver:Resolver` hierarchy (20+ class declarations) — coexist as
+parallel resolution categories at different layers, **not in a subclass
+relationship**. The ontology’s `predicate:InhabitanceDispatchTable` is a
+resolution-strategy specification that application-supplied
+NerveResolver impls MAY consult internally for decider routing.
+
+The three commitments compose: ADR-037 ensures the substrate’s
+data-shape capacity surface is parametric in the application’s selected
+`HostBounds` (with explicit impl-table carve-out); ADR-038 ensures the
+closed catalog can express the application’s admission relations (with
+single Observable subclass plus LessEqBound semantic extension; closed
+catalogue of 6 BoundShape individuals unchanged); ADR-039 ensures the
+framework names the three-primitive verdict structure the canonical
+k-invariants branch produces (with explicit four-family resolver
+landscape disambiguation). The full path from typed-feature-hierarchy
+declaration through κ-label and concrete witness to verdict envelope is
+realized through closed-catalog vocabulary, `HostBounds`-parametric
+data-shape capacity, and the canonical k-invariants branch’s
+dual-granularity structural witness — no ψ-residual escape, no
+foundation-fixed data-shape cap collapse, no application-layer verdict
+re-derivation.
+
 ## Cross-Crate Construction Surface
 
 `uor-foundation` exposes a set of `pub` mint primitives — `mint_datum`,
