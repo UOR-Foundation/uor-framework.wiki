@@ -108,11 +108,11 @@ each resolver’s uniform
 writes the next ψ-stage’s byte serialization into the catamorphism’s
 byte buffer with no per-stage allocation); the cost of input-binding
 serialization via `IntoBindingValue::into_binding_bytes` into the
-`ROUTE_INPUT_BUFFER_BYTES` stack buffer (per ADR-023); the cost of
-accumulating the catamorphism’s output into the
-`ROUTE_OUTPUT_BUFFER_BYTES` stack buffer (per ADR-028); and the cost of
-writing the trace’s events. There is no measurable overhead beyond these
-costs.
+`<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` stack buffer (per
+ADR-023 + ADR-037); the cost of accumulating the catamorphism’s output
+into the `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` stack buffer
+(per ADR-028 + ADR-037); and the cost of writing the trace’s events.
+There is no measurable overhead beyond these costs.
 
 ### QS-02 Author-infrastructure-free operation
 

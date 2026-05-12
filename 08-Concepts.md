@@ -507,13 +507,13 @@ variant), and
 Together these let foundation’s catamorphism evaluate bounded search
 (with structural short-circuit on first admission) and bounded fold
 (with iteration-counter access in step bodies above
-`FOLD_UNROLL_THRESHOLD`) end-to-end. The implementation-runtime override
-per ADR-026 G16’s three-way responsibility split remains available for
-strategy selection — sequential vs parallel coset traversal,
-cancellation policy, cost-budget enforcement — but is no longer
-load-bearing for structural correctness; the typed-iso surface carries
-the architectural commitments through \`pipeline::run_route’s
-catamorphism.
+`<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037) end-to-end. The
+implementation-runtime override per ADR-026 G16’s three-way
+responsibility split remains available for strategy selection —
+sequential vs parallel coset traversal, cancellation policy, cost-budget
+enforcement — but is no longer load-bearing for structural correctness;
+the typed-iso surface carries the architectural commitments through
+\`pipeline::run_route’s catamorphism.
 
 Per ADR-035 + ADR-036, the closure-body grammar’s lowering substrate
 extends with nine ψ-chain Term variants — `Term::Nerve`,

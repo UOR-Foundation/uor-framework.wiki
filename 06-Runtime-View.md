@@ -167,7 +167,19 @@ alt="Scenario 1: Principal Data Path Execution" />
     with its domain logic. The output value is read from the Grounded
     via `output_bytes()` (ADR-028); the metadata fingerprint and
     `unit_address` remain accessible for path attestation and content
-    addressing.
+    addressing. Per ADR-039, for typed feature hierarchies whose
+    admission relations are inhabitance questions, the successful
+    `Grounded<Output>` IS a `cert:InhabitanceCertificate` envelope — the
+    κ-label (the `Term::KInvariants` emission at ψ_9 per ADR-035) is the
+    homotopy-classification structural witness; the concrete
+    `cert:witness` ValueTuple is derivable from
+    `` Term::Nerve’s 0-simplices at ψ_1; `cert:searchTrace `` is
+    realized as `Grounded::derivation().replay()`. A catamorphism
+    failure `Err(PipelineFailure)` whose structural cause is "the
+    constraint nerve has empty Kan completion" realizes a
+    `cert:InhabitanceImpossibilityCertificate` envelope carrying
+    `proof:InhabitanceImpossibilityWitness` as the proof payload with
+    `proof:contradictionProof` as the canonical-form failure trace.
 
 ### Properties
 

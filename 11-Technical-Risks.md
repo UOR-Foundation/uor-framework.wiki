@@ -291,16 +291,20 @@ awaiting substrate amendments.
 ## TR-10 — Foundation-fixed buffer ceilings reject oversized application inputs and outputs at runtime
 
 **Description**: `pipeline::run_route` allocates fixed-size stack
-buffers of capacity `pipeline::ROUTE_INPUT_BUFFER_BYTES` (per ADR-023
-reconciliation) and `pipeline::ROUTE_OUTPUT_BUFFER_BYTES` (per ADR-028)
-to serialize the input value (via
+buffers of capacity `<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` (per
+ADR-023 reconciliation, migrated to `HostBounds` per ADR-037) and
+`<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` (per ADR-028, migrated to
+`HostBounds` per ADR-037) to serialize the input value (via
 `IntoBindingValue::into_binding_bytes`) and to accumulate the
 catamorphism’s output bytes (per ADR-029). Inputs whose
 `<M::Input as IntoBindingValue>::MAX_BYTES` exceeds the input ceiling,
 or models whose `<M::Output as IntoBindingValue>::MAX_BYTES` exceeds the
 output ceiling, are rejected at runtime with a
-`PipelineFailure::ShapeViolation`. The ceilings are foundation-fixed
-`pub const usize` parameters, not application-side overrides.
+`PipelineFailure::ShapeViolation`. The ceilings are `HostBounds`
+associated constants per ADR-037; applications declare their own
+`HostBounds` impl to raise the ceilings for their typed feature
+hierarchies, or select `DefaultHostBounds` which carries foundation’s
+prior fixed values as defaults.
 
 **Architectural impact**: An application whose domain requires inputs or
 outputs larger than the foundation-fixed ceilings cannot run on the
@@ -419,14 +423,15 @@ memory pressure arises.
 
 **Mitigation posture**: The closure-body grammar’s `fold_n` form (G14)
 lowers to either an unrolled chain or `Term::Recurse` based on
-`pipeline::FOLD_UNROLL_THRESHOLD` (ADR-026); above the threshold,
-recursion is iterative-via-recurse rather than directly nested, which
-keeps the stack depth bounded. Authors targeting small-stack platforms
-structure their routes around `fold_n` and `Term::Recurse` rather than
-deep direct composition; foundation’s documentation calls out the
-trade-off. The architectural commitment is to the catamorphism’s
-correctness, not to a specific stack budget; conformant implementations
-document their stack profile against representative term trees.
+`<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037 (ADR-026 G14);
+above the threshold, recursion is iterative-via-recurse rather than
+directly nested, which keeps the stack depth bounded. Authors targeting
+small-stack platforms structure their routes around `fold_n` and
+`Term::Recurse` rather than deep direct composition; foundation’s
+documentation calls out the trade-off. The architectural commitment is
+to the catamorphism’s correctness, not to a specific stack budget;
+conformant implementations document their stack profile against
+representative term trees.
 
 ## TR-14 — ψ-residuals discipline rejects naturally search-shaped verb bodies at proc-macro expansion
 
