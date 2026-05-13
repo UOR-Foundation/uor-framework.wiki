@@ -576,29 +576,28 @@ capacity bound outside \`HostBounds\`" — is restored across the
 substrate’s API surface for all data-shape capacities, with the
 impl-table carve-out explicit and bounded.
 
-Per ADR-038, the substrate’s closed Observable taxonomy is extended with
+Per ADR-038, the substrate’s closed Observable taxonomy includes
 `observable:AxisProjectionObservable` — a top-level Observable subclass
-parallel to the seven existing internally-derived categories (Stratum,
-Metric, Path, Reduction, Catastrophe, Curvature, Holonomy). The closed
-`BoundShape` catalogue of 6 individuals is unchanged in cardinality;
-`` type:LessEqBound’s predicate form `observable(datum) ⇐ bound ``
-extends by normative documentation amendment to byte-sequence-valued
-observables under the canonical big-endian unsigned ordering convention.
-The `ConstraintRef::Bound.args_repr: &'static str` wire commitment is
-preserved with new normative canonical-string-form encoding rules for
-AxisProjectionObservable arguments
+parallel to the seven internally-derived categories (Stratum, Metric,
+Path, Reduction, Catastrophe, Curvature, Holonomy). Per ADR-040, the
+closed `BoundShape` catalogue carries 7 individuals; `type:LessEqBound`
+is for integer-valued observables; `type:LexicographicLessEqBound` is
+the byte-sequence-comparison primitive under canonical big-endian
+unsigned ordering. The `ConstraintRef::Bound.args_repr: &'static str`
+wire commitment carries normative canonical-string-form encoding rules
+for AxisProjectionObservable arguments
 (`axis_address=<hex>;kernel=<symbolic>;sites=<site-list>[;target=<target-spec>]`);
 axis identification is by content-address (`AXIS_ADDRESS` per ADR-030),
 not by tuple position. Typed feature hierarchies whose admission
 relations express as "the axis-realized projection of typed sites is
 bounded by a target" declare their admission relation through
-`ConstraintRef::Bound` with the new Observable plus existing
-`LessEqBound` (or another existing BoundShape) closed-catalog
-references; the application’s ψ_1 NerveResolver consumes the constraint
-declaration and constructs the simplicial complex accordingly. The
-closed-catalog discipline holds — foundation owns the catalog;
-applications consume catalog variants through canonical-string-form
-`args_repr`.
+`ConstraintRef::Bound` with `AxisProjectionObservable` plus the
+appropriate `BoundShape` (`LexicographicLessEqBound` for byte-sequence
+targets; another existing `BoundShape` per the predicate); the
+application’s ψ_1 NerveResolver consumes the constraint declaration and
+constructs the simplicial complex accordingly. The closed-catalog
+discipline holds — foundation owns the catalog; applications consume
+catalog variants through canonical-string-form `args_repr`.
 
 Per ADR-039, the canonical k-invariants branch realizes the ontology’s
 three-primitive inhabitance verdict structure. A successful
@@ -626,19 +625,85 @@ NerveResolver impls MAY consult internally for decider routing.
 
 The three commitments compose: ADR-037 ensures the substrate’s
 data-shape capacity surface is parametric in the application’s selected
-`HostBounds` (with explicit impl-table carve-out); ADR-038 ensures the
-closed catalog can express the application’s admission relations (with
-single Observable subclass plus LessEqBound semantic extension; closed
-catalogue of 6 BoundShape individuals unchanged); ADR-039 ensures the
-framework names the three-primitive verdict structure the canonical
-k-invariants branch produces (with explicit four-family resolver
-landscape disambiguation). The full path from typed-feature-hierarchy
-declaration through κ-label and concrete witness to verdict envelope is
-realized through closed-catalog vocabulary, `HostBounds`-parametric
-data-shape capacity, and the canonical k-invariants branch’s
-dual-granularity structural witness — no ψ-residual escape, no
-foundation-fixed data-shape cap collapse, no application-layer verdict
-re-derivation.
+`HostBounds` (with explicit impl-table carve-out); ADR-038 + ADR-040
+ensure the closed catalog can express the application’s admission
+relations (with `observable:AxisProjectionObservable` as a new
+Observable subclass and a closed `BoundShape` catalogue of 7
+individuals); ADR-039 ensures the framework names the three-primitive
+verdict structure the canonical k-invariants branch produces (with
+explicit four-family resolver landscape disambiguation). The full path
+from typed-feature-hierarchy declaration through κ-label and concrete
+witness to verdict envelope is realized through closed-catalog
+vocabulary, `HostBounds`-parametric data-shape capacity, and the
+canonical k-invariants branch’s dual-granularity structural witness — no
+ψ-residual escape, no foundation-fixed data-shape cap collapse, no
+application-layer verdict re-derivation.
+
+Per ADR-040, the closed `BoundShape` catalogue carries 7 individuals:
+`EqualBound`, `LessEqBound`, `GreaterEqBound`, `RangeContainBound`,
+`ResidueClassBound`, `AffineEqualBound`, `LexicographicLessEqBound`.
+`type:LessEqBound` is for integer-valued observables (HammingMetric,
+DerivationDepthObservable, etc.); `type:LexicographicLessEqBound` is the
+byte-sequence-comparison primitive for
+`observable:AxisProjectionObservable` and any future
+byte-sequence-valued Observable, under canonical big-endian unsigned
+ordering. The catalog declaration alone determines the comparison
+semantics; the application’s ψ_1 NerveResolver receives the constraint
+declaration and constructs the simplicial complex over the byte-sequence
+comparison directly — no observable-type dispatch in the resolver. Each
+totally-ordered value type whose comparison semantics differ from
+integer `⇐` gets its own catalog primitive.
+
+Per ADR-041, the eight ψ-stage resolver traits per ADR-036 thread
+typed-coordinate carriers between ψ-stages. Foundation declares nine
+`#[repr(transparent)]` newtype wrappers around byte slices —
+SimplicialComplexBytes\<'a\>, ChainComplexBytes\<'a\>,
+HomologyGroupsBytes\<'a\>, BettiNumbersBytes\<'a\>,
+CochainComplexBytes\<'a\>, CohomologyGroupsBytes\<'a\>,
+PostnikovTowerBytes\<'a\>, HomotopyGroupsBytes\<'a\>,
+KInvariantsBytes\<'a\> (the κ-label carrier) — one per ψ-stage output
+shape. Each resolver trait’s `resolve` method takes the prior ψ-stage’s
+typed carrier as input (and the per-value byte sequence for
+`NerveResolver` at ψ_1, since its source is not a prior ψ-stage’s
+output) and writes the current stage’s bytes into a `&mut [u8]` output
+buffer (zero allocation). Cross-stage composition mismatches surface as
+type errors at resolver-impl compile time rather than runtime
+\`ShapeViolation\`s.
+
+Per ADR-042, foundation provides the typed Rust surface for the
+inhabitance verdict envelope per ADR-039. Two
+`#[repr(transparent)]`-style typed views — InhabitanceCertificate\<'a,
+T\>(pub &'a Grounded\<T\>) and InhabitanceImpossibilityCertificate\<'a\>
+over `&PipelineFailure` — expose the verdict-envelope coordinates the
+catamorphism’s Result envelope already carries.
+`Grounded::as_inhabitance_certificate(&self)` and
+`PipelineFailure::as_inhabitance_impossibility_certificate(&self)` are
+the accessor methods; the typed surface exposes `kappa_label()`
+(returning KInvariantsBytes\<'\_\> per ADR-041), `witness()` (returning
+WitnessValueTuple\<'\_\> derived from
+`` Term::Nerve’s 0-simplices at ψ_1), `search_trace() `` (returning the
+recoverable `Trace`), `certified_type()` (returning the
+`ConstrainedTypeShape::IRI`), `contradiction_proof()` (returning the
+canonical-form encoding of the failure trace for the negative-verdict
+path). The optional `inhabitance::dispatch_through_table` helper
+abstracts `predicate:InhabitanceDispatchTable` consultation for
+application NerveResolver impls whose constraint-set shapes fit the
+three rule arms. The typed surface is universal (any successful Grounded
+is viewable as `InhabitanceCertificate<T>`; any PipelineFailure with the
+appropriate structural cause is viewable as
+`InhabitanceImpossibilityCertificate`) and zero-cost at runtime.
+
+ADR-040 + ADR-041 + ADR-042 together close the implementer-facing
+surface: closed-catalog disambiguation of comparison semantics,
+type-system discrimination of ψ-stage outputs, and a typed Rust
+verdict-envelope surface. Applications can declare admission relations
+through the closed catalog without observable-type dispatch in
+resolvers, compose ψ-stage resolvers with compile-time type checking,
+and consume the catamorphism’s Result envelope as the ontology’s
+three-primitive verdict structure with no per-application accessor
+reimplementation. The framework’s verifiability commitment per ADR-001 +
+ADR-019 is realized end-to-end through typed surfaces, from
+typed-feature-hierarchy declaration to verdict envelope.
 
 ## Cross-Crate Construction Surface
 
@@ -993,6 +1058,20 @@ by the trace as residue object linking the catamorphism’s image
 
 ## *\<Concept 1\>*
 
+Resolved by the substantive concepts above: **Trace Wire Format**,
+**Certificate Format**, **Sealing Discipline**, **Hashing Substrate
+Contract**.
+
 ## *\<Concept 2\>*
 
+Resolved by the substantive concepts above: **Error Model**,
+**\#\![no_std\] Posture**, **Feature Flags**, **Observability**.
+
 ## *\<Concept n\>*
+
+Resolved by the substantive concepts above: **UORassembly Contract
+Definition**, **Operation Declaration**, **Closure Under
+uor-foundation**, **Closure Across Layers**, **Cross-Crate Construction
+Surface**, **Foundation as a Signature Category**, **PrismModel**. The
+concepts above are exhaustive; the chapter specifies no further
+cross-cutting concepts beyond those.

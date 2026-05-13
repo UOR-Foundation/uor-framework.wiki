@@ -609,6 +609,33 @@ discipline applies — substrate constructs are emitted only by SDK macro
 recognition (ψ-Term variants per G21-G29; resolver impls per
 `resolver!`); ψ-residual emissions are rejected at proc-macro expansion.
 
+ADR-037 reconciles the foundation-fixed capacity caps introduced through
+this ADR’s substrate-amendment-via-foundation rule with ADR-018’s
+commitment. Data-shape capacity caps are not substrate amendments in the
+sense this ADR covers (primitive types and `PrimitiveOp` discriminants);
+they are `HostBounds` associated constants per ADR-018. Type-system
+tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
+`MAX_RESOLVER_TUPLE_ARITY`) stay foundation-vetted with explicit
+Rust-language carve-out per ADR-037. The
+substrate-amendment-via-foundation rule covers the catalog vocabulary;
+the application-side data-shape capacity surface lives on `HostBounds`.
+ADR-038’s closed-catalog extension IS a substrate amendment under this
+ADR’s rule — it adds `observable:AxisProjectionObservable` as a new
+top-level Observable subclass. ADR-040 commits a 7-individual
+`BoundShape` catalogue with `type:LexicographicLessEqBound` as the
+byte-sequence-comparison primitive and `type:LessEqBound` for
+integer-valued observables. The wire-format version constant bumps for
+each schema amendment per this ADR’s rule. ADR-039’s verdict realization
+mapping is **not** a substrate amendment — it commits the architectural
+shape of how `Grounded<Output>` and `Err(PipelineFailure)` realize the
+ontology’s three-primitive inhabitance verdict structure without
+introducing new substrate primitives. ADR-041’s typed-coordinate
+carriers and ADR-042’s typed verdict-envelope surfaces are **not**
+substrate amendments either — they add type-system surface (newtype
+views, accessor methods, dispatch helpers) over the existing substrate
+without changing the catamorphism’s wire format or the substrate’s
+primitive vocabulary.
+
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
 insufficient to characterize Prism implementations; UORassembly clauses
@@ -881,6 +908,30 @@ convenience for applications whose capacities match the default
 selection; applications with different capacity needs provide their own
 impl, which the bilateral compile-time UORassembly contract (TC-04)
 verifies against \`prism’s declared bounds.
+
+ADR-037 completes this commitment for data-shape capacities. Fourteen
+free-standing `pub const usize` data-shape capacity caps across the
+foundation’s pipeline and enforcement components
+(`TERM_VALUE_MAX_BYTES`, `AXIS_OUTPUT_BYTES_CEILING`,
+`FOLD_UNROLL_THRESHOLD`, `MAX_BETTI_DIMENSION`, `NERVE_CONSTRAINTS_CAP`,
+`NERVE_SITES_CAP`, `JACOBIAN_MAX_SITES`, `RECURSION_TRACE_MAX_DEPTH`,
+`MAX_OP_CHAIN_DEPTH`, `AFFINE_MAX_COEFFS`, `CONJUNCTION_MAX_TERMS`,
+`ROUTE_INPUT_BUFFER_BYTES`, `ROUTE_OUTPUT_BUFFER_BYTES`,
+`UNFOLD_MAX_ITERATIONS`) plus the eight ψ-stage resolver output
+byte-buffer ceilings — all 14 + 8 migrate to `HostBounds` associated
+constants per ADR-037. Foundation’s `DefaultHostBounds` impl extends to
+carry the prior fixed values as defaults; applications selecting
+`DefaultHostBounds` see no observable change. Two type-system
+tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
+`MAX_RESOLVER_TUPLE_ARITY`) stay foundation-vetted with explicit
+Rust-language carve-out from this ADR’s discipline: they are
+foundation’s per-arity macro-emission limits, structurally bound to
+Rust’s lack of variadic generics, not application-varying capacity
+bounds. `MAX_RESOLVER_TUPLE_ARITY` is structurally bounded below by
+`card(ResolverCategory)` (currently 8, growing with future ADR-013/TR-08
+substrate amendments). The architectural surface restores compliance
+with this ADR’s commitment for all data-shape capacities; the impl-table
+carve-out is explicit and bounded.
 
 **Rejected alternative 1**: Foundation-global capacity constants
 declared once in `uor-foundation` and referenced by every signature.
@@ -1919,12 +1970,13 @@ pub trait IntoBindingValue: ConstrainedTypeShape {
 
 `pipeline::run_route` calls
 `input.into_binding_bytes(&mut buf[..max_bytes])` with a stack buffer of
-size `pipeline::ROUTE_INPUT_BUFFER_BYTES` (a foundation-fixed
-`pub const usize` ceiling), where
+size `<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` (migrated to
+`HostBounds` per ADR-037; was foundation-fixed
+`pipeline::ROUTE_INPUT_BUFFER_BYTES`), where
 `max_bytes = <M::Input as IntoBindingValue>::MAX_BYTES`. Inputs
-declaring a `MAX_BYTES` exceeding `ROUTE_INPUT_BUFFER_BYTES` are
-rejected at runtime with a `PipelineFailure::ShapeViolation` carrying
-the IRI
+declaring a `MAX_BYTES` exceeding
+`<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` are rejected at runtime
+with a `PipelineFailure::ShapeViolation` carrying the IRI
 `https://uor.foundation/pipeline/RouteInputBufferShape/maxBytes`. The
 serialized bytes are hashed through the selected `Hasher` (initial
 state, `fold_bytes` over the written prefix, `finalize`) to produce a
@@ -1998,18 +2050,20 @@ buffer per-impl-sized via \[u8; \<M::Input as
 IntoBindingValue\>::MAX_BYTES\], so each route’s buffer is exactly the
 size its input declares. Rejected because Rust’s trait-level const
 generics on the form needed to size a buffer with an associated constant
-from a generic trait require `generic_const_exprs` (unstable on Rust
-1.83); the foundation-fixed `ROUTE_INPUT_BUFFER_BYTES` ceiling exposes
-the same architectural surface (a static, `const`-known buffer-size
-invariant the catamorphism depends on) on stable Rust. The
-runtime-rejection behavior for inputs declaring
-`MAX_BYTES > ROUTE_INPUT_BUFFER_BYTES` keeps the type-system enforcement
-of input-shape conformance intact: an input whose static `MAX_BYTES`
-exceeds the ceiling fails at the same place a `generic_const_exprs`-form
-would fail at compile time, just relocated to runtime under the
-stable-Rust form. The foundation-fixed form is the canonical
-architectural commitment; the per-impl-sized form is not a future
-migration target but the rejected stable-Rust alternative.
+from a generic trait require `generic_const_exprs` (unstable); the
+`HostBounds`-parametric ceiling (per ADR-037:
+`<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES`) exposes the same
+architectural surface (a static, `const`-known buffer-size invariant the
+catamorphism depends on) on stable Rust. The runtime-rejection behavior
+for inputs declaring
+`MAX_BYTES > <B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` keeps the
+type-system enforcement of input-shape conformance intact: an input
+whose static `MAX_BYTES` exceeds the application-selected ceiling fails
+at the same place a `generic_const_exprs`-form would fail at compile
+time, just relocated to runtime under the stable-Rust form. The
+`HostBounds`-parametric form is the canonical architectural commitment;
+the per-impl-sized form is not a future migration target but the
+rejected stable-Rust alternative.
 
 ## ADR-024 — Three-layer algebraic closure: substrate, prism, implementation
 
@@ -2426,12 +2480,12 @@ seven operators:
   index, ranging `0..n`). Result: route from
   `` init’s type to the step’s accumulator type after `n `` iterations.
   The macro lowers to either an unrolled `Term::Application` chain (when
-  `n` is a const literal at or below the foundation-fixed
-  `pipeline::FOLD_UNROLL_THRESHOLD`, with `idx` substituted as a
-  `Term::Literal` at expansion time per unroll position) or
-  `Term::Recurse { measure_index, base_index, step_index }` (when `n`
-  exceeds the threshold or is parametric, with `state` resolved via
-  `RECURSE_PLACEHOLDER_NAME_INDEX` and `idx` resolved via
+  `n` is a const literal at or below
+  `<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037, with `idx`
+  substituted as a `Term::Literal` at expansion time per unroll
+  position) or `Term::Recurse { measure_index, base_index, step_index }`
+  (when `n` exceeds the threshold or is parametric, with `state`
+  resolved via `RECURSE_PLACEHOLDER_NAME_INDEX` and `idx` resolved via
   `RECURSE_IDX_NAME_INDEX` per ADR-034’s iteration-counter binding
   extension to ADR-029’s `Term::Recurse` fold-rule).
 
@@ -2606,10 +2660,10 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   `<count_expr>` is a compile-time-known quantity (const literal,
   type-parameter constant, or substitution-axis-derived constant). The
   macro emits the unrolled chain or `Term::Recurse` per the lowering
-  rule; the chosen form is determined by a foundation-fixed unrolling
-  threshold `pipeline::FOLD_UNROLL_THRESHOLD` (a `pub const usize`) —
-  counts at or below the threshold unroll, counts above use
-  `Term::Recurse`. `fold_n` is a reserved macro-vocabulary identifier.
+  rule; the chosen form is determined by
+  `<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037 — counts at or
+  below the threshold unroll, counts above use `Term::Recurse`. `fold_n`
+  is a reserved macro-vocabulary identifier.
 
 - G15 — `tree_fold`. Recognized as
   `tree_fold(<reducer_expr>, <leaves_expr>)` where `<leaves_expr>` is a
@@ -2919,22 +2973,21 @@ side: `forward(features)` returns a witness of **path**, not labels.
 payload alongside the metadata fingerprint. The structural commitment:
 
 - `Grounded<T, Tag>` carries an output-bytes slot of fixed capacity
-  bounded by the foundation-fixed `pipeline::ROUTE_OUTPUT_BUFFER_BYTES`
-  ceiling — a `pub const usize` parallel in form to
-  `ROUTE_INPUT_BUFFER_BYTES` from ADR-023’s reconciliation. The slot’s
-  actual length per Grounded is the route’s evaluation output length,
-  bounded above by the Output shape’s
-  `<T as IntoBindingValue>::MAX_BYTES`, itself bounded above by
-  `ROUTE_OUTPUT_BUFFER_BYTES`
+  bounded by `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` (migrated to
+  `HostBounds` per ADR-037; parallel in form to
+  `<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES`). The slot’s actual
+  length per Grounded is the route’s evaluation output length, bounded
+  above by the Output shape’s `<T as IntoBindingValue>::MAX_BYTES`,
+  itself bounded above by `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES`
 
 - Public accessor: `pub fn output_bytes(&self) → &[u8]` returns the
   payload slice with length equal to the route’s evaluation output
   length
 
 - Models declaring an Output shape whose `MAX_BYTES` exceeds
-  `ROUTE_OUTPUT_BUFFER_BYTES` are rejected at validation time with a
-  `PipelineFailure::ShapeViolation` carrying the IRI
-  `https://uor.foundation/pipeline/RouteOutputBufferShape/maxBytes`
+  `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` are rejected at
+  validation time with a `PipelineFailure::ShapeViolation` carrying the
+  IRI `https://uor.foundation/pipeline/RouteOutputBufferShape/maxBytes`
   (parallel to the input-side rejection from ADR-023)
 
 - The metadata `content_fingerprint` and `unit_address` remain as
@@ -2951,10 +3004,12 @@ The value payload is what `pipeline::run` populates as the
 catamorphism’s evaluation result (per ADR-029). Foundation’s
 `pipeline::run_route` (and its lower-level `pipeline::run`) evaluates
 the Term tree with the input bindings, accumulates the output bytes into
-a stack buffer of capacity `ROUTE_OUTPUT_BUFFER_BYTES`, and constructs
-the Grounded with the bytes copied into the payload slot. The metadata
-fingerprint is computed alongside (over CompileUnit metadata, unchanged
-from current behavior) and serves as the path-attestation witness.
+a stack buffer of capacity
+`<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` per ADR-037, and
+constructs the Grounded with the bytes copied into the payload slot. The
+metadata fingerprint is computed alongside (over CompileUnit metadata,
+unchanged from current behavior) and serves as the path-attestation
+witness.
 
 **Consequences**: `forward(input)` returns a Grounded that carries both
 the foundation-sealed typed-iso path attestation AND the output value.
@@ -2975,13 +3030,15 @@ foundation-sealed structure.
 The value payload’s fixed-capacity-on-stack representation is required
 by foundation’s \#\![no_std\] posture (Section 8, no-std Posture
 concept): no heap allocation in the carrier path. Applications whose
-Output shapes exceed `ROUTE_OUTPUT_BUFFER_BYTES` are rejected at
-validation time, just as oversized inputs are per ADR-023; raising the
-ceiling is a foundation-parameter change, not an application-side
-override. `ROUTE_OUTPUT_BUFFER_BYTES` is foundation-fixed at the same
-architectural level as `ROUTE_INPUT_BUFFER_BYTES` (per ADR-023’s
-reconciliation); both are stable-Rust ceilings whose specific numeric
-values are foundation parameters, not architecture.
+Output shapes exceed `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` are
+rejected at validation time, just as oversized inputs are per ADR-023;
+per ADR-037, the ceiling is `HostBounds`-parametric — applications
+declare their own `HostBounds` impl to raise the ceiling, or select
+`DefaultHostBounds` which carries foundation’s prior fixed value as
+default. `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` is the
+architectural commitment; both input and output buffer ceilings live on
+`HostBounds` (per ADR-037 clause (1)) as stable-Rust associated
+constants whose specific numeric values are application-selected.
 
 **Rejected alternative 1**: Return a tuple `(Grounded<T>, OutputValue)`
 from `forward()`. Rejected — splits the seal: the output value should be
@@ -3011,10 +3068,12 @@ already names the shape’s semantic interpretation.
 **Rejected alternative 4**: Use a heap-allocated payload (`Vec<u8>`,
 `Box<[u8]>`, `Cow<[u8]>`). Rejected — foundation’s \#\![no_std\] posture
 (Section 8) forbids heap allocation in the carrier path; fixed-capacity
-stack buffers bounded by the foundation-fixed
-`ROUTE_OUTPUT_BUFFER_BYTES` ceiling are the architecturally consistent
-choice. The same constraint that drove `ROUTE_INPUT_BUFFER_BYTES` (per
-ADR-023’s reconciliation) drives `ROUTE_OUTPUT_BUFFER_BYTES`.
+stack buffers bounded by the `HostBounds`-parametric
+`<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` ceiling (per ADR-037) are
+the architecturally consistent choice. The same constraint that drove
+`ROUTE_INPUT_BUFFER_BYTES` (per ADR-023’s reconciliation) drives
+`ROUTE_OUTPUT_BUFFER_BYTES`; both live as `HostBounds` associated
+constants per ADR-037.
 
 ## ADR-029 — Catamorphism evaluation semantics: `pipeline::run` actually evaluates the Term tree
 
@@ -3094,11 +3153,11 @@ The per-variant rules:
   lexicographic comparison emitting `Literal(1)` on true, `Literal(0)`
   on false (operands compared as big-endian unsigned byte sequences);
   `Concat` for byte-sequence concatenation, result length equals sum of
-  operand lengths bounded by `TERM_VALUE_MAX_BYTES`. Emit the result at
-  the operator’s output Witt level (or, for `Concat`, at the
-  byte-sequence representation whose length is the operands' summed
-  length, with the catamorphism’s TermValue capacity per ADR-028
-  carrying the bytes).
+  operand lengths bounded by `<B as HostBounds>::TERM_VALUE_MAX_BYTES`
+  per ADR-037. Emit the result at the operator’s output Witt level (or,
+  for `Concat`, at the byte-sequence representation whose length is the
+  operands' summed length, with the catamorphism’s TermValue capacity
+  per ADR-028 carrying the bytes).
 
 - `Term::Lift { operand_index, target }` — evaluate operand (recursive
   fold); apply the canonical injection from operand’s Witt level to
@@ -3414,20 +3473,20 @@ fold-rule (ADR-029).
 
 The Hasher trait’s shape is constrained: stateful through an associated
 `State` type, fold-rule is bytes-in-bytes-out, output is bounded by
-`TERM_VALUE_MAX_BYTES`. This shape works for cryptographic projections —
-every hash function fits the signature — but doesn’t generalize.
-Operations the substrate doesn’t directly express span far more than
-hashing: tensor operations (matmul, conv2d, pooling) for ML inference;
-linear-algebra primitives (Gaussian elimination, eigendecomposition);
-finite-field arithmetic for ZK-friendly compute; homomorphic operations
-on ciphertexts for FHE; specialized cryptographic primitives (pairings,
-commitments, signatures); approximate-arithmetic operations under
-specific rounding regimes. Each of these is structurally a
-substrate-extending vocabulary; each requires a typed contract distinct
-from \`Hasher’s bytes-in-bytes-out shape; each is
-application-domain-specific in a way that makes hardcoding the trait
-family at the substrate level antithetical to the framework’s
-parametric-in-axes commitment.
+`<B as HostBounds>::TERM_VALUE_MAX_BYTES` per ADR-037. This shape works
+for cryptographic projections — every hash function fits the signature —
+but doesn’t generalize. Operations the substrate doesn’t directly
+express span far more than hashing: tensor operations (matmul, conv2d,
+pooling) for ML inference; linear-algebra primitives (Gaussian
+elimination, eigendecomposition); finite-field arithmetic for
+ZK-friendly compute; homomorphic operations on ciphertexts for FHE;
+specialized cryptographic primitives (pairings, commitments,
+signatures); approximate-arithmetic operations under specific rounding
+regimes. Each of these is structurally a substrate-extending vocabulary;
+each requires a typed contract distinct from \`Hasher’s
+bytes-in-bytes-out shape; each is application-domain-specific in a way
+that makes hardcoding the trait family at the substrate level
+antithetical to the framework’s parametric-in-axes commitment.
 
 Without a meta-mechanism for declaring substrate-extension vocabularies,
 the framework is constrained to one substrate-extension axis (Hasher)
@@ -3560,13 +3619,14 @@ axis selection).
 
 **Closure check at `axis!` invocation**. The macro verifies that the
 trait’s bounds satisfy
-`` AxisExtension’s contract: sealed via __sdk_seal::Sealed; deterministic per fixed axis impl (no global state, no thread-local state); #![no_std]-clean (no heap allocation in kernel bodies); output-bounded (every kernel’s output fits within `MAX_OUTPUT_BYTES ``);
-kernel count bounded (paralleling `FOLD_UNROLL_THRESHOLD` — a
-foundation-fixed `MAX_KERNELS_PER_AXIS`); method signatures admissible
-(byte-slice inputs, byte-array output, no generic lifetimes other than
-'static, no associated types beyond foundation-sanctioned ones). The
-trait is registered with a content-addressed `AXIS_ADDRESS` derived from
-the trait’s structural fingerprint.
+`` AxisExtension’s contract: sealed via __sdk_seal::Sealed; deterministic per fixed axis impl (no global state, no thread-local state); #![no_std]-clean (no heap allocation in kernel bodies); output-bounded (every kernel’s output fits within `MAX_OUTPUT_BYTES ``
+≤ `<B as HostBounds>::AXIS_OUTPUT_BYTES_MAX` per ADR-037); kernel count
+bounded (`MAX_KERNELS_PER_AXIS`, a foundation-vetted type-system
+impl-table-style cap); method signatures admissible (byte-slice inputs,
+byte-array output, no generic lifetimes other than 'static, no
+associated types beyond foundation-sanctioned ones). The trait is
+registered with a content-addressed `AXIS_ADDRESS` derived from the
+trait’s structural fingerprint.
 
 **Closure check at `prism_model!` invocation**. The model’s `A`
 parameter is `(A1, A2, …​, An)` for some n ≤ MAX_AXIS_TUPLE_ARITY. Each
@@ -3604,12 +3664,14 @@ independently verifiable, no inter-axis dependencies, the term tree is
 the only composition surface.
 
 **Per-axis output buffering**. Each axis trait declares its
-`MAX_OUTPUT_BYTES` const, bounded above by a foundation-fixed
-`AXIS_OUTPUT_BYTES_CEILING` (paralleling `ROUTE_OUTPUT_BUFFER_BYTES`
-from ADR-028). The catamorphism’s `TermValue` carries the output bytes
-in a buffer sized to the AxisTuple’s max-output-bytes-across-all-axes,
-foundation-bounded. Models declaring axes whose `MAX_OUTPUT_BYTES`
-exceeds the ceiling are rejected at validation time with a
+`MAX_OUTPUT_BYTES` const, bounded above by
+`<B as HostBounds>::AXIS_OUTPUT_BYTES_MAX` per ADR-037 (migrated from
+the prior foundation-fixed `AXIS_OUTPUT_BYTES_CEILING`; parallels
+`<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` from ADR-028
+reconciliation). The catamorphism’s `TermValue` carries the output bytes
+in a buffer sized to the AxisTuple’s max-output-bytes-across-all-axes.
+Models declaring axes whose `MAX_OUTPUT_BYTES` exceeds the
+application-selected ceiling are rejected at validation time with a
 `PipelineFailure::ShapeViolation` carrying the IRI
 `https://uor.foundation/pipeline/AxisOutputShape/maxBytes`.
 
@@ -3667,17 +3729,25 @@ vocabulary is a Layer-3 crate per ADR-024’s three-layer closure spine;
 each vocabulary is closed under the framework’s discipline; the `axis!`
 macro is the universal declaration mechanism.
 
-ADR-036 extends the model declaration’s parameter shape further with a
-fourth substrate parameter `R: ResolverTuple`, paralleling the AxisTuple
-mechanism. Both parameters are tuple-of-bounded-types per the same
-architectural pattern; the architectural separation between them is
-**per-domain operation kernels** (AxisTuple — the substitution-axis
-mechanism for application-domain extension) versus **per-value content
-provision** (ResolverTuple — the resolver mechanism for resolver-bound
-substrate operations per ADR-035). The two mechanisms compose in the
-same model declaration; verb bodies can emit `Term::AxisInvocation`
-(AxisTuple-bound) and ψ-Term variants (ResolverTuple-bound) in the same
-arena under the catamorphism’s uniform fold-rule pattern.
+**Capacity-bound reconciliation per ADR-037**. ADR-030 references two
+foundation-fixed caps: `MAX_AXIS_TUPLE_ARITY` and
+`AXIS_OUTPUT_BYTES_CEILING`. Per ADR-037, these are reconciled
+differently:
+
+- `AXIS_OUTPUT_BYTES_CEILING` is a data-shape cap (the per-axis kernel
+  output byte-buffer ceiling). It migrates to
+  `<B as HostBounds>::AXIS_OUTPUT_BYTES_MAX` per ADR-037’s clause (1).
+  Foundation’s `DefaultHostBounds` carries the prior value as default.
+
+- `MAX_AXIS_TUPLE_ARITY` is a type-system impl-table cap (foundation’s
+  `AxisTuple` blanket-impl macro emission limit). Per ADR-037’s clause
+  (2), it stays foundation-vetted with explicit Rust-language carve-out:
+  Rust’s lack of variadic generics requires per-arity impl emission at
+  foundation’s build time, which cannot be parametric on downstream
+  applications' `HostBounds` impls. The cap is foundation-vetted,
+  motivated by current standard-library Layer-3 sub-crate AxisTuple
+  usages plus headroom. Foundation revision adjusts the value when
+  standard-library or application needs evolve.
 
 **Rejected alternative 1**: Keep Hasher as a special-case axis with
 `Term::HasherProjection` as its dedicated Term variant; add a separate
@@ -4551,10 +4621,10 @@ recursive-call placeholder via a foundation-fixed
 `RECURSE_PLACEHOLDER_NAME_INDEX`. The iteration counter — the descending
 `measure` value at each recursive call — has no Variable name in the
 step body’s scope. Models compiled through ADR-026 G14’s `fold_n`
-lowering for counts above `pipeline::FOLD_UNROLL_THRESHOLD` (the
-unrolled-chain case has `idx` substituted at expansion time per unroll
-position; the `Term::Recurse` case does not) emit Term arenas where the
-step body’s `idx` reference resolves to nothing.
+lowering for counts above `<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per
+ADR-037 (the unrolled-chain case has `idx` substituted at expansion time
+per unroll position; the `Term::Recurse` case does not) emit Term arenas
+where the step body’s `idx` reference resolves to nothing.
 
 ADR-026 G16’s `first_admit` lowering compounds the gap: `first_admit`
 lowers to `Term::Recurse`, but
@@ -4782,9 +4852,10 @@ but the typed-iso surface carries the structural commitment.
 Foundation’s catamorphism evaluates `fold_n` end-to-end for both
 unrolled and `Term::Recurse`-lowered cases: the iteration-counter
 binding extension to `Term::Recurse` lets the step body reference `idx`
-for counts above `FOLD_UNROLL_THRESHOLD`. Models declaring `fold_n` with
-parametric counts (substitution-axis-derived associated constants) flow
-through the catamorphism without unroll-vs-Recurse semantic divergence.
+for counts above `<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037.
+Models declaring `fold_n` with parametric counts
+(substitution-axis-derived associated constants) flow through the
+catamorphism without unroll-vs-Recurse semantic divergence.
 
 The Term enum extends from eleven variants to twelve. ADR-013’s
 substrate-amendment-via-foundation rule (TR-08) covers the variant
@@ -5142,9 +5213,11 @@ variants:
 
 - **G24 — `betti`**. Rust syntax: `betti(<homology_expr>)`. Emitted:
   `Term::Betti`. Receiver-shape check: homology-groups-shaped. The
-  result is a `[u32; MAX_BETTI_DIMENSION]` byte sequence; subsequent
-  `Term::ProjectField` emissions extract individual β-numbers via
-  `byte_offset = 4 * k`, `byte_length = 4`. `betti` is a reserved
+  result is a `[u32; <B as HostBounds>::BETTI_DIMENSION_MAX]` byte
+  sequence per ADR-037; subsequent `Term::ProjectField` emissions
+  extract individual β-numbers via `byte_offset = 4 * k`,
+  `byte_length = 4` for `k` in
+  `[0, <B as HostBounds>::BETTI_DIMENSION_MAX)`. `betti` is a reserved
   macro-vocabulary identifier.
 
 - **G25 — `cochain_complex`**. Rust syntax:
@@ -5275,6 +5348,25 @@ enumeration retires from verb bodies; `Term::FirstAdmit` remains in the
 substrate for non-verb-body contexts (e.g., conformance-corpus
 generators, foundation-internal trace replay) but is not part of the
 verb-body term composition vocabulary.
+
+ADR-039 commits the inhabitance verdict realization mapping for the
+canonical k-invariants branch. For typed feature hierarchies whose
+admission relations are inhabitance questions: a successful
+`Grounded<Output>` IS a `cert:InhabitanceCertificate` envelope, carrying
+the κ-label (the `Term::KInvariants` emission at ψ_9) as
+homotopy-classification structural witness, a concrete `cert:witness`
+ValueTuple derivable from
+`` Term::Nerve’s 0-simplices at ψ_1, and `cert:searchTrace `` realized
+as `Grounded::derivation().replay()`; an `Err(PipelineFailure)` realizes
+a `cert:InhabitanceImpossibilityCertificate` envelope, carrying
+`proof:InhabitanceImpossibilityWitness` as proof payload with
+`proof:contradictionProof` as the canonical-form encoding of the failure
+trace. The κ-label and `cert:witness` are different witness
+granularities (homotopy classification vs. concrete ValueTuple); the
+canonical k-invariants branch produces both, at the ψ_9 and ψ_1 stages
+respectively. The canonical k-invariants branch is therefore the
+framework’s verdict-production mechanism for inhabitance questions, with
+no separate substrate machinery required.
 
 **Rejected alternative 1**: Generalize an existing Term variant (e.g.,
 `Term::Application` with new `PrimitiveOp` discriminants like
@@ -5512,7 +5604,7 @@ foundation. The eight resolver traits share a uniform writer-style
 `resolve` method signature — byte-sequence input plus byte-buffer output
 plus byte-count return — so the catamorphism’s evaluation environment
 threads byte buffers between ψ-stages with no allocation and no
-`*Record<H>` typed-return surface:
+\*Record\<H\> typed-return surface:
 
 ``` rust
 pub trait NerveResolver<H: Hasher> {
@@ -5720,16 +5812,21 @@ prism with operational distinctions (maintenance, conformance test
 ownership, recommended-for-production status) but no architectural
 distinction.
 
-**MAX_RESOLVER_TUPLE_ARITY**. Foundation declares a fixed cap on
-ResolverTuple arity: `MAX_RESOLVER_TUPLE_ARITY = 16`, twice the
-AxisTuple cap (`MAX_AXIS_TUPLE_ARITY = 8` per ADR-030). The asymmetry
-reflects the architectural separation: resolvers cover the substrate’s
-per-value content provision surface (ψ-pipeline plus future
-resolver-bound operations per future ADR-013/TR-08 amendments), which
-the ontology already commits as a multi-category surface; axes cover
-application-domain extension (one axis per domain typically suffices).
-The cap is foundation-fixed; future amendments raise the cap by
-foundation revision per ADR-013/TR-08 (no application-side override).
+**ResolverTuple arity cap**. ResolverTuple arity is bounded by
+`MAX_RESOLVER_TUPLE_ARITY`, a foundation-vetted type-system impl-table
+cap per ADR-037’s clause (2). The architectural lower bound is
+`card(ResolverCategory)` — the cardinality of the resolver-category
+enumeration (currently 8 per `` ResolverCategory’s variants: `Nerve ``,
+`ChainComplex`, `HomologyGroup`, `CochainComplex`, `CohomologyGroup`,
+`Postnikov`, `HomotopyGroup`, `KInvariant`) — plus headroom for future
+ADR-013/TR-08 substrate amendments. As `ResolverCategory` grows through
+future amendments (each new resolver-bound substrate operation adds a
+category), the lower bound on `MAX_RESOLVER_TUPLE_ARITY` grows with it;
+foundation revision adjusts the emitted value accordingly. The cap is
+foundation-vetted (Rust-language carve-out: per-arity impl emission
+cannot be parametric on downstream applications' `HostBounds` impls);
+the architectural commitment is to the structural derivation, not to the
+specific number.
 
 **Substrate-amendment-via-foundation rule**. ADR-013/TR-08 covers the
 ResolverTuple substrate amendment. Foundation declares the
@@ -5774,16 +5871,13 @@ instance-associated (resolver `resolve` takes `&self`; resolvers carry
 application-specific configuration). The architectural separation per
 ADR-030 and ADR-036 is calibrated against this difference.
 
-**Rejected alternative 2**: Use typed `*Record<H>` return values for the
-resolver `resolve` methods instead of the uniform byte-buffer surface.
-Rejected — typed returns force per-stage allocation in the
-catamorphism’s evaluation environment and complicate the cross-stage
-byte-flow through the ψ-chain. The uniform byte-buffer surface is the
-architectural commitment: resolver-bound substrate operations are pure
-byte transformations on the canonical-hash-axis-resolved input;
-per-stage structural intermediates are resolver-internal. The
-byte-buffer interface is also what makes the catamorphism’s fold-rule
-pattern uniform across resolver-bound and resolver-free ψ-Term variants.
+**Rejected alternative 2**: Use typed \*Record\<H\> return values for
+the resolver `resolve` methods. Rejected — typed return values force
+per-stage allocation in the catamorphism’s evaluation environment. The
+resolver’s output surface is writer-style `&mut [u8]` (zero allocation);
+typed discrimination of resolver inputs (the prior ψ-stage’s output) is
+carried by zero-allocation `#[repr(transparent)]` newtype views per
+ADR-041, not by typed returns.
 
 **Rejected alternative 3**: Thread resolvers through
 `pipeline::run_route` as ad-hoc parameters per resolver category.
@@ -5803,15 +5897,6 @@ would introduce hidden inputs.
 foundation rather than application-provided. Rejected — the ontology
 classifies resolvers as Bridge-space constructs ("user-requested,
 kernel-executed"); resolution is application-content-bound by ontology
-design. Foundation provides the trait surface, the
-Handle/Record/Resolved triplet pattern, and Null\* resolver baselines
-for resolver-absent contexts; applications provide concrete resolver
-impls.
-
-**Rejected alternative 5**: Provide resolver implementations as part of
-foundation rather than application-provided. Rejected — the ontology
-classifies resolvers as Bridge-space constructs ("user-requested,
-kernel-executed"); resolution is application-content-bound by ontology
 design (the per-value content is application-specific). Foundation
 provides the trait surface, the Handle/Record/Resolved triplet pattern,
 and Null\* resolver baselines for resolver-absent contexts; applications
@@ -5820,3 +5905,1451 @@ standard library contributes application-neutral-within-domain baselines
 per ADR-031, but these are still application-provided in the
 architectural sense (the prism standard library is, per ADR-031, just a
 set of sub-crates with no foundation-special status).
+
+## ADR-037 — `HostBounds`-parametric capacity bounds: completing ADR-018’s commitment for data-shape capacities
+
+**Status**: Accepted.
+
+**Context**: ADR-018 commits the load-bearing principle that
+`HostBounds` carries every capacity bound that varies along the
+principal data path, and that the architectural surface admits no
+capacity bound outside `HostBounds`. The decision treats
+foundation-fixed caps "as a defect, not a tradeoff." The closing
+sentence — "every signature in \`prism’s and \`uor-foundation’s public
+API that admits a value with a capacity-bounded width parameterizes that
+width through the application’s selected \`HostBounds\`" — is the
+architectural surface commitment.
+
+At the foundation’s current snapshot, `HostBounds` carries four
+associated constants (`FINGERPRINT_MIN_BYTES`, `FINGERPRINT_MAX_BYTES`,
+`TRACE_MAX_EVENTS`, `WITT_LEVEL_MAX_BITS`); fourteen further data-shape
+capacity caps remain as free-standing `pub const usize` declarations
+across the foundation’s pipeline and enforcement components —
+`TERM_VALUE_MAX_BYTES`, `AXIS_OUTPUT_BYTES_CEILING`,
+`FOLD_UNROLL_THRESHOLD`, `MAX_BETTI_DIMENSION`, `NERVE_CONSTRAINTS_CAP`,
+`NERVE_SITES_CAP`, `JACOBIAN_MAX_SITES`, `RECURSION_TRACE_MAX_DEPTH`,
+`MAX_OP_CHAIN_DEPTH`, `AFFINE_MAX_COEFFS`, `CONJUNCTION_MAX_TERMS`,
+`ROUTE_INPUT_BUFFER_BYTES`, `ROUTE_OUTPUT_BUFFER_BYTES`,
+`UNFOLD_MAX_ITERATIONS` — plus the eight ψ-stage resolver output
+byte-buffer ceilings on the per-ψ-stage resolver traits per ADR-036.
+Plus two type-system tuple-impl-table caps: `MAX_AXIS_TUPLE_ARITY` (per
+ADR-030) and `MAX_RESOLVER_TUPLE_ARITY` (per ADR-036).
+
+Each data-shape cap is a capacity bound that varies along the principal
+data path: an application whose typed feature hierarchy is deeper, whose
+ψ-stage resolver outputs are wider, whose Postnikov-tower truncation
+requires more iterations, whose constraint conjunction admits more bound
+predicates, or whose nerve construction’s constraint geometry is richer
+than the foundation-vetted default cannot vary the cap by selecting
+`HostBounds` — the cap is foundation-fixed and collapses the
+substitution axis at that bound. This is exactly the defect ADR-018
+commits the architecture against.
+
+Type-system impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
+`MAX_RESOLVER_TUPLE_ARITY`) are structurally different. They bound the
+arity of tuple types for which foundation’s blanket-impl macros emit
+`AxisTuple` / `ResolverTuple` impls. Rust currently lacks variadic
+generics; per-arity impl emission is required, and the emission set must
+be committed at foundation’s build time (Rust macros emit at
+foundation’s build, not at downstream applications' builds). These caps
+are **foundation’s per-arity emission limits**, not application-varying
+capacity bounds. ADR-018’s "every capacity bound that varies along the
+principal data path" most naturally applies to data-shape capacity
+surfaces; type-system impl-table emission limits are structurally
+bounded by the Rust language and require their own architectural
+commitment.
+
+**Decision**: ADR-037 commits the two-branch architectural cleanup:
+
+**(1) Data-shape capacity caps migrate to `HostBounds` associated
+constants.** All 14 free-standing `pub const usize` capacity caps plus
+the eight ψ-stage resolver output byte-buffer ceilings migrate.
+`HostBounds` extends:
+
+``` rust
+pub trait HostBounds {
+    // Existing associated constants (preserved verbatim):
+    const FINGERPRINT_MIN_BYTES: usize;
+    const FINGERPRINT_MAX_BYTES: usize;
+    const TRACE_MAX_EVENTS: usize;
+    const WITT_LEVEL_MAX_BITS: u32;
+
+    // ADR-037 migrations from foundation-fixed pub const usize to
+    // HostBounds associated constants:
+
+    /// Catamorphism's per-variant TermValue byte-buffer capacity.
+    /// Migrated from foundation-fixed TERM_VALUE_MAX_BYTES (ADR-029).
+    const TERM_VALUE_MAX_BYTES: usize;
+
+    /// Per-axis kernel output byte-buffer capacity.
+    /// Migrated from foundation-fixed AXIS_OUTPUT_BYTES_CEILING (ADR-030).
+    const AXIS_OUTPUT_BYTES_MAX: usize;
+
+    /// `fold_n` unroll-vs-recurse threshold.
+    /// Migrated from foundation-fixed FOLD_UNROLL_THRESHOLD (ADR-029).
+    const FOLD_UNROLL_THRESHOLD: usize;
+
+    /// BettiNumbers byte-serialization dimension cap.
+    /// Migrated from foundation-fixed MAX_BETTI_DIMENSION (ADR-035).
+    const BETTI_DIMENSION_MAX: usize;
+
+    /// Nerve-stage constraint-set capacity.
+    /// Migrated from foundation-fixed NERVE_CONSTRAINTS_CAP.
+    const NERVE_CONSTRAINTS_MAX: usize;
+
+    /// Nerve-stage site-set capacity.
+    /// Migrated from foundation-fixed NERVE_SITES_CAP.
+    const NERVE_SITES_MAX: usize;
+
+    /// Jacobian-stage site-set capacity.
+    /// Migrated from foundation-fixed JACOBIAN_MAX_SITES.
+    const JACOBIAN_SITES_MAX: usize;
+
+    /// Recursion trace depth ceiling.
+    /// Migrated from foundation-fixed RECURSION_TRACE_MAX_DEPTH.
+    const RECURSION_TRACE_DEPTH_MAX: usize;
+
+    /// Op chain depth ceiling.
+    /// Migrated from foundation-fixed MAX_OP_CHAIN_DEPTH.
+    const OP_CHAIN_DEPTH_MAX: usize;
+
+    /// `ConstraintRef::Affine` fixed-array coefficient count cap.
+    /// Migrated from foundation-fixed AFFINE_MAX_COEFFS.
+    const AFFINE_COEFFS_MAX: usize;
+
+    /// `ConstraintRef::Conjunction.conjuncts` fixed-array term count cap.
+    /// Migrated from foundation-fixed CONJUNCTION_MAX_TERMS.
+    const CONJUNCTION_TERMS_MAX: usize;
+
+    /// Route input buffer byte-size.
+    /// Migrated from foundation-fixed ROUTE_INPUT_BUFFER_BYTES.
+    const ROUTE_INPUT_BUFFER_BYTES: usize;
+
+    /// Route output buffer byte-size.
+    /// Migrated from foundation-fixed ROUTE_OUTPUT_BUFFER_BYTES.
+    const ROUTE_OUTPUT_BUFFER_BYTES: usize;
+
+    /// `Term::Unfold` iteration ceiling.
+    /// Migrated from foundation-fixed UNFOLD_MAX_ITERATIONS.
+    const UNFOLD_ITERATIONS_MAX: usize;
+
+    // Eight ψ-stage resolver output byte-buffer ceilings (per ADR-036's
+    // eight resolver-bound ψ-Term variants per ADR-035). Migrated from
+    // foundation-internal byte-buffer ceilings on each resolver trait.
+    const NERVE_OUTPUT_BYTES_MAX: usize;
+    const CHAIN_COMPLEX_OUTPUT_BYTES_MAX: usize;
+    const HOMOLOGY_GROUPS_OUTPUT_BYTES_MAX: usize;
+    const COCHAIN_COMPLEX_OUTPUT_BYTES_MAX: usize;
+    const COHOMOLOGY_GROUPS_OUTPUT_BYTES_MAX: usize;
+    const POSTNIKOV_TOWER_OUTPUT_BYTES_MAX: usize;
+    const HOMOTOPY_GROUPS_OUTPUT_BYTES_MAX: usize;
+    const K_INVARIANTS_OUTPUT_BYTES_MAX: usize;
+
+    // Future data-shape capacities added per ADR-018's "any further
+    // capacity" clause migrate here; foundation does not add new
+    // free-standing pub const usize capacity caps.
+}
+```
+
+Foundation’s `DefaultHostBounds` impl extends to carry the foundation’s
+prior fixed values as defaults across all 22 new associated constants.
+Applications selecting `DefaultHostBounds` see no observable change
+beyond type-parameter threading. Applications whose typed feature
+hierarchies need different ceilings declare their own `HostBounds` impl;
+foundation’s pipeline signatures parameterize on `B: HostBounds` and
+consume `<B as HostBounds>::CONST_NAME`.
+
+The migration shapes the variant data structures parametrically.
+`ConstraintRef::Conjunction.conjuncts` becomes
+`[LeafConstraintRef; <B as HostBounds>::CONJUNCTION_TERMS_MAX]`;
+`` ConstraintRef::Affine’s coefficient array becomes parameterized by `<B as HostBounds>::AFFINE_COEFFS_MAX ``;
+ψ-stage resolver impls write into byte buffers sized by the
+corresponding `<B as HostBounds>::*_OUTPUT_BYTES_MAX`; route
+input/output buffers, recursion trace depth, op chain depth, Unfold
+iteration ceiling, Jacobian site count, and Nerve constraint/site data
+shapes all parameterize on `B: HostBounds`.
+
+The discipline is testable architecturally: the conformance corpus
+enumerates, for each capacity-bounded width in the substrate API
+surface, the test "this signature parameterizes the bound through
+`<B as HostBounds>`." Free-standing `pub const usize` capacity caps in
+the foundation’s pipeline and enforcement components are non-conforming.
+
+**(2) Type-system impl-table caps stay foundation-vetted with structural
+justification.** `MAX_AXIS_TUPLE_ARITY` and `MAX_RESOLVER_TUPLE_ARITY`
+are foundation’s macro-emission limits for `AxisTuple` / `ResolverTuple`
+blanket-impl generation. Rust’s lack of variadic generics requires
+per-arity emission at foundation’s build time; the emission set cannot
+be parametric on downstream applications' `HostBounds` impls. The
+architectural commitment per ADR-037:
+
+- **`MAX_AXIS_TUPLE_ARITY`**. Foundation-vetted, currently emitted at a
+  foundation-chosen arity. Motivated by current standard-library Layer-3
+  sub-crate AxisTuple usages plus reasonable headroom. Foundation
+  revision adjusts the value when standard-library or application needs
+  evolve. Applications declaring AxisTuples of arity greater than the
+  foundation-vetted ceiling are rejected at the type-system level (no
+  `AxisTuple` impl exists for tuples beyond the emitted set).
+
+- **`MAX_RESOLVER_TUPLE_ARITY`**. Foundation-vetted. **Structurally
+  bounded below by `card(ResolverCategory)`** — the count of
+  resolver-bound substrate operations per ADR-035 (currently 8 per
+  `` ResolverCategory’s variants: `Nerve ``, `ChainComplex`,
+  `HomologyGroup`, `CochainComplex`, `CohomologyGroup`, `Postnikov`,
+  `HomotopyGroup`, `KInvariant`) plus headroom for future ADR-013/TR-08
+  substrate amendments that grow the enumeration. The cap is
+  structurally derived, not arbitrary; the prior ADR-036 framing of "=
+  16, twice the AxisTuple cap" retires — the lower bound is
+  `card(ResolverCategory)`, not a coincidence with
+  `MAX_AXIS_TUPLE_ARITY`. Future amendments that grow `ResolverCategory`
+  automatically grow the lower bound; foundation revision adjusts the
+  emitted value accordingly.
+
+**Rust-language carve-out from ADR-018**. Type-system impl-table
+emission limits are not capacity bounds in the ADR-018 sense — they are
+foundation’s per-arity impl emission machinery limits, structurally
+bound to Rust’s compilation model. ADR-018’s commitment about no
+capacity bound outside `HostBounds` applies to **application-varying**
+capacity bounds (data-shape capacities); type-system impl-table emission
+limits are foundation’s implementation scope, vetted by foundation
+revision with structural justification (`card(ResolverCategory)` lower
+bound; standard-library AxisTuple usage motivation). The carve-out is
+explicit and bounded — when variadic generics stabilize in Rust, this
+concern becomes amenable to the same `HostBounds`-parametric treatment
+and a future ADR may migrate accordingly.
+
+The foundation-internal `RESOLVER_ABSENT_DISCRIMINATOR` byte constant
+(per ADR-036) is **not** a capacity bound — it is a discriminator value
+with no architectural variation across applications. It stays
+foundation-fixed (ADR-018’s discipline does not apply).
+
+**Consequences**: The data-shape capacity surface is
+`HostBounds`-parametric end-to-end. Applications size their data flows
+by their selected `HostBounds`. ADR-018’s commitment is restored across
+the substrate’s API surface for all data-shape capacities. The
+Conjunction variant’s fixed-size array, the Affine operand’s fixed-size
+array, the route input/output buffer sizes, the eight ψ-stage resolver
+output byte buffers, the Postnikov-tower / Jacobian / nerve data shapes,
+the recursion trace depth, the op chain depth, the Unfold iteration
+ceiling, and the catamorphism’s per-variant TermValue byte buffer all
+parameterize on `B: HostBounds`.
+
+Type-system impl-table caps are explicitly foundation-vetted with
+structural justification: `MAX_AXIS_TUPLE_ARITY` motivated by current
+usage; `MAX_RESOLVER_TUPLE_ARITY` ≥ `card(ResolverCategory)` with
+headroom. The architecture admits the Rust-language carve-out and names
+it explicitly rather than papering over it with a non-functional
+macro-emission story.
+
+The closed-catalog `ConstraintRef` variant set is unchanged; only the
+fixed-array sizes within variants gain `HostBounds` parameterization.
+The substrate’s API surface remains generic over `B: HostBounds`; the
+application’s `HostBounds` impl’s associated constants drive variant
+data shapes at the application’s compile time.
+
+**Rejected alternative 1**: Keep all caps foundation-fixed and admit
+class exceptions to ADR-018. Rejected — ADR-018 treats foundation-fixed
+data-shape caps as a defect. The two-branch reconciliation honestly
+distinguishes data-shape capacities (subject to ADR-018, all 14 + 8
+migrate) from type-system impl-table emission limits (Rust-language
+carve-out, structurally bounded).
+
+**Rejected alternative 2**: Migrate type-system impl-table caps to
+"HostBounds-driven macro emission" (foundation’s macro reads downstream
+`HostBounds` impls). Rejected — Rust macros emit at foundation’s build
+time, not at downstream applications' builds; the mechanism is
+incoherent with Rust’s compilation model. The honest commitment is that
+impl-table caps are foundation’s per-arity emission limits, vetted by
+foundation revision.
+
+**Rejected alternative 3**: Raise data-shape caps without migrating.
+Rejected — the magic number remains, just at a larger value. ADR-018’s
+commitment is **no** capacity bound outside `HostBounds`, not "capacity
+bounds outside `HostBounds` are fine if they’re generous."
+
+**Rejected alternative 4**: Express data-shape caps through a separate
+`CapacityBounds` substitution axis (a fifth substrate parameter
+alongside `HostTypes`, `HostBounds`, `AxisTuple`, `ResolverTuple`).
+Rejected — `HostBounds` is already the substitution axis for capacity
+bounds per ADR-018; introducing a parallel axis bifurcates the bound
+surface and adds an unnecessary type parameter to every substrate API
+signature.
+
+**Rejected alternative 5**: Runtime-configurable caps via constructor
+parameters on `PrismModel` / `pipeline::run_route`. Rejected — runtime
+parameterization violates TC-01 (zero-cost runtime) and ADR-006
+(type-system-as-enforcement). The caps must be compile-time-resolvable,
+which is what `HostBounds` associated constants provide.
+
+## ADR-038 — Closed-catalog extension: `observable:AxisProjectionObservable` + canonical-string-form `args_repr` encoding (substrate amendment under ADR-013/TR-08)
+
+**Status**: Accepted.
+
+**Context**: The substrate’s closed `ConstraintRef` catalog (per
+ADR-013’s substrate-amendment-via-foundation rule) admits a
+`Bound { observable_iri, bound_shape_iri, args_repr }` variant whose
+payload identifies an `observable:Observable` instance, a
+`type:BoundShape` instance, and the predicate’s bound-arguments per the
+application’s typed feature hierarchy. The wire form at the foundation’s
+current snapshot is:
+
+``` rust
+ConstraintRef::Bound {
+    observable_iri: &'static str,
+    bound_shape_iri: &'static str,
+    args_repr: &'static str,        // canonical string form
+}
+```
+
+The `args_repr` field is a canonical-string-form payload, mirroring the
+convention used by the catalogued `BoundConstraint` kind individuals
+(e.g., `residueConstraintKind` carries
+`boundArguments: "modulus=256;residue=0"`; `hammingConstraintKind`
+carries `boundArguments: "bound=0"`).
+
+The ontology declares a closed Observable taxonomy with seven top-level
+categories (`StratumObservable`, `MetricObservable`, `PathObservable`,
+`ReductionObservable`, `CatastropheObservable`, `CurvatureObservable`,
+`HolonomyObservable`) plus their specialized subclasses. All categories
+derive from the framework’s internal algebraic/topological structure.
+The closed `BoundShape` catalogue carries 6 individuals (`EqualBound`,
+`LessEqBound`, `GreaterEqBound`, `RangeContainBound`,
+`ResidueClassBound`, `AffineEqualBound`).
+`` type:LessEqBound’s predicate form is `observable(datum) ⇐ bound ``,
+used by integer-valued observables (hamming, depth, carry, site-rank)
+under the existing catalog.
+
+One structurally distinct admission-relation pattern lacks
+closed-catalog representation: **axis-realized projections**. The
+application’s admission relation references the byte-sequence output of
+applying an axis kernel (a method on an `AxisExtension` trait per
+ADR-030) to a typed site set. The observable’s value is the byte
+sequence the kernel emits. Examples span content-addressing fingerprints
+under a hash axis, tensor reductions under a tensor axis, homomorphic
+evaluations under an FHE axis. None of the existing seven Observable
+categories fit — those categories derive from the framework’s internal
+algebraic/topological structure, not from external axis-kernel
+realizations.
+
+Without an Observable for this pattern, applications whose admission
+relations naturally express as "the axis-projected observable of typed
+sites X is bounded by Y" cannot declare their admission relation through
+`ConstraintRef::Bound`. The relation gets encoded out-of-catalog —
+through a verb body’s ψ-residuals (`Term::AxisInvocation` plus a
+comparison `PrimitiveOp`) — defeating the typed-iso surface’s commitment
+that admission relations are declared in the closed catalog. The
+ψ-residuals discipline per ADR-035 forbids exactly this verb-body shape;
+without the catalog extension, applications with this admission-relation
+pattern have no architectural lowering target.
+
+A coupled concern: byte-sequence-valued observables (e.g., the output of
+a hash axis kernel) admit ordering predicates, but \`type:LessEqBound’s
+current comment specializes to integer-valued observables. For
+byte-sequence values, the predicate form is well-defined under a
+canonical convention but the convention is not normatively documented in
+the closed catalog.
+
+**Decision**: ADR-038 commits two coupled amendments under
+ADR-013/TR-08’s substrate-amendment-via-foundation rule:
+
+**(1) `observable:AxisProjectionObservable` — new Observable subclass.**
+A new top-level Observable subclass (parallel to the seven existing
+categories) lands in the foundation’s observable namespace:
+
+    Class {
+        id: "https://uor.foundation/observable/AxisProjectionObservable",
+        label: "AxisProjectionObservable",
+        comment: "An Observable whose value is the byte sequence produced by
+                  applying an axis kernel (a method on an AxisExtension trait
+                  declared via the `axis!` macro per ADR-030) to a specified
+                  set of typed sites. The specific axis identity, kernel
+                  selector, and source site range are carried by the
+                  BoundConstraint's args_repr canonical string form per the
+                  ADR-038 encoding rules. Distinct from the seven
+                  internally-derived Observable categories (Stratum, Metric,
+                  Path, Reduction, Catastrophe, Curvature, Holonomy), which
+                  derive from the framework's algebraic/topological
+                  structure; AxisProjectionObservable carries values from
+                  the substrate-extension surface per ADR-030.",
+        subclass_of: &["https://uor.foundation/observable/Observable"],
+        disjoint_with: &[],
+    }
+
+The class is a top-level Observable subclass, not a member of any of the
+seven existing categories. Future substrate amendments may introduce
+specialized subclasses (e.g., `HashProjectionObservable` under
+`AxisProjectionObservable`, `TensorProjectionObservable`,
+`FheProjectionObservable`) per the kernel families standard-library
+Layer-3 sub-crates declare; ADR-038 commits the parent class.
+
+**(2) Byte-sequence-valued observables use
+`type:LexicographicLessEqBound` per ADR-040.**
+`AxisProjectionObservable` and any future byte-sequence-valued
+Observable use the distinct `LexicographicLessEqBound` `BoundShape`
+primitive (ADR-040 extends the closed `BoundShape` catalogue to 7
+individuals); `type:LessEqBound` is for integer-valued observables
+(HammingMetric, DerivationDepthObservable, etc.). The catalog
+declaration alone determines the comparison semantics — resolvers do not
+dispatch on observable type.
+
+**(3) `ConstraintRef::Bound.args_repr` canonical string-form encoding
+for `AxisProjectionObservable`.** The existing `args_repr: &'static str`
+wire commitment is preserved. ADR-038 commits the normative
+canonical-form encoding rules for `AxisProjectionObservable` arguments:
+
+    args_repr := axis_address=<hex>;kernel=<symbolic>;sites=<site-list>[;target=<target-spec>]
+
+    Where:
+      <hex>          := "0x" followed by uppercase hex characters (the axis trait's
+                        AXIS_ADDRESS per ADR-030, content-derived from trait name
+                        + method signatures + bounds via foundation's
+                        content-addressing per ADR-017).
+      <symbolic>     := the kernel selector — the foundation-emitted KERNEL_<NAME>
+                        symbol corresponding to a method on the axis trait per
+                        ADR-030.
+      <site-list>    := "(" <decimal> "," <decimal> ")" [ "," "(" <decimal> "," <decimal> ")" ]*
+                        (one or more (offset, length) pairs, in canonical
+                        low-to-high order by offset; decimal-without-leading-zeros).
+      <target-spec>  := "site:" <site-list> | "const:" <hex>
+                        (target is either a site-range reference resolved at
+                        evaluation time from the typed input's bytes, or a
+                        constant byte sequence in hex declared inline).
+
+Example for a content-fingerprint admission relation — generically, an
+axis-projection observable bounded by a target byte sequence held in
+another typed site range (admission relations of the form
+`kernel(source_bytes) ⇐ target_bytes` fit this shape across domains:
+content-addressing predicates, structural-fingerprint inequalities,
+axis-realized integrity bounds):
+
+    ConstraintRef::Bound {
+        observable_iri: "https://uor.foundation/observable/AxisProjectionObservable",
+        bound_shape_iri: "https://uor.foundation/type/LexicographicLessEqBound",
+        args_repr: "axis_address=0xABCDEF1234...;kernel=KERNEL_FOLD_BYTES;sites=(0,N);target=site:(N,M)",
+    }
+
+`N` is the source site-range length; `M` is the target byte-sequence
+length; both are application-declared concretely at the
+typed-feature-hierarchy declaration site. The encoding is canonical: no
+leading zeros in decimals, uppercase hex characters, key-order fixed to
+`axis_address;kernel;sites;target`, no whitespace, semicolons as field
+separators, commas as intra-field list separators. The encoding is
+round-trip-identity with the foundation’s typed-Rust constructors (the
+SDK emits the canonical form from typed inputs; foundation parses the
+canonical form into typed dispatch).
+
+**(4) Axis identification by content-address, not tuple position.**
+AxisProjectionObservable references its axis by `axis_address` (the
+`AXIS_ADDRESS` per ADR-030 — content-derived from the trait’s name +
+method signatures + bounds), not by tuple position in the application’s
+AxisTuple. Tuple positions are per-application (different applications
+declare different AxisTuples with different orderings); `AXIS_ADDRESS`
+is content-derived and application-invariant. This preserves the
+closed-catalog discipline: AxisProjectionObservable individuals declared
+in any application’s `ConstraintRef::Bound.args_repr` have
+application-invariant identity through the `axis_address` coordinate.
+Two applications using the same axis kernel against the same source
+sites declare structurally-identical AxisProjectionObservable
+references.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
+Foundation declares the new Observable class
+(`AxisProjectionObservable`) in the foundation’s observable namespace
+and commits the canonical-form encoding rules in foundation’s docstrings
+for `ConstraintRef::Bound.args_repr`. The wire-format version constant
+bumps for the schema amendment.
+
+**Consequences**: Typed feature hierarchies whose admission relations
+express as "the axis-realized projection of typed sites is bounded by a
+target" declare their admission relation through `ConstraintRef::Bound`
+with `observable_iri = "…​/AxisProjectionObservable"`,
+`bound_shape_iri = "…​/LexicographicLessEqBound"` per ADR-040 (or another
+existing BoundShape, depending on the predicate), and `args_repr` per
+the canonical-form encoding rules. The ψ-residuals discipline per
+ADR-035 holds — axis-realized projections are consumed by the
+application’s ψ_1 NerveResolver via the constraint declaration, not by
+verb-body ψ-residual composition.
+
+The application’s `NerveResolver<H>` impl per ADR-036 receives the
+parsed constraint declaration and constructs the simplicial complex.
+Internal computation in the resolver (resolving the `axis_address` to a
+concrete axis kernel through the application’s `AxisTuple`, invoking the
+kernel at the specified source sites, applying the byte-sequence
+comparison against the target, materializing the simplicial complex’s
+structural witness) is the resolver’s design responsibility — the closed
+catalog declares the **structural shape** of the admission relation; the
+resolver **realizes** it for the application’s typed feature hierarchy.
+
+The closed-catalog discipline holds: foundation owns the Observable
+taxonomy and the BoundShape catalogue; applications declare instances
+through the canonical-form `args_repr`. New admission-relation patterns
+that don’t fit existing Observables are subjects of further substrate
+amendments under ADR-013/TR-08, not of out-of-catalog encoding.
+
+**Rejected alternative 1**: Treat byte-sequence comparison as a
+polymorphic extension of `type:LessEqBound` rather than as a distinct
+`BoundShape` primitive. Rejected — the catalog declaration should
+determine the comparison semantics in full; polymorphic primitives push
+comparison dispatch into the resolver and weaken the catalog’s
+expressiveness. The distinct `LexicographicLessEqBound` primitive per
+ADR-040 keeps dispatch in the catalog.
+
+**Rejected alternative 2**: Express axis-realized projections through
+`Term::AxisInvocation` in the verb body. Rejected —
+`Term::AxisInvocation` is a ψ-residual per ADR-035 when emitted from
+verb-body terms. Closed-catalog declaration through
+`ConstraintRef::Bound` is the architectural lowering target for
+admission relations involving axis projections; verb-body composition is
+reserved for the application’s structural ψ-chain operations.
+
+**Rejected alternative 3**: Reference the axis by tuple position
+(`axis_index: u8`) rather than by content-address. Rejected — tuple
+positions are application-local; closed-catalog Observable instances
+must have application-invariant identity. Content-address per ADR-030’s
+`AXIS_ADDRESS` is the architectural commitment for application-invariant
+axis identification.
+
+**Rejected alternative 4**: Replace `args_repr: &'static str` with a
+structured Rust enum (`BoundArgValue` variants) for
+AxisProjectionObservable arguments. Rejected —
+`ConstraintRef::Bound.args_repr` is `&'static str` per the foundation’s
+existing wire commitment; the canonical-string-form is the wire
+commitment and matches the existing catalogued `BoundConstraint` kinds.
+Migrating to a structured enum is a substrate-shape change beyond
+ADR-038’s scope and breaks the existing kinds' wire form.
+
+**Rejected alternative 5**: Place `AxisProjectionObservable` as a
+subclass of an existing Observable category (e.g., under
+`MetricObservable` or `ReductionObservable`). Rejected — none of the
+seven existing categories fit cleanly. The existing categories derive
+from the framework’s internal algebraic/topological structure
+(stratification, metrics, paths, reductions, catastrophes, curvature,
+holonomy); `AxisProjectionObservable` carries values from the
+**substrate-extension surface** per ADR-030, structurally distinct. The
+top-level placement (parallel to the seven categories) reflects the
+architectural distinction.
+
+## ADR-039 — Inhabitance verdict realization through the canonical k-invariants branch + four-family resolver landscape mapping
+
+**Status**: Accepted.
+
+**Context**: The ontology declares the verdict structure for inhabitance
+— the question "does this `type:ConstrainedType` admit a satisfying
+value tuple?" — through **three distinct primitives** in the
+foundation’s `cert` and `proof` namespaces:
+
+- `cert:InhabitanceCertificate` — "A ComputationCertificate verdict
+  primitive that decides carrier non-emptiness on a
+  `type:ConstrainedType`." The **positive-verdict certificate
+  envelope**. Carries properties `cert:witness → schema:ValueTuple` (a
+  specific value tuple in the carrier when `cert:verified` is true),
+  `cert:searchTrace → trace:InhabitanceSearchTrace` (the audit trail of
+  the inhabitance search that produced the certificate), and
+  `cert:certifiedType → type:ConstrainedType` (the constrained type the
+  certificate is about).
+
+- `cert:InhabitanceImpossibilityCertificate` — "A certificate attesting
+  that the inhabitance decider concluded the input is unsatisfiable —
+  there is no value in the carrier that satisfies the declared
+  constraint conjunction." The **negative-verdict certificate
+  envelope**.
+
+- `proof:InhabitanceImpossibilityWitness` — "A specialisation of
+  `proof:ImpossibilityWitness` produced when the inhabitance search
+  determines that the carrier of a ConstrainedType is empty." Carries
+  property `proof:contradictionProof → xsd:string` ("The Lean 4
+  by-contradiction derivation over the predicate vocabulary attesting
+  that no value tuple satisfies the constraint system"). The **proof
+  payload** inside the negative-verdict envelope.
+
+Plus the resolution and trace primitives: `resolver:InhabitanceResolver`
+("A Resolver whose dispatch is governed by
+`` predicate:InhabitanceDispatchTable`"); `trace:InhabitanceSearchTrace ``
+("A subclass of `trace:ComputationTrace` specialised to
+inhabitance-search execution"); `predicate:InhabitanceDispatchTable` (a
+three-rule dispatch table routing inhabitance questions to specific
+deciders).
+
+Many typed feature hierarchies' admission relations are structurally
+inhabitance questions: the application asks "does this typed feature
+hierarchy admit any value satisfying its `CONSTRAINTS`?" The canonical
+k-invariants branch per ADR-035 (`Term::Nerve` → `Term::PostnikovTower`
+→ `Term::HomotopyGroups` → `Term::KInvariants`) produces a κ-label
+classifying the homotopy type of the constraint nerve up to weak
+equivalence. The κ-label is the maximum-discriminating structural
+witness in the ψ-chain. The architectural question: how does
+`Grounded<Output>` (the catamorphism’s success envelope) and
+`Err(PipelineFailure)` (the catamorphism’s failure) realize the
+ontology’s three-primitive verdict structure, and what is the
+relationship between the κ-label and the ontology’s `cert:witness`
+ValueTuple?
+
+A coupled disambiguation question concerns the term "resolver."
+Foundation declares **four distinct resolver-trait families** sharing
+the term:
+
+1.  **Foundation’s pipeline ψ-stage resolvers (8 traits per ADR-036)** —
+    `NerveResolver<H>`, `ChainComplexResolver<H>`,
+    `HomologyGroupResolver<H>`, `CochainComplexResolver<H>`,
+    `CohomologyGroupResolver<H>`, `PostnikovResolver<H>`,
+    `HomotopyGroupResolver<H>`, `KInvariantResolver<H>`. Per-value
+    byte-buffer content providers for the 8 resolver-bound ψ-Term
+    variants per ADR-035. Sealed via `__sdk_seal::Sealed`; only the SDK
+    `resolver!` macro emits impls.
+
+2.  **Foundation’s bridge Observable-category resolvers** —
+    `ObservableResolver<H>` (root) plus per-category subclasses
+    (`StratumObservableResolver<H>`, `MetricObservableResolver<H>`,
+    `PathObservableResolver<H>`, `ReductionObservableResolver<H>`,
+    `CatastropheObservableResolver<H>`,
+    `CurvatureObservableResolver<H>`, `HolonomyObservableResolver<H>`)
+    plus per-specialization subclasses. Per-Observable-category content
+    providers for the bridge surface. Open trait surface — applications
+    provide impls directly.
+
+3.  **Foundation’s user-surface morphism resolvers** —
+    `TransformResolver<H>`, `IsometryResolver<H>`,
+    `EmbeddingResolver<H>`, `ActionResolver<H>`,
+    `CompositionResolver<H>`, etc. Per-morphism-class content providers.
+    Open trait surface.
+
+4.  **Ontology `resolver:Resolver` hierarchy** — `resolver:Resolver`
+    supertype ("A strategy for resolving a type declaration into a
+    partition of the ring") with subclasses spanning
+    `resolver:DihedralFactorizationResolver`,
+    `resolver:CanonicalFormResolver`, `resolver:EvaluationResolver`,
+    `resolver:CompletenessResolver`, `resolver:WittLevelResolver`,
+    `resolver:SessionResolver`, `resolver:TypeSynthesisResolver`,
+    `resolver:IncrementalCompletenessResolver`,
+    `resolver:MonodromyResolver`, `resolver:JacobianGuidedResolver`,
+    `resolver:SuperpositionResolver`, `resolver:GroundingAwareResolver`,
+    `resolver:MeasurementResolver`,
+    `resolver:TowerCompletenessResolver`,
+    `resolver:InhabitanceResolver`, `resolver:ResidualVerdictResolver`,
+    `resolver:MultiplicationResolver`, `resolver:HomotopyResolver`,
+    `resolver:ModuliResolver`, etc. Conceptual resolution-strategy
+    specifications at the ontology layer. Not surfaced as foundation
+    traits.
+
+The four families share the term "resolver" but represent different
+abstractions operating at different layers. Without an explicit wiki
+commitment, applications navigating the substrate cannot disambiguate
+which "resolver" surface their impls target or how the families relate.
+
+**Decision**: ADR-039 commits two coupled amendments:
+
+**(1) Inhabitance verdict realization through the canonical k-invariants
+branch.** For typed feature hierarchies whose admission relations are
+structurally inhabitance questions, the canonical k-invariants branch’s
+output realizes the ontology’s three-primitive verdict structure:
+
+- **Positive verdict.** A successful `Grounded<Output>` IS a
+  `cert:InhabitanceCertificate` envelope. Three witness coordinates
+  derive from the catamorphism’s ψ-chain output:
+
+  - The κ-label (the `Term::KInvariants` emission at the ψ_9 stage per
+    ADR-035) IS the **structural witness** of inhabitance at
+    homotopy-classification granularity. The κ-label classifies the
+    constraint nerve’s homotopy type up to weak equivalence — it is a
+    representative of an equivalence class of satisfying value tuples
+    sharing the same homotopy type.
+
+  - The concrete `cert:witness` ValueTuple IS derivable at the ψ_1
+    stage: a 0-simplex of
+    `` Term::Nerve’s SimplicialComplex emission IS a concrete satisfying value tuple in the carrier. Applications consuming `Grounded<Output> ``
+    as `cert:InhabitanceCertificate` materialize the concrete ValueTuple
+    from the ψ_1 stage’s 0-simplices through their NerveResolver impl’s
+    exposed witness selector.
+
+  - `cert:searchTrace` IS `Grounded::derivation().replay()` (the trace
+    recoverable from the catamorphism’s output per ADR-019’s anamorphism
+    dual). The trace populates the
+    `` trace:InhabitanceSearchTrace’s `derivation:InhabitanceStep ``
+    sequence with the catamorphism’s per-variant fold-rule traversal
+    across the canonical k-invariants branch.
+
+- **Negative verdict.** A catamorphism failure `Err(PipelineFailure)`
+  whose structural cause is "the constraint nerve has empty Kan
+  completion (no value in the carrier satisfies the declared constraint
+  conjunction)" realizes a `cert:InhabitanceImpossibilityCertificate`
+  envelope. The structural-reason payload IS
+  `proof:InhabitanceImpossibilityWitness`; the witness’s
+  `proof:contradictionProof` is the canonical-form encoding of the
+  catamorphism’s failure trace (the sequence of ψ-stage evaluations that
+  determined the constraint set’s unsatisfiability), suitable for Lean 4
+  by-contradiction reconstruction.
+
+The κ-label and `cert:witness` are different witness granularities: the
+κ-label classifies an equivalence class of satisfying value tuples up to
+homotopy-type-equivalence; `cert:witness` is a specific representative
+ValueTuple drawn from that equivalence class. Both are valid witnesses
+of inhabitance; the canonical k-invariants branch produces both — the
+κ-label as its terminal output (ψ_9), and concrete ValueTuple
+representatives as 0-simplices of the constraint nerve (ψ_1).
+Applications consuming the verdict envelope select the witness
+granularity their use case requires.
+
+The mapping is structural, not nominal. `Grounded<Output>` and
+`Err(PipelineFailure)` are the catamorphism’s success/failure envelopes;
+the ontology’s `cert:InhabitanceCertificate` /
+`cert:InhabitanceImpossibilityCertificate` are the verdict-envelope
+vocabulary; the κ-label, the SimplicialComplex’s 0-simplices, and the
+catamorphism’s recoverable trace are the structural witnesses that flow
+into the verdict envelopes' payload properties. The framework’s
+verifiability commitment per ADR-001 + ADR-019 is preserved end-to-end
+without new substrate machinery — the verdict envelope IS the
+catamorphism’s success/failure envelope.
+
+An application’s `NerveResolver<H>` impl per ADR-036 MAY consult the
+ontology’s `predicate:InhabitanceDispatchTable` to route its internal
+dispatch through the three rule arms (`TwoSatDecider`, `HornSatDecider`,
+`ResidualVerdictResolver` per the three rules' declared targets). The
+dispatch table is a resolution-strategy specification at the ontology
+layer; the application’s NerveResolver impl’s choice of internal decider
+is a design decision, not a substrate requirement.
+
+**(2) Four-family resolver landscape mapping.** The four resolver-trait
+families coexist as parallel resolution categories operating at
+different layers, **not in a subclass/specialization relationship**.
+Each family addresses a distinct architectural concern:
+
+| Family                                       | Surface                                                                                                 | Role                                                                                    | Discipline                                                          |
+|----------------------------------------------|---------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| \(1\) Pipeline ψ-stage resolvers             | 8 traits per ADR-036 (`NerveResolver<H>`, …, `KInvariantResolver<H>`)                                   | Per-value byte-buffer content provision for resolver-bound ψ-Term variants per ADR-035. | Sealed via `__sdk_seal::Sealed`; SDK `resolver!` macro emits impls. |
+| \(2\) Bridge Observable-category resolvers   | `ObservableResolver<H>` root plus per-category plus per-specialization                                  | Per-Observable-category content provision for the bridge surface.                       | Open trait surface; applications provide impls directly.            |
+| \(3\) User-surface morphism resolvers        | `TransformResolver<H>`, `IsometryResolver<H>`, etc.                                                     | Per-morphism-class content provision for the user surface.                              | Open trait surface.                                                 |
+| \(4\) Ontology `resolver:Resolver` hierarchy | 20+ class declarations (`resolver:DihedralFactorizationResolver`, `resolver:InhabitanceResolver`, etc.) | Conceptual resolution-strategy specifications.                                          | Closed-catalog ontology; not surfaced as foundation traits.         |
+
+The four families share the term "resolver" because each performs
+**resolution** — mapping abstract structural elements to concrete
+operational outputs — at its respective layer. They do not stand in a
+subclass relationship. Family (1) provides per-value content for the
+canonical ψ-chain; family (2) provides per-Observable content for the
+bridge surface; family (3) provides per-morphism content for the user
+surface; family (4) names resolution-strategy concepts in the ontology
+that impls in families (1)–(3) MAY consult internally.
+
+The wiki commits explicit layer-naming in normative prose: when
+discussing per-ψ-stage content provision, the wiki names the ADR-036
+traits explicitly by family (1); when discussing per-Observable-category
+content provision, the wiki names the bridge traits by family (2); etc.
+The ontology’s `resolver:`-namespace IRIs are referenced explicitly when
+discussing resolution strategies at the ontology layer. The four
+surfaces are kept distinct in normative wiki prose. Conflation between
+layers is the disambiguation hazard ADR-039 names.
+
+**Consequences**: Applications whose admission relations are inhabitance
+questions have a committed architectural mapping: the canonical
+k-invariants branch IS the verdict mechanism; `Grounded<Output>` IS the
+positive-verdict envelope; `Err(PipelineFailure)` IS the
+negative-verdict envelope; the κ-label IS the structural
+(homotopy-classification) witness; the SimplicialComplex’s 0-simplices
+ARE concrete ValueTuple witnesses; the catamorphism’s recoverable trace
+IS the audit trail. No new substrate machinery is introduced.
+
+The four-family resolver landscape is a vocabulary commitment. The wiki
+keeps the eight ADR-036 trait names (`NerveResolver<H>`, etc.) for
+family (1). Families (2) and (3) are foundation’s open bridge and user
+surfaces, addressed by other ADRs (ADR-022 D4 + downstream bridge ADRs).
+Family (4) is the ontology’s closed-catalog resolution-strategy
+vocabulary, consulted by impls in families (1)–(3) per application
+design.
+
+**Rejected alternative 1**: Surface `resolver:InhabitanceResolver` as a
+9th substrate-level resolver trait + `Term::Inhabitance` variant +
+grammar form G30. Rejected — duplicates the canonical k-invariants
+branch’s verdict mechanism. The κ-label of the canonical k-invariants
+branch IS the structural witness of inhabitance; the SimplicialComplex’s
+0-simplices ARE concrete witness ValueTuples; the catamorphism’s trace
+IS the audit trail. A separate substrate-level `InhabitanceResolver`
+would split the verdict semantics across two substrate paths and force
+applications to choose between them. The canonical k-invariants branch
+is the architectural commitment for verdict production;
+`resolver:InhabitanceResolver` is a resolution-strategy specification
+the application’s NerveResolver MAY consult internally per
+`predicate:InhabitanceDispatchTable`.
+
+**Rejected alternative 2**: Map the κ-label directly to `cert:witness`
+(treating the κ-label as the ValueTuple). Rejected — `cert:witness`
+ranges over `schema:ValueTuple` (a concrete value tuple); the κ-label is
+a homotopy classification (an equivalence class up to weak equivalence).
+The two are different witness granularities and the architectural
+commitment names both explicitly. The κ-label is the **structural**
+witness; the 0-simplex from `Term::Nerve` is the **concrete** witness;
+both flow into the `cert:InhabitanceCertificate` envelope’s payload.
+
+**Rejected alternative 3**: Rename the wiki’s ADR-036 traits (e.g., to
+`NerveProvider<H>`, `ChainComplexProvider<H>`, etc.) to eliminate the
+term-collision with the ontology’s `resolver:Resolver` hierarchy.
+Rejected — major API break for foundation and all applications. The
+layer-naming disambiguation in clause (2) above is sufficient to clarify
+the architecture without renaming. The four families' shared term
+reflects the fact that all four perform **resolution**; the
+disambiguation is by layer, not by name.
+
+**Rejected alternative 4**: Surface the entire `resolver:`-namespace’s
+hierarchy as a parallel substrate-level resolver-trait family (one
+foundation trait per ontology subclass). Rejected — explodes the
+substrate’s trait surface (20+ ontology subclasses each gaining a
+foundation trait); collides with ADR-036’s per-ψ-stage decomposition and
+ADR-022 D4’s bridge surface; serves no architectural purpose beyond
+exhaustive mirroring. The ontology’s resolver hierarchy is a
+closed-catalog vocabulary at the ontology layer; foundation’s traits are
+substrate-level decompositions at the implementation layer; the two have
+different roles and stay independent.
+
+**Rejected alternative 5**: Restrict the verdict-realization mapping to
+applications that opt in via a marker trait (e.g.,
+`InhabitanceAdmissionRelation` on `PrismModel`). Rejected — the mapping
+is universal: for any typed feature hierarchy whose admission relation
+is structurally an inhabitance question (any application whose
+`ConstraintRef::Bound` constraints define a satisfiability surface), the
+canonical k-invariants branch’s output realizes the verdict structure.
+The architecture does not require applications to opt in; the
+realization is structural to the framework’s verifiability commitment
+per ADR-001 + ADR-019.
+
+## ADR-040 — `type:LexicographicLessEqBound` — 7th `BoundShape` individual for byte-sequence-valued observables (substrate amendment under ADR-013/TR-08)
+
+**Status**: Accepted.
+
+**Context**: `observable:AxisProjectionObservable` per ADR-038 admits
+declarative encoding of axis-realized admission relations through
+`ConstraintRef::Bound`. Byte-sequence-valued observables
+(`AxisProjectionObservable` plus any future byte-sequence-valued
+Observable) and integer-valued observables (HammingMetric,
+DerivationDepthObservable, etc.) have **structurally different**
+comparison semantics. The closed catalog declares the structural shape
+of the admission relation; the application’s ψ_1 NerveResolver consumes
+the constraint declaration to construct the simplicial complex. The
+catalog primitive’s comparison semantics must be determinable from the
+catalog declaration alone, so the resolver does not dispatch on
+observable type. A single polymorphic primitive would push comparison
+dispatch into the resolver and weaken the catalog’s expressiveness;
+distinct primitives keep dispatch in the catalog.
+
+**Decision**: ADR-040 commits one amendment under ADR-013/TR-08’s
+substrate-amendment-via-foundation rule:
+
+**`type:LexicographicLessEqBound` joins the closed `BoundShape`
+catalogue.** Foundation declares the new individual in its `type`
+namespace:
+
+    Individual {
+        id: "https://uor.foundation/type/LexicographicLessEqBound",
+        label: "LexicographicLessEqBound",
+        comment: "A BoundShape whose predicate form is observable(datum) <= bound,
+                  with byte-sequence comparison under the canonical big-endian
+                  unsigned ordering convention: for fixed-length sequences, this
+                  is identical to lexicographic order; for variable-length
+                  sequences, the convention is lexicographic with
+                  shorter-prefixed-sequences-less-than-longer-sequences-with-matching-prefix.
+                  Distinguished from type:LessEqBound, which is restricted to
+                  integer-valued observables. Use LexicographicLessEqBound for
+                  byte-sequence-valued observables (observable:AxisProjectionObservable
+                  per ADR-038 plus any future byte-sequence-valued Observable);
+                  use LessEqBound for integer-valued observables (HammingMetric,
+                  DerivationDepthObservable, etc.). The two are structurally
+                  distinct catalog primitives — the catalog declaration alone
+                  determines the comparison semantics; the resolver does not
+                  need to dispatch on observable type.",
+        bound_kind: "https://uor.foundation/type/BoundShape",
+    }
+
+`type:LessEqBound` is restricted to integer-valued observables;
+`type:LexicographicLessEqBound` is the byte-sequence-comparison
+primitive. The closed `BoundShape` catalogue contains 7 individuals:
+`EqualBound`, `LessEqBound`, `GreaterEqBound`, `RangeContainBound`,
+`ResidueClassBound`, `AffineEqualBound`, `LexicographicLessEqBound`.
+
+`ConstraintRef::Bound.args_repr` canonical-string-form encoding rules
+for `AxisProjectionObservable` per ADR-038 are unchanged; the catalog’s
+`bound_shape_iri` field on the `ConstraintRef::Bound` declaration
+carries `…​/LexicographicLessEqBound` when the observable is
+byte-sequence-valued and `…​/LessEqBound` when integer-valued.
+
+Future `BoundShape` extensions for additional totally-ordered value
+types (e.g., a hypothetical `MultiPrecisionFieldLessEqBound` for
+arbitrary-precision-field-valued observables) land as distinct catalog
+primitives, not as further semantic extensions of `LessEqBound` or
+`LexicographicLessEqBound`. The architectural commitment: each
+totally-ordered value type whose comparison semantics differ from
+integer `⇐` gets its own catalog primitive.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
+Foundation declares the new `BoundShape` individual
+(`LexicographicLessEqBound`) in `spec/src/namespaces/type_.rs`.
+Foundation revises
+`` type:LessEqBound’s comment to restrict it to integer-valued observables (removing the byte-sequence semantic-extension language per ADR-038 clause (2)). The wire-format version constant bumps for the schema amendment. The closed `BoundShape ``
+catalogue is now 7 individuals.
+
+**Consequences**: Typed feature hierarchies whose admission relations
+express as "the axis-realized projection of typed sites is bounded by a
+target byte sequence" declare their admission relation through
+`ConstraintRef::Bound` with
+`observable_iri = "…​/AxisProjectionObservable"` per ADR-038 and
+`bound_shape_iri = "…​/LexicographicLessEqBound"` per this ADR. The
+catalog declaration alone determines the comparison semantics; the
+application’s ψ_1 NerveResolver consumes the constraint declaration and
+constructs the simplicial complex over the byte-sequence comparison
+directly — no observable-type dispatch in the resolver.
+
+The architectural commitment is to catalog-level disambiguation: each
+`BoundShape` primitive has unambiguous semantics that the resolver
+realizes uniformly. Each totally-ordered value type whose comparison
+semantics differ from integer `⇐` gets its own catalog primitive.
+
+**Rejected alternative 1**: Use a single polymorphic-LessEqBound
+primitive that requires resolvers to dispatch on observable type.
+Rejected — the closed catalog should declare the structural shape of the
+admission relation in full, including the comparison semantics; pushing
+comparison dispatch into the resolver weakens the catalog’s
+expressiveness and complicates resolver implementations. Distinct
+primitives keep the catalog declaration self-contained.
+
+**Rejected alternative 2**: Add a `comparison_kind` field to every
+`ConstraintRef::Bound` variant carrying an explicit "integer" or
+"byte-sequence" tag. Rejected — adds a parallel discriminator mechanism
+that duplicates information already carried by the `bound_shape_iri`
+field; the cleaner approach is to use distinct `BoundShape` primitives
+so the IRI itself is the discriminator.
+
+**Rejected alternative 3**: Replace `LessEqBound` with
+`LexicographicLessEqBound` everywhere (treating byte-sequence comparison
+as the primitive form and integer comparison as a special case).
+Rejected — integer-valued observables are pervasive (HammingMetric,
+DerivationDepthObservable, etc.); restating their existing comparison
+rule in byte-sequence terms is an unnecessary change that complicates
+the catalog’s read for the integer-valued case. Both primitives coexist.
+
+**Rejected alternative 4**: Add `LexicographicLessEqBound` as a subclass
+of `LessEqBound` (treating it as a specialization). Rejected —
+`BoundShape` is a closed-catalog of individuals, not a class hierarchy.
+Subclassing within the catalog would introduce a meta-level relationship
+that the existing 6 individuals don’t have; flat catalog structure is
+preserved.
+
+**Rejected alternative 5**: Defer `LexicographicLessEqBound` to a future
+amendment. Rejected — applications whose admission relations involve
+axis-realized projections depend on catalog-level disambiguation of
+byte-sequence comparison; deferring it defers the architecture’s
+verifiability commitment for that class of applications.
+
+## ADR-041 — Typed-coordinate resolver carriers: zero-allocation newtype wrappers preserving ψ-stage output typing
+
+**Status**: Accepted.
+
+**Context**: ADR-036 committed the uniform writer-style byte-buffer
+surface for the eight ψ-stage resolver traits:
+`fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`.
+The byte-buffer surface was chosen over typed \*Record\<H\> returns to
+avoid per-stage allocation in the catamorphism’s evaluation environment
+(ADR-036 Rejected alternative 2). The architectural concern was: typed
+returns would force allocation; byte buffers thread between ψ-stages
+with zero allocation.
+
+The byte-buffer surface is correct on the allocation dimension but
+incomplete on the type-system dimension. As ψ-stage outputs flow between
+resolvers —
+`` Term::Nerve’s output flows to `Term::PostnikovTower’s input; `Term::ChainComplex’s output flows to `Term::HomologyGroups’s input — the type system has no way to distinguish `SimplicialComplex ``
+bytes from `ChainComplex` bytes from `HomologyGroups` bytes. All are
+`&[u8]`. The catamorphism’s per-variant fold-rules can pass arbitrary
+bytes from any prior stage as input to any subsequent stage; mismatches
+would only surface as \`ShapeViolation\`s at evaluation time, not at
+compile time.
+
+Without typed carriers, ψ-stage outputs lose typing under a byte-flat
+carrier; resolvers cannot distinguish their expected input shape from
+arbitrary bytes; the type system cannot enforce that
+`` NerveResolver’s output flows only to `PostnikovResolver ``/\`ChainComplexResolver’s
+input (and not to \`KInvariantResolver’s input by mistake). The
+application must trust the catamorphism to thread the right bytes
+between the right stages — a runtime invariant the type system should
+enforce statically.
+
+A middle ground exists between byte-flat `&[u8]` and allocation-forcing
+\*Record\<H\>: newtype wrappers around byte slices that carry no runtime
+state beyond the slice itself, but distinguish ψ-stage outputs at the
+type level. pub struct SimplicialComplexBytes\<'a\>(pub &'a \[u8\]) is
+zero-cost at runtime (a `&[u8]` with a typed wrapper) and provides the
+type-system discrimination ADR-036’s byte-flat surface lacks.
+
+**Decision**: ADR-041 commits the typed-coordinate carrier mechanism for
+ψ-stage resolvers:
+
+**(1) Foundation declares one zero-allocation typed carrier per ψ-stage
+output shape.** Each carrier is a `#[repr(transparent)]` newtype
+wrapping a byte slice:
+
+``` rust
+/// ψ_1 output: byte serialization of a SimplicialComplex.
+#[repr(transparent)]
+pub struct SimplicialComplexBytes<'a>(pub &'a [u8]);
+
+/// ψ_2 output: byte serialization of a ChainComplex.
+#[repr(transparent)]
+pub struct ChainComplexBytes<'a>(pub &'a [u8]);
+
+/// ψ_3 output: byte serialization of HomologyGroups.
+#[repr(transparent)]
+pub struct HomologyGroupsBytes<'a>(pub &'a [u8]);
+
+/// ψ_4 output: byte serialization of BettiNumbers.
+#[repr(transparent)]
+pub struct BettiNumbersBytes<'a>(pub &'a [u8]);
+
+/// ψ_5 output: byte serialization of a CochainComplex.
+#[repr(transparent)]
+pub struct CochainComplexBytes<'a>(pub &'a [u8]);
+
+/// ψ_6 output: byte serialization of CohomologyGroups.
+#[repr(transparent)]
+pub struct CohomologyGroupsBytes<'a>(pub &'a [u8]);
+
+/// ψ_7 output: byte serialization of a PostnikovTower.
+#[repr(transparent)]
+pub struct PostnikovTowerBytes<'a>(pub &'a [u8]);
+
+/// ψ_8 output: byte serialization of HomotopyGroups.
+#[repr(transparent)]
+pub struct HomotopyGroupsBytes<'a>(pub &'a [u8]);
+
+/// ψ_9 output: byte serialization of KInvariants — the κ-label.
+#[repr(transparent)]
+pub struct KInvariantsBytes<'a>(pub &'a [u8]);
+```
+
+Each carrier is `#[repr(transparent)]` so the layout is identical to
+`&[u8]`; the type wrapper is purely compile-time. Zero runtime cost;
+zero allocation; full type-system discrimination.
+
+**(2) The eight ψ-stage resolver traits' `resolve` method signatures
+take the prior stage’s typed carrier as input and produce the current
+stage’s typed-carrier byte representation as output.** The byte-buffer
+writer surface is preserved for the output (zero-allocation byte
+serialization); the input is typed:
+
+``` rust
+pub trait NerveResolver<H: Hasher> {
+    /// ψ_1: value bytes → SimplicialComplex serialization.
+    /// `input` is the per-value byte sequence (the typed-feature-hierarchy
+    /// input bytes, not a prior ψ-stage's output, so its type is &[u8]).
+    fn resolve(&self, input: &[u8], out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait ChainComplexResolver<H: Hasher> {
+    /// ψ_2: SimplicialComplex → ChainComplex serialization.
+    fn resolve(&self, input: SimplicialComplexBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait HomologyGroupResolver<H: Hasher> {
+    /// ψ_3: ChainComplex → HomologyGroups serialization.
+    fn resolve(&self, input: ChainComplexBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait CochainComplexResolver<H: Hasher> {
+    /// ψ_5: ChainComplex → CochainComplex serialization.
+    fn resolve(&self, input: ChainComplexBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait CohomologyGroupResolver<H: Hasher> {
+    /// ψ_6: CochainComplex → CohomologyGroups serialization.
+    fn resolve(&self, input: CochainComplexBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait PostnikovResolver<H: Hasher> {
+    /// ψ_7: SimplicialComplex → PostnikovTower serialization (Kan-completion
+    /// + truncation tower).
+    fn resolve(&self, input: SimplicialComplexBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait HomotopyGroupResolver<H: Hasher> {
+    /// ψ_8: PostnikovTower → HomotopyGroups serialization.
+    fn resolve(&self, input: PostnikovTowerBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+
+pub trait KInvariantResolver<H: Hasher> {
+    /// ψ_9: HomotopyGroups → KInvariants (κ-label) serialization.
+    fn resolve(&self, input: HomotopyGroupsBytes<'_>, out: &mut [u8])
+        -> Result<usize, ShapeViolation>;
+}
+```
+
+The `NerveResolver` input remains `&[u8]` because its source is the
+per-value byte sequence from the typed feature hierarchy — not a prior
+ψ-stage’s output. All other resolver inputs are the typed carrier for
+the corresponding prior ψ-stage’s output.
+`` Term::Betti’s fold-rule (per ADR-035, resolver-free) reads HomologyGroupsBytes<'_> directly from the catamorphism’s ψ_3 emission and extracts the BettiNumbers byte array; the resolver-free fold-rule shape adapts to the typed input without requiring a `BettiResolver ``
+trait.
+
+**(3) The catamorphism threads typed carriers between ψ-stages.** The
+catamorphism’s per-variant fold-rules per ADR-035 + ADR-029 evaluate
+each ψ-Term variant by:
+
+- Evaluating the operand subterm recursively, producing a byte sequence
+  in the catamorphism’s scratch buffer (per
+  `<B as HostBounds>::*_OUTPUT_BYTES_MAX` per ADR-037).
+
+- Constructing the typed carrier from the byte sequence:
+  `SimplicialComplexBytes(&scratch[..len])` (or the equivalent for other
+  stages).
+
+- Invoking the corresponding resolver’s `resolve` method with the typed
+  carrier as input.
+
+- The resolver writes its output bytes into the next ψ-stage’s scratch
+  buffer; the catamorphism wraps that buffer in the appropriate typed
+  carrier for the next stage.
+
+The runtime cost is unchanged from ADR-036’s byte-flat surface: the
+`#[repr(transparent)]` newtype constructor is a no-op at runtime; the
+byte slice flows through the wrapper without copy or allocation. The
+type system gains full discrimination of ψ-stage outputs at compile
+time.
+
+**(4) Cross-stage composition is type-checked at resolver-impl compile
+time.** Application authors writing resolver impls receive typed inputs
+they cannot mistake: a `PostnikovResolver` impl receives
+SimplicialComplexBytes\<'\_\> (not ChainComplexBytes\<'\_\> and not
+`&[u8]`); its `resolve` body operates on the typed carrier. The Rust
+type system rejects mismatched composition at compile time — an attempt
+to pass `ChainComplexBytes` to `PostnikovResolver::resolve` is a type
+error, not a `ShapeViolation`.
+
+The architectural commitment is to typed carriers between ψ-stages; the
+byte-buffer output is preserved (zero allocation); the type system
+catches cross-stage mismatches that would previously surface only at
+evaluation time.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
+Foundation declares the nine typed-carrier newtypes in the foundation
+pipeline component. Foundation updates the eight ψ-stage resolver trait
+signatures to take the prior-stage typed carrier as input. The
+catamorphism’s per-variant fold-rules per ADR-035 + ADR-029 adapt to
+construct and thread the typed carriers. The wire-format byte
+serializations are unchanged (each carrier’s byte layout is the same as
+before; only the type wrapper changes); the format-version constant is
+unchanged for the type-system-only amendment.
+
+**Consequences**: ψ-stage resolver impls receive typed inputs they
+cannot confuse; cross-stage composition is type-checked at compile time;
+the architectural commitment that "the catamorphism evaluates the
+ψ-chain through one uniform byte-buffer surface" is preserved; ψ-stage
+outputs preserve type-system discrimination from the catamorphism’s
+evaluation environment to the resolver impl.
+
+The typed-carrier mechanism is **not** a typed return value (typed
+returns would force per-stage allocation, which ADR-036’s writer-style
+output surface avoids). The carriers are typed **views** into the same
+byte buffer the byte-flat surface already used. Zero allocation; full
+typing. The writer-style `&mut [u8]` output surface is preserved; only
+the input parameter type changes from `&[u8]` to the typed carrier.
+
+**Rejected alternative 1**: Revert to fully typed \*Record\<H\> returns
+(the ADR-036 rejected alternative 2 form). Rejected for the same reason
+ADR-036 rejected it: typed returns force per-stage allocation in the
+catamorphism’s evaluation environment, breaking the architectural
+commitment to zero-allocation byte threading.
+
+**Rejected alternative 2**: Use marker traits on the byte-slice type
+(e.g., `unsafe trait SimplicialComplex {}`) rather than newtype
+wrappers. Rejected — marker traits don’t carry the byte slice as a
+struct field; the application would have to thread the slice separately,
+defeating the convenience the newtype wrapper provides. Newtype wrappers
+are the canonical Rust idiom for zero-cost typing.
+
+**Rejected alternative 3**: Introduce an associated type on each
+resolver trait (`type Input;`, `type Output;`) carrying the ψ-stage
+shape. Rejected — associated types require resolver impls to bind them,
+adding boilerplate without architectural benefit; the typed-carrier
+approach is simpler and the byte-layout commitment is preserved at the
+type-system level via `#[repr(transparent)]`.
+
+**Rejected alternative 4**: Defer typed carriers to a future amendment,
+accepting type-system erasure as a known limitation. Rejected —
+type-system discrimination at compile time is materially stronger than
+runtime `ShapeViolation` detection. Deferring the commitment leaves
+applications unable to enforce ψ-stage composition correctness at
+compile time.
+
+**Rejected alternative 5**: Combine typed carriers with
+`MaybeUninit`-based output buffers (writing into uninitialized memory).
+Rejected — adds `unsafe` complexity to resolver impls; the existing
+`&mut [u8]` output surface is safe Rust and the typed-input change is
+purely additive at the type-system level.
+
+## ADR-042 — Inhabitance verdict typed surface: `InhabitanceCertificate<T>` / `InhabitanceImpossibilityCertificate` as zero-allocation views over the catamorphism’s Result envelope
+
+**Status**: Accepted.
+
+**Context**: ADR-039 committed the inhabitance verdict realization
+mapping: a successful `Grounded<Output>` IS a
+`cert:InhabitanceCertificate` envelope (carrying the κ-label as
+homotopy-classification structural witness at ψ_9; the concrete
+`cert:witness` ValueTuple derivable from
+`` Term::Nerve’s 0-simplices at ψ_1; `cert:searchTrace `` as
+`Grounded::derivation().replay()`); an `Err(PipelineFailure)` realizes a
+`cert:InhabitanceImpossibilityCertificate` envelope (carrying
+`proof:InhabitanceImpossibilityWitness` as proof payload).
+
+ADR-039’s mapping is **structural** — `Grounded<Output>` IS the
+certificate envelope in the sense that the certificate’s payload
+coordinates derive from the Grounded’s witness surfaces. But ADR-039
+stops short of a typed Rust surface. The application receives
+`Result<Grounded<Output>, PipelineFailure>` from `pipeline::run_route`;
+to consume the result as a `cert:InhabitanceCertificate` it must
+implement the κ-label / witness / search-trace accessors itself for
+every typed feature hierarchy.
+
+Without a foundation-declared typed surface, applications consuming the
+framework as a verdict producer must re-derive the verdict-envelope
+mapping per-application — extracting the κ-label byte slice from the
+`` Grounded’s output payload, locating the 0-simplices within the `Term::Nerve ``
+emission, exposing the trace through `derivation().replay()` — and each
+application re-implements the verdict envelope.
+
+Two coupled needs frame the typed surface: a typed
+`InhabitanceCertificate<T>` surface that wraps `Grounded<T>` and exposes
+the verdict-envelope coordinates, and an inhabitance-resolver wiring
+that lets applications consult `predicate:InhabitanceDispatchTable`
+through a foundation-provided helper rather than re-implementing the
+dispatch-table consultation inside every NerveResolver impl.
+
+**Decision**: ADR-042 commits the typed-surface wiring for the
+inhabitance verdict envelope:
+
+**(1) `InhabitanceCertificate<T>` and
+`InhabitanceImpossibilityCertificate` — newtype views over the
+catamorphism’s Result envelope.** Foundation declares two
+zero-allocation typed views:
+
+``` rust
+/// A typed view exposing the verdict-envelope coordinates of a successful
+/// catamorphism evaluation per ADR-039. Constructed from `Grounded<T>` via
+/// `Grounded::as_inhabitance_certificate(&self)`. Zero allocation;
+/// `#[repr(transparent)]` over `&Grounded<T>`.
+#[repr(transparent)]
+pub struct InhabitanceCertificate<'a, T>(pub &'a Grounded<T>);
+
+impl<'a, T: ConstrainedTypeShape + GroundedShape + IntoBindingValue>
+    InhabitanceCertificate<'a, T>
+{
+    /// The κ-label — the homotopy-classification structural witness at ψ_9
+    /// per the canonical k-invariants branch (ADR-035). A byte slice into
+    /// the Grounded's output payload at the offset/length the canonical
+    /// branch's terminal stage emission writes.
+    pub fn kappa_label(&self) -> KInvariantsBytes<'_> {
+        // Foundation implementation: locate the Term::KInvariants emission
+        // in the Grounded's output payload via the route's Term arena
+        // metadata; return a typed-carrier view into the bytes.
+    }
+
+    /// The concrete `cert:witness` ValueTuple per ADR-039 — derivable from
+    /// `Term::Nerve`'s 0-simplices at ψ_1. Foundation returns a typed view
+    /// into the SimplicialComplex 0-simplex byte range; the application
+    /// interprets the ValueTuple per its typed-feature-hierarchy's shape.
+    pub fn witness(&self) -> WitnessValueTuple<'_> {
+        // Foundation implementation: locate Term::Nerve's emission;
+        // return the 0-simplex byte range as a typed view.
+    }
+
+    /// The `cert:searchTrace` audit trail per ADR-039 — recoverable from the
+    /// Grounded via `derivation().replay()` per ADR-019's anamorphism dual.
+    pub fn search_trace(&self) -> Trace {
+        self.0.derivation().replay()
+    }
+
+    /// The `cert:certifiedType` reference — the typed feature hierarchy
+    /// the certificate is about.
+    pub fn certified_type(&self) -> &'static str {
+        <T as ConstrainedTypeShape>::IRI
+    }
+
+    /// Access the underlying Grounded.
+    pub fn grounded(&self) -> &'a Grounded<T> {
+        self.0
+    }
+}
+
+/// A typed view exposing the `proof:InhabitanceImpossibilityWitness` payload
+/// of a catamorphism failure whose structural cause is "the constraint nerve
+/// has empty Kan completion" per ADR-039.
+pub struct InhabitanceImpossibilityCertificate<'a> {
+    failure: &'a PipelineFailure,
+    contradiction_proof: &'a [u8],
+}
+
+impl<'a> InhabitanceImpossibilityCertificate<'a> {
+    /// The `proof:contradictionProof` — the canonical-form encoding of the
+    /// catamorphism's failure trace (the sequence of ψ-stage evaluations
+    /// that determined the constraint set's unsatisfiability), suitable for
+    /// Lean 4 by-contradiction reconstruction.
+    pub fn contradiction_proof(&self) -> &[u8] {
+        self.contradiction_proof
+    }
+
+    /// The underlying PipelineFailure for inspection of other ShapeViolation
+    /// metadata.
+    pub fn failure(&self) -> &'a PipelineFailure {
+        self.failure
+    }
+}
+```
+
+The two typed surfaces are zero-allocation views; they do not own the
+underlying data; they expose verdict-envelope coordinates the
+catamorphism’s Result envelope already carries. The architectural
+commitment per ADR-039 — "the verdict envelope IS the catamorphism’s
+success/failure envelope" — is preserved; ADR-042 adds the typed
+accessors.
+
+WitnessValueTuple\<'a\> is a typed carrier paralleling ADR-041’s ψ-stage
+carriers: \#\[repr(transparent)\] pub struct WitnessValueTuple\<'a\>(pub
+&'a \[u8\]). Foundation also declares the conversion accessors on
+`Grounded<T>` and `PipelineFailure`:
+
+``` rust
+impl<T: ConstrainedTypeShape + GroundedShape + IntoBindingValue> Grounded<T> {
+    /// Type-system surface for ADR-039's verdict-realization mapping:
+    /// for typed feature hierarchies whose admission relations are
+    /// inhabitance questions, view this Grounded as the
+    /// cert:InhabitanceCertificate envelope.
+    pub fn as_inhabitance_certificate(&self) -> InhabitanceCertificate<'_, T> {
+        InhabitanceCertificate(self)
+    }
+}
+
+impl PipelineFailure {
+    /// Type-system surface for ADR-039's negative-verdict realization:
+    /// if this failure's structural cause is "the constraint nerve has
+    /// empty Kan completion", view it as the
+    /// cert:InhabitanceImpossibilityCertificate envelope.
+    /// Returns None if the failure has a different structural cause
+    /// (capacity-exceeded, shape-violation outside the Kan-completion path,
+    /// etc.).
+    pub fn as_inhabitance_impossibility_certificate(&self)
+        -> Option<InhabitanceImpossibilityCertificate<'_>>
+    { /* ... */ }
+}
+```
+
+**(2) `inhabitance::dispatch_through_table` — foundation-provided helper
+for `predicate:InhabitanceDispatchTable` consultation.** Per ADR-039
+clause (1), an application-supplied `NerveResolver<H>` impl MAY consult
+`predicate:InhabitanceDispatchTable` (per
+`spec/src/namespaces/predicate.rs`) to route its internal dispatch
+through the three rule arms (`TwoSatDecider`, `HornSatDecider`,
+`ResidualVerdictResolver`). Foundation provides a helper that abstracts
+the dispatch-table consultation:
+
+``` rust
+/// Routes an inhabitance-style admission relation through the ontology's
+/// predicate:InhabitanceDispatchTable per ADR-039. Application NerveResolver
+/// impls call this helper from inside their resolve method to dispatch on
+/// the constraint-set shape; the helper returns either a SimplicialComplex
+/// byte serialization (positive verdict path) or a ShapeViolation with the
+/// canonical-form failure trace (negative verdict path).
+pub fn dispatch_through_table<H: Hasher>(
+    constraints: &[u8],
+    value_bytes: &[u8],
+    out: &mut [u8],
+) -> Result<usize, ShapeViolation>;
+```
+
+The helper’s three rule arms parallel the ontology’s
+`predicate:InhabitanceDispatchTable` dispatch rules. The application’s
+NerveResolver impl invokes the helper inside its `resolve` body when the
+constraint-set shape fits one of the three rule arms; for shapes outside
+the dispatch table’s coverage, the application’s NerveResolver
+implements the admission-relation logic directly. The helper is opt-in;
+resolver impls that don’t consult `predicate:InhabitanceDispatchTable`
+need not use it.
+
+**(3) The typed surface is universal, not opt-in.** For **any** typed
+feature hierarchy whose admission relations are inhabitance questions
+(any application whose `ConstraintRef::Bound` constraints define a
+satisfiability surface), the typed-surface accessors
+`as_inhabitance_certificate` /
+`as_inhabitance_impossibility_certificate` are available. Applications
+whose admission relations are **not** inhabitance questions still
+receive `Result<Grounded<T>, PipelineFailure>` from
+`pipeline::run_route` without obligation to use the typed surface — the
+accessors are additional methods, not replacements. The verdict-envelope
+reading is the application’s choice.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
+Foundation declares the InhabitanceCertificate\<'a, T\> and
+InhabitanceImpossibilityCertificate\<'a\> typed-view structs, the
+WitnessValueTuple\<'a\> carrier, the accessor methods on `Grounded<T>`
+and `PipelineFailure`, and the `inhabitance::dispatch_through_table`
+helper. The wire format is unchanged (the typed surface is a view layer
+over the existing catamorphism’s Result envelope; no new wire-format
+types).
+
+**Consequences**: Applications consume the catamorphism’s Result
+envelope as the ontology’s three-primitive verdict structure through the
+foundation-provided typed surface. ADR-039’s structural mapping is
+realized at the Rust type-system level:
+Grounded::as_inhabitance_certificate(&self) -\>
+InhabitanceCertificate\<'\_, T\> is the typed surface;
+PipelineFailure::as_inhabitance_impossibility_certificate(&self) -\>
+Option\<InhabitanceImpossibilityCertificate\<'\_\>\> is the typed
+negative-verdict surface; `inhabitance::dispatch_through_table` is the
+optional `predicate:InhabitanceDispatchTable` consultation helper.
+
+The framework’s verifiability commitment per ADR-001 + ADR-019 is
+realized end-to-end through typed surfaces: applications declare their
+typed feature hierarchy’s admission relations through the closed catalog
+(per ADR-038 + ADR-040); the canonical k-invariants branch evaluates
+them (per ADR-035 + ADR-041); the typed verdict envelope exposes the
+κ-label and concrete witness coordinates (per ADR-042). No
+application-layer verdict re-derivation; no per-application accessor
+reimplementation.
+
+**Rejected alternative 1**: Make `InhabitanceCertificate<T>` a wholly
+new sealed substrate type returned directly from the catamorphism
+(alongside or replacing `Grounded<T>`). Rejected — this would split the
+catamorphism’s success-envelope vocabulary (`Grounded<T>` for general
+success, `InhabitanceCertificate<T>` for inhabitance-style success),
+forcing applications to choose between them based on admission-relation
+shape. The view-layer approach keeps `Grounded<T>` as the universal
+success envelope and adds the typed view for inhabitance-style
+consumption.
+
+**Rejected alternative 2**: Require applications to declare an
+`InhabitanceAdmissionRelation` marker trait on their `PrismModel` impl
+to enable the typed accessors. Rejected — the typed accessors are
+zero-cost views available universally; marker-trait gating adds
+boilerplate without architectural benefit. Applications whose admission
+relations are not inhabitance questions simply don’t call the typed
+accessors.
+
+**Rejected alternative 3**: Expose `InhabitanceCertificate<T>` as a
+heap-allocated owned type rather than a borrowed view. Rejected — heap
+allocation in the carrier path violates \#\![no_std\] posture; the view
+layer is zero-allocation by construction (`#[repr(transparent)]` over
+`&Grounded<T>`).
+
+**Rejected alternative 4**: Surface `resolver:InhabitanceResolver` as a
+parallel foundation trait (separate from `NerveResolver`) that
+applications implement explicitly for inhabitance-style admission
+relations. Rejected — ADR-039 Rejected alternative 1 already addressed
+this: the canonical k-invariants branch IS the verdict mechanism;
+introducing a parallel substrate-level resolver trait splits the verdict
+semantics across two substrate paths. The
+`inhabitance::dispatch_through_table` helper provides the
+`predicate:InhabitanceDispatchTable` consultation without surfacing a
+new resolver trait.
+
+**Rejected alternative 5**: Defer the typed surface to a future
+amendment, accepting per-application accessor reimplementation as a
+known limitation. Rejected — the typed surface is a small additive
+commitment; deferring it forces per-application reimplementation of
+accessor logic foundation can provide once.

@@ -167,19 +167,25 @@ alt="Scenario 1: Principal Data Path Execution" />
     with its domain logic. The output value is read from the Grounded
     via `output_bytes()` (ADR-028); the metadata fingerprint and
     `unit_address` remain accessible for path attestation and content
-    addressing. Per ADR-039, for typed feature hierarchies whose
-    admission relations are inhabitance questions, the successful
-    `Grounded<Output>` IS a `cert:InhabitanceCertificate` envelope — the
-    κ-label (the `Term::KInvariants` emission at ψ_9 per ADR-035) is the
-    homotopy-classification structural witness; the concrete
-    `cert:witness` ValueTuple is derivable from
-    `` Term::Nerve’s 0-simplices at ψ_1; `cert:searchTrace `` is
-    realized as `Grounded::derivation().replay()`. A catamorphism
-    failure `Err(PipelineFailure)` whose structural cause is "the
-    constraint nerve has empty Kan completion" realizes a
-    `cert:InhabitanceImpossibilityCertificate` envelope carrying
-    `proof:InhabitanceImpossibilityWitness` as the proof payload with
-    `proof:contradictionProof` as the canonical-form failure trace.
+    addressing. For typed feature hierarchies whose admission relations
+    are inhabitance questions, the application consumes
+    `Grounded<Output>` as the `cert:InhabitanceCertificate` envelope per
+    ADR-039 + ADR-042 via the foundation-provided typed view
+    Grounded::as_inhabitance_certificate(&self) -\>
+    InhabitanceCertificate\<'\_, Output\>. The view’s accessors expose
+    the κ-label via `kappa_label()` (the `Term::KInvariants` emission at
+    ψ_9 per ADR-035, returned as KInvariantsBytes\<'\_\> per ADR-041),
+    the concrete `cert:witness` ValueTuple via `witness()` (derivable
+    from `` Term::Nerve’s 0-simplices at ψ_1), the `cert:searchTrace ``
+    via `search_trace()` (the recoverable `Trace` per ADR-019’s
+    anamorphism dual), and the `cert:certifiedType` IRI via
+    `certified_type()`. A catamorphism failure `Err(PipelineFailure)`
+    whose structural cause is "the constraint nerve has empty Kan
+    completion" yields a `cert:InhabitanceImpossibilityCertificate`
+    envelope via
+    `PipelineFailure::as_inhabitance_impossibility_certificate(&self) → Option<…>`,
+    with `contradiction_proof()` exposing the canonical-form failure
+    trace (the `proof:InhabitanceImpossibilityWitness` payload).
 
 ### Properties
 
@@ -491,8 +497,26 @@ Constraints). The composition properties:
 
 ## \<Runtime Scenario 1\>
 
+Resolved by Scenario 1 above: **Principal Data Path Execution** — what
+happens at runtime when the application author’s compiled executable
+processes input through `pipeline::run`.
+
 ## \<Runtime Scenario 2\>
+
+Resolved by Scenario 2 above: **Trace-Replay Verification** — what
+happens when the application user invokes `certify_from_trace` against a
+`Trace` they received.
 
 ## …​
 
+Resolved by Scenario 3 above: **Compile-Time UORassembly Enforcement** —
+the deterministic toolchain interaction during the application author’s
+`cargo build` that enforces the UORassembly contract bilaterally at
+compile time.
+
 ## \<Runtime Scenario n\>
+
+Resolved by Scenario 4 above: **Distribute and Run** — what happens
+between the application author finishing compilation and the user
+obtaining the final output. The four numbered scenarios above are
+exhaustive; the chapter specifies no further runtime scenarios.

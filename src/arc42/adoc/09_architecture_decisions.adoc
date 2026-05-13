@@ -1561,7 +1561,7 @@ pub enum ResolverCategory {
 pub const RESOLVER_ABSENT_DISCRIMINATOR: u8;
 ----
 
-*Resolver trait shape — uniform byte-buffer surface*. Each resolver category has a corresponding sealed `Resolver` trait declared by foundation. The eight resolver traits share a uniform writer-style `resolve` method signature — byte-sequence input plus byte-buffer output plus byte-count return — so the catamorphism's evaluation environment threads byte buffers between ψ-stages with no allocation and no `*Record<H>` typed-return surface:
+*Resolver trait shape — uniform byte-buffer surface*. Each resolver category has a corresponding sealed `Resolver` trait declared by foundation. The eight resolver traits share a uniform writer-style `resolve` method signature — byte-sequence input plus byte-buffer output plus byte-count return — so the catamorphism's evaluation environment threads byte buffers between ψ-stages with no allocation and no ++*Record<H>++ typed-return surface:
 
 [source,rust]
 ----
@@ -1696,7 +1696,7 @@ The framework's `op:InferenceOperation` (`ι = P ∘ Π ∘ G`, the ψ-pipeline 
 
 *Rejected alternative 1*: Carry resolver instances through the AxisTuple by introducing a dedicated `ResolverAxis` trait whose method names match resolver categories. Rejected — conflates two architecturally-distinct concerns. AxisTuple methods are type-associated (no per-instance state to thread); ResolverTuple methods are instance-associated (resolver `resolve` takes `&self`; resolvers carry application-specific configuration). The architectural separation per ADR-030 and ADR-036 is calibrated against this difference.
 
-*Rejected alternative 2*: Use typed `*Record<H>` return values for the resolver `resolve` methods. Rejected — typed *return values* force per-stage allocation in the catamorphism's evaluation environment. The resolver's output surface is writer-style `&mut [u8]` (zero allocation); typed discrimination of resolver *inputs* (the prior ψ-stage's output) is carried by zero-allocation `#[repr(transparent)]` newtype views per ADR-041, not by typed returns.
+*Rejected alternative 2*: Use typed ++*Record<H>++ return values for the resolver `resolve` methods. Rejected — typed return values force per-stage allocation in the catamorphism's evaluation environment. The resolver's output surface is writer-style `&mut [u8]` (zero allocation); typed discrimination of resolver inputs (the prior ψ-stage's output) is carried by zero-allocation `#[repr(transparent)]` newtype views per ADR-041, not by typed returns.
 
 *Rejected alternative 3*: Thread resolvers through `pipeline::run_route` as ad-hoc parameters per resolver category. Rejected — the function signature would extend with one parameter per resolver category, growing unboundedly with each substrate amendment. The tuple-of-bounded-types pattern per ADR-030 is specifically designed to handle this — one parameter (`R: ResolverTuple`) carries an arbitrary-arity collection of resolver instances.
 
@@ -2087,13 +2087,13 @@ The architectural commitment is to catalog-level disambiguation: each `BoundShap
 
 *Status*: Accepted.
 
-*Context*: ADR-036 committed the uniform writer-style byte-buffer surface for the eight ψ-stage resolver traits: `fn resolve(&self, input: &[u8], out: &mut [u8]) -> Result<usize, ShapeViolation>`. The byte-buffer surface was chosen over typed `*Record<H>` returns to avoid per-stage allocation in the catamorphism's evaluation environment (ADR-036 Rejected alternative 2). The architectural concern was: typed returns would force allocation; byte buffers thread between ψ-stages with zero allocation.
+*Context*: ADR-036 committed the uniform writer-style byte-buffer surface for the eight ψ-stage resolver traits: `fn resolve(&self, input: &[u8], out: &mut [u8]) -> Result<usize, ShapeViolation>`. The byte-buffer surface was chosen over typed ++*Record<H>++ returns to avoid per-stage allocation in the catamorphism's evaluation environment (ADR-036 Rejected alternative 2). The architectural concern was: typed returns would force allocation; byte buffers thread between ψ-stages with zero allocation.
 
 The byte-buffer surface is correct on the allocation dimension but incomplete on the type-system dimension. As ψ-stage outputs flow between resolvers — `Term::Nerve`'s output flows to `Term::PostnikovTower`'s input; `Term::ChainComplex`'s output flows to `Term::HomologyGroups`'s input — the type system has no way to distinguish `SimplicialComplex` bytes from `ChainComplex` bytes from `HomologyGroups` bytes. All are `&[u8]`. The catamorphism's per-variant fold-rules can pass arbitrary bytes from any prior stage as input to any subsequent stage; mismatches would only surface as `ShapeViolation`s at evaluation time, not at compile time.
 
 Without typed carriers, ψ-stage outputs lose typing under a byte-flat carrier; resolvers cannot distinguish their expected input shape from arbitrary bytes; the type system cannot enforce that `NerveResolver`'s output flows only to `PostnikovResolver`/`ChainComplexResolver`'s input (and not to `KInvariantResolver`'s input by mistake). The application must trust the catamorphism to thread the right bytes between the right stages — a runtime invariant the type system should enforce statically.
 
-A middle ground exists between byte-flat `&[u8]` and allocation-forcing `*Record<H>`: newtype wrappers around byte slices that carry no runtime state beyond the slice itself, but distinguish ψ-stage outputs at the type level. `pub struct SimplicialComplexBytes<'a>(pub &'a [u8])` is zero-cost at runtime (a `&[u8]` with a typed wrapper) and provides the type-system discrimination ADR-036's byte-flat surface lacks.
+A middle ground exists between byte-flat `&[u8]` and allocation-forcing ++*Record<H>++: newtype wrappers around byte slices that carry no runtime state beyond the slice itself, but distinguish ψ-stage outputs at the type level. ++pub struct SimplicialComplexBytes<'a>(pub &'a [u8])++ is zero-cost at runtime (a `&[u8]` with a typed wrapper) and provides the type-system discrimination ADR-036's byte-flat surface lacks.
 
 *Decision*: ADR-041 commits the typed-coordinate carrier mechanism for ψ-stage resolvers:
 
@@ -2196,7 +2196,7 @@ pub trait KInvariantResolver<H: Hasher> {
 }
 ----
 
-The `NerveResolver` input remains `&[u8]` because its source is the per-value byte sequence from the typed feature hierarchy — not a prior ψ-stage's output. All other resolver inputs are the typed carrier for the corresponding prior ψ-stage's output. `Term::Betti`'s fold-rule (per ADR-035, resolver-free) reads `HomologyGroupsBytes<'_>` directly from the catamorphism's ψ_3 emission and extracts the BettiNumbers byte array; the resolver-free fold-rule shape adapts to the typed input without requiring a `BettiResolver` trait.
+The `NerveResolver` input remains `&[u8]` because its source is the per-value byte sequence from the typed feature hierarchy — not a prior ψ-stage's output. All other resolver inputs are the typed carrier for the corresponding prior ψ-stage's output. `Term::Betti`'s fold-rule (per ADR-035, resolver-free) reads ++HomologyGroupsBytes<'_>++ directly from the catamorphism's ψ_3 emission and extracts the BettiNumbers byte array; the resolver-free fold-rule shape adapts to the typed input without requiring a `BettiResolver` trait.
 
 **(3) The catamorphism threads typed carriers between ψ-stages.** The catamorphism's per-variant fold-rules per ADR-035 + ADR-029 evaluate each ψ-Term variant by:
 
@@ -2207,7 +2207,7 @@ The `NerveResolver` input remains `&[u8]` because its source is the per-value by
 
 The runtime cost is unchanged from ADR-036's byte-flat surface: the `#[repr(transparent)]` newtype constructor is a no-op at runtime; the byte slice flows through the wrapper without copy or allocation. The type system gains full discrimination of ψ-stage outputs at compile time.
 
-**(4) Cross-stage composition is type-checked at resolver-impl compile time.** Application authors writing resolver impls receive typed inputs they cannot mistake: a `PostnikovResolver` impl receives `SimplicialComplexBytes<'_>` (not `ChainComplexBytes<'_>` and not `&[u8]`); its `resolve` body operates on the typed carrier. The Rust type system rejects mismatched composition at compile time — an attempt to pass `ChainComplexBytes` to `PostnikovResolver::resolve` is a type error, not a `ShapeViolation`.
+**(4) Cross-stage composition is type-checked at resolver-impl compile time.** Application authors writing resolver impls receive typed inputs they cannot mistake: a `PostnikovResolver` impl receives ++SimplicialComplexBytes<'_>++ (not ++ChainComplexBytes<'_>++ and not `&[u8]`); its `resolve` body operates on the typed carrier. The Rust type system rejects mismatched composition at compile time — an attempt to pass `ChainComplexBytes` to `PostnikovResolver::resolve` is a type error, not a `ShapeViolation`.
 
 The architectural commitment is to typed carriers between ψ-stages; the byte-buffer output is preserved (zero allocation); the type system catches cross-stage mismatches that would previously surface only at evaluation time.
 
@@ -2217,7 +2217,7 @@ The architectural commitment is to typed carriers between ψ-stages; the byte-bu
 
 The typed-carrier mechanism is *not* a typed return value (typed returns would force per-stage allocation, which ADR-036's writer-style output surface avoids). The carriers are typed *views* into the same byte buffer the byte-flat surface already used. Zero allocation; full typing. The writer-style `&mut [u8]` output surface is preserved; only the input parameter type changes from `&[u8]` to the typed carrier.
 
-*Rejected alternative 1*: Revert to fully typed `*Record<H>` returns (the ADR-036 rejected alternative 2 form). Rejected for the same reason ADR-036 rejected it: typed returns force per-stage allocation in the catamorphism's evaluation environment, breaking the architectural commitment to zero-allocation byte threading.
+*Rejected alternative 1*: Revert to fully typed ++*Record<H>++ returns (the ADR-036 rejected alternative 2 form). Rejected for the same reason ADR-036 rejected it: typed returns force per-stage allocation in the catamorphism's evaluation environment, breaking the architectural commitment to zero-allocation byte threading.
 
 *Rejected alternative 2*: Use marker traits on the byte-slice type (e.g., `unsafe trait SimplicialComplex {}`) rather than newtype wrappers. Rejected — marker traits don't carry the byte slice as a struct field; the application would have to thread the slice separately, defeating the convenience the newtype wrapper provides. Newtype wrappers are the canonical Rust idiom for zero-cost typing.
 
@@ -2319,7 +2319,7 @@ impl<'a> InhabitanceImpossibilityCertificate<'a> {
 
 The two typed surfaces are zero-allocation views; they do not own the underlying data; they expose verdict-envelope coordinates the catamorphism's Result envelope already carries. The architectural commitment per ADR-039 — "the verdict envelope IS the catamorphism's success/failure envelope" — is preserved; ADR-042 adds the typed accessors.
 
-`WitnessValueTuple<'a>` is a typed carrier paralleling ADR-041's ψ-stage carriers: `#[repr(transparent)] pub struct WitnessValueTuple<'a>(pub &'a [u8])`. Foundation also declares the conversion accessors on `Grounded<T>` and `PipelineFailure`:
+++WitnessValueTuple<'a>++ is a typed carrier paralleling ADR-041's ψ-stage carriers: ++#[repr(transparent)] pub struct WitnessValueTuple<'a>(pub &'a [u8])++. Foundation also declares the conversion accessors on `Grounded<T>` and `PipelineFailure`:
 
 [source,rust]
 ----
@@ -2368,9 +2368,9 @@ The helper's three rule arms parallel the ontology's `predicate:InhabitanceDispa
 
 **(3) The typed surface is universal, not opt-in.** For *any* typed feature hierarchy whose admission relations are inhabitance questions (any application whose `ConstraintRef::Bound` constraints define a satisfiability surface), the typed-surface accessors `as_inhabitance_certificate` / `as_inhabitance_impossibility_certificate` are available. Applications whose admission relations are *not* inhabitance questions still receive `Result<Grounded<T>, PipelineFailure>` from `pipeline::run_route` without obligation to use the typed surface — the accessors are additional methods, not replacements. The verdict-envelope reading is the application's choice.
 
-*Substrate-amendment-via-foundation rule per ADR-013/TR-08*. Foundation declares the `InhabitanceCertificate<'a, T>` and `InhabitanceImpossibilityCertificate<'a>` typed-view structs, the `WitnessValueTuple<'a>` carrier, the accessor methods on `Grounded<T>` and `PipelineFailure`, and the `inhabitance::dispatch_through_table` helper. The wire format is unchanged (the typed surface is a view layer over the existing catamorphism's Result envelope; no new wire-format types).
+*Substrate-amendment-via-foundation rule per ADR-013/TR-08*. Foundation declares the ++InhabitanceCertificate<'a, T>++ and ++InhabitanceImpossibilityCertificate<'a>++ typed-view structs, the ++WitnessValueTuple<'a>++ carrier, the accessor methods on `Grounded<T>` and `PipelineFailure`, and the `inhabitance::dispatch_through_table` helper. The wire format is unchanged (the typed surface is a view layer over the existing catamorphism's Result envelope; no new wire-format types).
 
-*Consequences*: Applications consume the catamorphism's Result envelope as the ontology's three-primitive verdict structure through the foundation-provided typed surface. ADR-039's structural mapping is realized at the Rust type-system level: `Grounded::as_inhabitance_certificate(&self) -> InhabitanceCertificate<'_, T>` is the typed surface; `PipelineFailure::as_inhabitance_impossibility_certificate(&self) -> Option<InhabitanceImpossibilityCertificate<'_>>` is the typed negative-verdict surface; `inhabitance::dispatch_through_table` is the optional `predicate:InhabitanceDispatchTable` consultation helper.
+*Consequences*: Applications consume the catamorphism's Result envelope as the ontology's three-primitive verdict structure through the foundation-provided typed surface. ADR-039's structural mapping is realized at the Rust type-system level: ++Grounded::as_inhabitance_certificate(&self) -> InhabitanceCertificate<'_, T>++ is the typed surface; ++PipelineFailure::as_inhabitance_impossibility_certificate(&self) -> Option<InhabitanceImpossibilityCertificate<'_>>++ is the typed negative-verdict surface; `inhabitance::dispatch_through_table` is the optional `predicate:InhabitanceDispatchTable` consultation helper.
 
 The framework's verifiability commitment per ADR-001 + ADR-019 is realized end-to-end through typed surfaces: applications declare their typed feature hierarchy's admission relations through the closed catalog (per ADR-038 + ADR-040); the canonical k-invariants branch evaluates them (per ADR-035 + ADR-041); the typed verdict envelope exposes the κ-label and concrete witness coordinates (per ADR-042). No application-layer verdict re-derivation; no per-application accessor reimplementation.
 
@@ -2378,7 +2378,7 @@ The framework's verifiability commitment per ADR-001 + ADR-019 is realized end-t
 
 *Rejected alternative 2*: Require applications to declare an `InhabitanceAdmissionRelation` marker trait on their `PrismModel` impl to enable the typed accessors. Rejected — the typed accessors are zero-cost views available universally; marker-trait gating adds boilerplate without architectural benefit. Applications whose admission relations are not inhabitance questions simply don't call the typed accessors.
 
-*Rejected alternative 3*: Expose `InhabitanceCertificate<T>` as a heap-allocated owned type rather than a borrowed view. Rejected — heap allocation in the carrier path violates `#![no_std]` posture; the view layer is zero-allocation by construction (`#[repr(transparent)]` over `&Grounded<T>`).
+*Rejected alternative 3*: Expose `InhabitanceCertificate<T>` as a heap-allocated owned type rather than a borrowed view. Rejected — heap allocation in the carrier path violates ++#![no_std]++ posture; the view layer is zero-allocation by construction (`#[repr(transparent)]` over `&Grounded<T>`).
 
 *Rejected alternative 4*: Surface `resolver:InhabitanceResolver` as a parallel foundation trait (separate from `NerveResolver`) that applications implement explicitly for inhabitance-style admission relations. Rejected — ADR-039 Rejected alternative 1 already addressed this: the canonical k-invariants branch IS the verdict mechanism; introducing a parallel substrate-level resolver trait splits the verdict semantics across two substrate paths. The `inhabitance::dispatch_through_table` helper provides the `predicate:InhabitanceDispatchTable` consultation without surfacing a new resolver trait.
 
