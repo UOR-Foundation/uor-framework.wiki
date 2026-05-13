@@ -634,7 +634,22 @@ carriers and ADR-042’s typed verdict-envelope surfaces are **not**
 substrate amendments either — they add type-system surface (newtype
 views, accessor methods, dispatch helpers) over the existing substrate
 without changing the catamorphism’s wire format or the substrate’s
-primitive vocabulary.
+primitive vocabulary. ADR-043’s iterative-resolution discipline is
+**not** a substrate amendment — it canonicalizes the resolver-internal
+computational pattern (FreeRank protocol, bounded-domain enumeration,
+convergence/exhaustion termination, impossibility-witness emission) over
+existing substrate constructs (resolver traits per ADR-036, typed
+carriers per ADR-041, `ConstrainedTypeShape::CYCLE_SIZE` per ADR-032,
+`ConstraintRef::Bound` per ADR-040,
+`proof:InhabitanceImpossibilityWitness` per ADR-039). ADR-044 amends
+ADR-033’s `partition_product!` emission shape to the split-const form on
+a foundation-declared `PartitionProductFields` trait; the wire format is
+unchanged. ADR-045 adds the `Grounded::tag::<NewTag>()` consuming method
+for zero-cost application-domain Tag rebinding; the wire format is
+unchanged. ADR-046 records the discipline-scope boundary between
+ADR-035’s verb-body ψ-residuals discipline and ADR-043’s resolver-body
+iterative-resolution discipline; the boundary is structural, not a new
+substrate construct.
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
@@ -1121,7 +1136,7 @@ per ADR-035: `Nerve`, `ChainComplex`, `HomologyGroups`, `Betti`,
 form `pipeline::run` traverses. The bound that any `Route` MUST satisfy
 is **closure under foundation vocabulary**, expressed at the type level
 by the `FoundationClosed` trait `prism` declares. The trait carries one
-method, `fn arena_slice() → &'static [Term]`, that returns the route’s
+method, fn arena_slice() -\> &'static \[Term\], that returns the route’s
 term-tree slice (the value-level state the macro emits alongside the
 impl); `pipeline::run_route` reads
 `<M::Route as FoundationClosed>::arena_slice()` to populate the
@@ -1147,14 +1162,13 @@ optic.
 value-level constant. The associated-type form admits a trait-bound
 enforcement of closure under foundation vocabulary (the marker trait the
 route-emitting macro produces), which
-`` pipeline::run’s contract requires at the application’s compile time. A value-level alternative (e.g., `const ROUTE: &'static [Term] ``)
-is feasible but would require a separate `const fn` validator or build
-script to enforce closure, since Rust’s const-context evaluation does
-not admit trait-bound checks on values. The "type carries the proof,
-value carries the data" split — the type-level witness proves closure;
-the value-level arena carries the term tree — is the canonical Rust
-idiom for compile-time-checked structured data and is what this trait
-adopts.
+`` pipeline::run’s contract requires at the application’s compile time. A value-level alternative (e.g., const ROUTE: &'static [Term]) is feasible but would require a separate `const fn ``
+validator or build script to enforce closure, since Rust’s const-context
+evaluation does not admit trait-bound checks on values. The "type
+carries the proof, value carries the data" split — the type-level
+witness proves closure; the value-level arena carries the term tree — is
+the canonical Rust idiom for compile-time-checked structured data and is
+what this trait adopts.
 
 The framing exposed at the developer’s reading surface is **Real-Time
 Inference**: input features come in, types route them to output labels,
@@ -1209,12 +1223,21 @@ twenty-one Term variants, including the nine ψ-chain variants whose
 resolver-bound fold-rules consult the ResolverTuple per ADR-036.
 
 Together, ADR-020 + ADR-022 + ADR-027 + ADR-028 + ADR-029 + ADR-030 +
-ADR-033 + ADR-034 + ADR-035 + ADR-036 fully specify the typed-iso
-surface: the developer declares Input, Output, and Route; the macro
-emits the witness, the seal, and the impls; the catamorphism evaluates
-the route to produce the output value (consulting the ResolverTuple for
-resolver-bound ψ-Term variants); the Grounded carries both the path
-attestation and the value.
+ADR-033 + ADR-034 + ADR-035 + ADR-036 + ADR-041 + ADR-042 + ADR-043 +
+ADR-044 + ADR-045 + ADR-046 fully specify the typed-iso surface
+end-to-end: the developer declares Input, Output, and Route; the macro
+emits the witness, the seal, and the impls per ADR-022 + ADR-027 +
+ADR-044; the closure-body grammar G1–G29 is rejected per ADR-035’s
+ψ-residuals discipline at proc-macro expansion (ADR-046 records the
+discipline-scope boundary); the catamorphism evaluates the route to
+produce the output value (consulting the ResolverTuple for
+resolver-bound ψ-Term variants); resolver impls realize the
+typed-carrier transform per ADR-043’s iterative-resolution discipline
+(FreeRank protocol, convergence/exhaustion termination,
+impossibility-witness emission); the Grounded carries both the path
+attestation and the value (with `tag::<NewTag>()` re-tagging affordance
+per ADR-045); typed verdict-envelope accessors per ADR-042 expose the
+inhabitance certificate / impossibility certificate surfaces.
 
 A "compiled prism application is a monomorphism via the catamorphism
 induced by initiality of `Term`, with the trace as residue object
@@ -1469,19 +1492,18 @@ impl TermArena {
 }
 ```
 
-The `prism_model!` macro emits a
-`const ROUTE_TERMS_FOR_<MODEL>: &'static [Term] = &[Term::…, …]`
-containing the term tree, and the route witness’s
-`FoundationClosed::arena_slice()` (D6 below) returns it. The
-catamorphism (`pipeline::run_route`, D5 below) consumes
-`&'static [Term]` via `arena_slice()`. The `TermArena<CAP>::from_slice`
-const constructor remains available for callers that explicitly want the
+The `prism_model!` macro emits a const ROUTE_TERMS_FOR\_\<MODEL\>:
+&'static \[Term\] = &\[Term::…, …\] containing the term tree, and the
+route witness’s `FoundationClosed::arena_slice()` (D6 below) returns it.
+The catamorphism (`pipeline::run_route`, D5 below) consumes &'static
+\[Term\] via `arena_slice()`. The `TermArena<CAP>::from_slice` const
+constructor remains available for callers that explicitly want the
 `TermArena` form (e.g., test harnesses that need the arena’s
 `as_slice()` accessor or its capacity tracking); the macro’s own
 emission uses the bare slice to avoid threading the arena’s `CAP`
 const-generic through the `FoundationClosed` trait surface. On stable
 Rust without `generic_const_exprs`, the slice form is the architectural
-equivalent of the `&'static TermArena<CAP>` form: both expose the term
+equivalent of the &'static TermArena\<CAP\> form: both expose the term
 tree as a static, fully-`const` value the catamorphism reads at the
 application’s compile time. The existing `&mut self` `push` API on
 `TermArena` is preserved for runtime constructions; `from_slice` is
@@ -1795,7 +1817,7 @@ where
 The `prism_model!`-emitted `forward` body calls
 `prism::pipeline::run_route::<H, B, A, Self, R>(input, &resolvers)` per
 ADR-036. `run_route` constructs the `Validated<CompileUnit, FinalPhase>`
-from the model’s `Route` (whose `&'static [Term]` arena slice is read
+from the model’s `Route` (whose &'static \[Term\] arena slice is read
 via `<M::Route as FoundationClosed>::arena_slice()`, per D6) plus the
 input value (serialized to a transient `BindingEntry` via the
 `IntoBindingValue` trait, per ADR-023), threads the `resolvers` value
@@ -1839,7 +1861,7 @@ an impl returning the parsed closure body’s term tree as a `const`
 static slice (D3).
 
 The method-on-trait form was chosen over alternatives: an associated
-constant (`const ARENA: &'static [Term]`) would carry the same
+constant (const ARENA: &'static \[Term\]) would carry the same
 information but `const`-trait-items have surface-area issues with Rust’s
 const-evaluation ordering; a separate trait (`RouteTerms` carrying the
 method, with `FoundationClosed` as a pure marker) would split the
@@ -1916,8 +1938,8 @@ internals, breaking the substrate-vs-SDK boundary. Foundation’s
 code at the architectural layer the wiki commits to.
 
 **Rejected alternative (D2)**: Have `FoundationClosed` expose the term
-tree as `&'static TermArena<CAP>` (associated constant or method) rather
-than as `&'static [Term]`. Rejected because Rust’s trait-level const
+tree as &'static TermArena\<CAP\> (associated constant or method) rather
+than as &'static \[Term\]. Rejected because Rust’s trait-level const
 generics on the form needed to make `CAP` a per-impl quantity require
 `generic_const_exprs` (unstable); fixing `CAP` at the trait level would
 force every route in a workspace to share a capacity ceiling. The slice
@@ -1940,9 +1962,9 @@ the input." The Route part is realized by reading
 part is unspecified: an `M::Input` value of arbitrary
 `ConstrainedTypeShape` cannot flow into the `CompileUnit` binding table
 (`foundation::enforcement::BindingsTable`) without a serialization
-mechanism, because the `BindingEntry::bytes` field has type
-`&'static [u8]` — content-addressed static bytes — and an `M::Input`
-value supplied at runtime is not static. The
+mechanism, because the `BindingEntry::bytes` field has type &'static
+\[u8\] — content-addressed static bytes — and an `M::Input` value
+supplied at runtime is not static. The
 `Term::Variable { name_index: 0 }` references the macro emits for the
 route’s `input` parameter therefore have no runtime resolution
 mechanism. ADR-022 was silent on this; the absence is an architectural
@@ -2139,7 +2161,7 @@ verb! {
 }
 ```
 
-The macro emits the verb’s term-tree fragment as a `&'static [Term]`
+The macro emits the verb’s term-tree fragment as a &'static \[Term\]
 slice and a `pub fn` whose body the `prism_model!` macro can reference
 by name during route-closure expansion. The verb-closure check
 (acyclicity through non-`recurse` operators; closure under foundation
@@ -4453,7 +4475,7 @@ anonymous fields accessible only by index (`input.0`, `input.1`).
 
 **Named-field metadata mechanism**. The named-tuple `partition_product!`
 macro emits, in addition to the standard `ConstrainedTypeShape` impl, a
-`pub const FIELDS: &'static [(&'static str, u32, u32)]` const where each
+pub const FIELDS: &'static \[(&'static str, u32, u32)\] const where each
 tuple is `(field_name, byte_offset, byte_length)`. The proc-macro reads
 this const at expansion time when resolving named-field access
 (`input.<name>`) — looking up the name in the const and emitting the
@@ -5461,6 +5483,25 @@ non-verb-body contexts (conformance-corpus generators,
 foundation-internal trace replay) but are not part of the verb-body term
 composition vocabulary.
 
+**Discipline-scope boundary**. The ψ-residuals discipline applies to
+**verb bodies** — the closure-body expressions consumed by `verb!` and
+`prism_model!` route declarations, lowered to Term arena slices via SDK
+macro expansion per ADR-026. **Resolver bodies** per ADR-036 are not
+closure-body expressions; they are arbitrary Rust function bodies
+implementing the substrate’s typed-carrier structural transform, and the
+iterative-resolution discipline per ADR-043 specifies the
+resolver-internal computational pattern that resolver bodies typically
+realize (FreeRank protocol, bounded-domain enumeration,
+convergence/exhaustion termination, impossibility-witness emission per
+ADR-039). ADR-046 records the discipline-scope boundary explicitly:
+closure bodies are restricted per this ADR; resolver bodies are
+unrestricted beyond the typed-carrier writer-style signature per
+ADR-036 + ADR-041. The two disciplines reside at different layers
+without contradiction — verb-body composition is structural inference at
+the typed-iso surface; resolver-body realization is the substrate’s
+structural-transform mechanism the catamorphism’s resolver-bound
+fold-rules dispatch to.
+
 ## ADR-036 — ResolverTuple substrate parameter: per-value content provision for resolver-bound substrate operations
 
 **Status**: Accepted.
@@ -6293,7 +6334,7 @@ declaration alone determines the comparison semantics — resolvers do not
 dispatch on observable type.
 
 **(3) `ConstraintRef::Bound.args_repr` canonical string-form encoding
-for `AxisProjectionObservable`.** The existing `args_repr: &'static str`
+for `AxisProjectionObservable`.** The existing args_repr: &'static str
 wire commitment is preserved. ADR-038 commits the normative
 canonical-form encoding rules for `AxisProjectionObservable` arguments:
 
@@ -6409,10 +6450,10 @@ must have application-invariant identity. Content-address per ADR-030’s
 `AXIS_ADDRESS` is the architectural commitment for application-invariant
 axis identification.
 
-**Rejected alternative 4**: Replace `args_repr: &'static str` with a
+**Rejected alternative 4**: Replace args_repr: &'static str with a
 structured Rust enum (`BoundArgValue` variants) for
 AxisProjectionObservable arguments. Rejected —
-`ConstraintRef::Bound.args_repr` is `&'static str` per the foundation’s
+`ConstraintRef::Bound.args_repr` is &'static str per the foundation’s
 existing wire commitment; the canonical-string-form is the wire
 commitment and matches the existing catalogued `BoundConstraint` kinds.
 Migrating to a structured enum is a substrate-shape change beyond
@@ -6867,12 +6908,10 @@ application must trust the catamorphism to thread the right bytes
 between the right stages — a runtime invariant the type system should
 enforce statically.
 
-A middle ground exists between byte-flat `&[u8]` and allocation-forcing
-\*Record\<H\>: newtype wrappers around byte slices that carry no runtime
-state beyond the slice itself, but distinguish ψ-stage outputs at the
-type level. pub struct SimplicialComplexBytes\<'a\>(pub &'a \[u8\]) is
-zero-cost at runtime (a `&[u8]` with a typed wrapper) and provides the
-type-system discrimination ADR-036’s byte-flat surface lacks.
+A middle ground exists between byte-flat
+`& and allocation-forcing *Record<H>: newtype wrappers around byte slices that carry no runtime state beyond the slice itself, but distinguish ψ-stage outputs at the type level. pub struct SimplicialComplexBytes<'a>(pub &'a [u8]) is zero-cost at runtime (a &[u8]`
+with a typed wrapper) and provides the type-system discrimination
+ADR-036’s byte-flat surface lacks.
 
 **Decision**: ADR-041 commits the typed-coordinate carrier mechanism for
 ψ-stage resolvers:
@@ -6986,7 +7025,7 @@ The `NerveResolver` input remains `&[u8]` because its source is the
 per-value byte sequence from the typed feature hierarchy — not a prior
 ψ-stage’s output. All other resolver inputs are the typed carrier for
 the corresponding prior ψ-stage’s output.
-`` Term::Betti’s fold-rule (per ADR-035, resolver-free) reads HomologyGroupsBytes<'_> directly from the catamorphism’s ψ_3 emission and extracts the BettiNumbers byte array; the resolver-free fold-rule shape adapts to the typed input without requiring a `BettiResolver ``
+`Term::Betti's fold-rule (per ADR-035, resolver-free) reads HomologyGroupsBytes<'_> directly from the catamorphism's ψ_3 emission and extracts the BettiNumbers byte array; the resolver-free fold-rule shape adapts to the typed input without requiring a BettiResolver`
 trait.
 
 **(3) The catamorphism threads typed carriers between ψ-stages.** The
@@ -7016,12 +7055,12 @@ time.
 
 **(4) Cross-stage composition is type-checked at resolver-impl compile
 time.** Application authors writing resolver impls receive typed inputs
-they cannot mistake: a `PostnikovResolver` impl receives
-SimplicialComplexBytes\<'\_\> (not ChainComplexBytes\<'\_\> and not
-`&[u8]`); its `resolve` body operates on the typed carrier. The Rust
-type system rejects mismatched composition at compile time — an attempt
-to pass `ChainComplexBytes` to `PostnikovResolver::resolve` is a type
-error, not a `ShapeViolation`.
+they cannot mistake: a
+`PostnikovResolver impl receives SimplicialComplexBytes<'> (not ChainComplexBytes<'> and not &[u8]`);
+its `resolve` body operates on the typed carrier. The Rust type system
+rejects mismatched composition at compile time — an attempt to pass
+`ChainComplexBytes` to `PostnikovResolver::resolve` is a type error, not
+a `ShapeViolation`.
 
 The architectural commitment is to typed carriers between ψ-stages; the
 byte-buffer output is preserved (zero allocation); the type system
@@ -7353,3 +7392,713 @@ amendment, accepting per-application accessor reimplementation as a
 known limitation. Rejected — the typed surface is a small additive
 commitment; deferring it forces per-application reimplementation of
 accessor logic foundation can provide once.
+
+## ADR-043 — Iterative-resolution discipline: resolver-internal bounded-search convergence/exhaustion with impossibility-witness emission
+
+**Status**: Accepted.
+
+**Context**: ADR-035 commits the canonical ψ-pipeline
+(`ψ_1 → ψ_7 → ψ_8 → ψ_9`) and the ψ-residuals discipline that forbids
+σ-residuals (`Term::FirstAdmit`, `Term::AxisInvocation`, byte-comparison
+`PrimitiveOp` s) in **verb bodies**. ADR-036 commits the eight resolver
+traits whose impls realize each resolver-bound ψ-stage’s typed-carrier
+transform. ADR-041 commits the typed-coordinate carriers
+(`SimplicialComplexBytes`, …​, `KInvariantsBytes`) that thread between
+ψ-stages. ADR-039 commits the verdict realization mapping
+(`Grounded<Output>` ⇔ `cert:InhabitanceCertificate`;
+`Err(PipelineFailure)` ⇔ `cert:InhabitanceImpossibilityCertificate`).
+ADR-040 commits `type:LexicographicLessEqBound` as the
+byte-sequence-comparison primitive in the closed `BoundShape` catalogue.
+
+What is unspecified across these ADRs is the load-bearing computation
+**inside** a resolver body when the typed-carrier transform requires
+bounded-search inhabitance enumeration. Several resolver-bound ψ-stages
+— most prominently `ψ_9 KInvariant` whose typed output is the
+homotopy-classification κ-label — must materialize the admitting value
+of a finite parametric domain against the constraint geometry’s
+admission relation. The resolver receives the prior ψ-stage’s typed
+carrier (containing the upstream geometry and unpinned-site locations),
+iterates candidate values from the domain-parametric finite ring per
+ADR-032, evaluates each candidate against the structural admission
+relation, and emits the admitting carrier on convergence or the
+impossibility witness on domain exhaustion. The wiki references this
+pattern obliquely (the `FreeRank` sealed type per ADR-016; `first_admit`
+per ADR-034 as a **closure-body** operator; the
+`proof:InhabitanceImpossibilityWitness` payload per ADR-039) but does
+not canonicalize the resolver-internal iteration discipline as an
+architectural commitment. Implementations have therefore re-derived the
+discipline informally — a fragility that risks divergent realizations
+and obscures the boundary between closure-body restrictions and
+resolver-body affordances.
+
+The discipline is structurally distinct from the closure-body
+`first_admit` operator. The closure-body `first_admit` is a **typed-iso
+surface** construct (ADR-026 G16 + ADR-034) that the catamorphism’s
+`Term::FirstAdmit` fold-rule evaluates per ADR-029, lowered by the SDK
+macro from the route declaration’s closure body, restricted to
+non-verb-body contexts per ADR-035’s ψ-residuals discipline. The
+iterative-resolution discipline is a **resolver-internal** mechanism —
+bounded iteration inside a resolver impl’s `resolve` method body — that
+the catamorphism’s resolver-bound ψ-Term fold-rules per ADR-036 dispatch
+to as a single opaque step from the typed-iso surface’s perspective. The
+two operate at different layers: closure-body `first_admit` is the
+application author’s typed-iso vocabulary; iterative-resolution is the
+substrate’s structural-transform realization.
+
+**Decision**: ADR-043 commits the iterative-resolution discipline as the
+resolver-internal computational pattern for resolver-bound ψ-stages
+whose typed-carrier transform requires bounded-search inhabitance
+enumeration. The discipline:
+
+**(1) FreeRank protocol.** The resolver consumes its typed-coordinate
+carrier per ADR-041; the carrier encodes the upstream ψ-stage’s
+structural geometry (the `SimplicialComplex` nerve at ψ_1’s emission;
+the `HomotopyGroups` `π_0` count at ψ_8’s emission; etc.) and the
+unpinned-site identifiers — the sites in the constraint geometry’s free
+dimension that lack pinning by the upstream stages. `FreeRank` is the
+count of unpinned sites in the resolver’s working state at any iteration
+step. Per ADR-016, `FreeRank` is one of the four UOR-domain sealed types
+in `uor-foundation::enforcement`; the resolver consumes it through the
+typed carrier’s structural metadata, not as a value-level argument.
+
+FreeRank decreases monotonically as the resolver pins sites by
+successful predicate evaluations. Convergence is `FreeRank = 0` — every
+site in the constraint geometry’s free dimension has been pinned, the
+typed carrier’s structural-transform output is fully materialized, and
+the resolver emits its typed-output bytes (per the resolver trait’s
+writer-style signature per ADR-036).
+
+**(2) Bounded-domain enumeration.** The resolver iterates candidate
+values over a domain-parametric finite ring per ADR-032. The domain is
+**any** `ConstrainedTypeShape` whose `CYCLE_SIZE: u64` per ADR-032 is
+bounded — a Witt-level shape (`W{n}::CYCLE_SIZE = 2^n`), a
+partition-product / partition-coproduct over Witt-level shapes, or an
+application-declared shape with a bounded CYCLE_SIZE. The resolver
+introspects the domain’s cardinality through the same
+`<DomainTy as ConstrainedTypeShape>::CYCLE_SIZE` introspection the
+closure-body `first_admit` lowering per ADR-032 uses, so the resolver
+and the closure-body operator consume the same shape-cardinality surface
+— at different layers, with structurally-identical introspection.
+
+At each iteration, the resolver assembles a candidate working state by
+composing the prior carrier’s pinned sites with the candidate value at
+the unpinned-site positions; evaluates the structural admission relation
+(per the constraint geometry’s `ConstraintRef::Bound` variant per
+ADR-040 — for byte-sequence-comparison admission relations,
+`type:LexicographicLessEqBound`); and continues if the relation
+evaluates false, terminates if the relation evaluates true (Convergence)
+or if the domain is exhausted (Exhaustion). The σ-projection through the
+canonical hash axis (`<A as Hasher>::initial().fold_bytes(…​)` per
+ADR-022 D5 + ADR-036) is computed inside the iteration when the
+admission relation consults the canonical hash axis; the byte-comparison
+against the constraint’s bound per ADR-040 is computed inside the
+iteration when the admission relation reads
+`type:LexicographicLessEqBound`. Both are resolver-body computations,
+not verb-body emissions.
+
+**(3) Termination — Convergence vs Exhaustion.** The resolver terminates
+iteration on one of two outcomes:
+
+- **Convergence**. The first candidate value for which the admission
+  relation evaluates true. The resolver pins the candidate to the
+  unpinned-site positions (`FreeRank` decreases to 0); the resolver
+  emits the admitting carrier’s bytes through its writer-style
+  `out: &mut [u8]` parameter per ADR-036; the return value is
+  `Ok(byte_count)` carrying the number of bytes written.
+
+- **Exhaustion**. The domain-parametric finite ring is enumerated to its
+  full cardinality without convergence. No candidate value admits; the
+  constraint geometry has empty Kan completion (per ADR-039’s
+  negative-verdict reading: the carrier of the `ConstrainedType` is
+  empty). The resolver returns `Err(ShapeViolation)` carrying the
+  canonical
+  `https://uor.foundation/proof/InhabitanceImpossibilityWitness` shape
+  IRI per ADR-039; the `ShapeViolation` propagates through `Term::Try`
+  per ADR-022 D3 G9, surfacing the catamorphism’s failure envelope as
+  `Err(PipelineFailure)` whose
+  `predicate:InhabitanceImpossibilityCertificate` typed surface per
+  ADR-042 carries the `proof:InhabitanceImpossibilityWitness` payload
+  with `proof:contradictionProof` as the canonical-form encoding of the
+  exhaustion trace.
+
+**(4) Host-boundary retry.** Convergence is the architectural success
+outcome; Exhaustion is the architectural unsatisfiability outcome. On
+Exhaustion, the catamorphism propagates `Err(PipelineFailure)` to the
+application’s `PrismModel::forward(input)` caller; the host boundary
+(the application’s caller-side outer loop) may vary the input
+**outside** the iterative-resolution domain — by mutating a parameter
+that produces a structurally-distinct `MiningTask`-equivalent input, for
+which the resolver’s iteration explores a different region of the
+domain-parametric finite ring — and re-invoke `forward(input)`. The
+retry is host-external: the application chooses whether and how to vary
+the input; the catamorphism is invoked afresh for each retry; each
+invocation runs the resolver’s iteration over the full domain in the new
+input’s context.
+
+The retry mechanism is **not** part of the catamorphism’s structural
+commitment. The catamorphism is one structural inference per invocation;
+it terminates with Convergence (`Ok(Grounded<Output>)`) or Exhaustion
+(`Err(PipelineFailure)`) per the resolver’s iteration outcome. Retry is
+the application’s host-boundary affordance — the architectural
+commitment ADR-001 calls "structural inference + application-side retry
+on unsatisfiability" — not a catamorphism-internal loop.
+
+**(5) Scope boundary with ψ-residuals discipline.** ADR-035’s
+ψ-residuals discipline applies to **verb bodies** — the closure-body
+expressions consumed by `verb!` and `prism_model!` route declarations,
+emitted as Term arena slices via SDK macro expansion per ADR-026.
+ADR-043’s iterative-resolution discipline applies to **resolver bodies**
+— the `impl <ψ-stage>Resolver<H> for <Impl>` blocks per ADR-036 whose
+`resolve` method bodies realize the typed-carrier structural transform.
+The two disciplines reside at different layers without contradiction:
+
+- **Verb body**. `Term::FirstAdmit`, `Term::AxisInvocation`,
+  `PrimitiveOp::Le`/`Lt`/`Ge`/`Gt`/`Concat` are forbidden per ADR-035.
+  The SDK macro’s ψ-residuals walk per ADR-035 rejects emissions at
+  proc-macro expansion time. The verb body composes only ψ-Term variants
+  (per ADR-035’s canonical `ψ_1 → ψ_7 → ψ_8 → ψ_9` branch and ADR-035’s
+  resolver-free ψ_4 Betti); σ-residual constructs are admissible in
+  non-verb-body contexts but rejected from typed-iso surface
+  declarations.
+
+- **Resolver body**. Bounded iteration over
+  `<DomainTy as ConstrainedTypeShape>::CYCLE_SIZE` per ADR-032,
+  σ-projection through the canonical hash axis per ADR-022 D5 + ADR-036,
+  byte-comparison against `ConstraintRef::Bound` per ADR-040, structural
+  admission-relation evaluation, FreeRank decrement,
+  impossibility-witness emission per ADR-039 — all are admissible inside
+  resolver bodies. The resolver body is the substrate’s mechanism for
+  realizing the typed-carrier transform; it is not a closure-body
+  expression.
+
+The boundary is structural, not stylistic: closure bodies are the
+application’s typed-iso vocabulary that SDK macros lower to Term arena
+slices for the catamorphism to fold; resolver bodies are the substrate’s
+mechanism for realizing the structural transform that the catamorphism’s
+resolver-bound fold-rules dispatch to. The disciplines apply at
+different layers; the ψ-residuals discipline does not constrain resolver
+bodies, and the iterative-resolution discipline does not constrain
+closure bodies.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**: ADR-043
+is **not** a substrate amendment in the TR-08 sense. It canonicalizes a
+discipline over existing substrate constructs (resolver traits per
+ADR-036; typed carriers per ADR-041; `ConstrainedTypeShape::CYCLE_SIZE`
+per ADR-032; `ConstraintRef::Bound` per ADR-040;
+`proof:InhabitanceImpossibilityWitness` per ADR-039; the
+canonical-hash-axis surface per ADR-022 D5 + ADR-036). Foundation
+declares no new types, no new traits, no new const values; the wire
+format is unchanged; the catamorphism’s evaluation contract is
+unchanged. The discipline is a re-statement of how existing substrate
+constructs compose inside resolver bodies, made explicit as an
+architectural commitment so implementations realize it consistently.
+
+**Consequences**: Resolver-bound ψ-stages whose typed-carrier transform
+requires bounded-search inhabitance enumeration realize the transform
+through the iterative-resolution discipline. The resolver iterates
+candidate values over a domain-parametric finite ring; convergence emits
+the admitting carrier; exhaustion emits the impossibility witness; the
+host boundary retries with varied input on unsatisfiability. The
+catamorphism is one structural inference per invocation, terminating on
+Convergence or Exhaustion; the application’s host-boundary retry is
+external to the catamorphism’s structural commitment.
+
+The discipline’s scope boundary with ψ-residuals is explicit: verb
+bodies are constrained per ADR-035; resolver bodies are unconstrained
+beyond the typed-carrier writer-style signature per ADR-036. The
+substrate’s structural-transform realization machinery is fully
+expressive at the resolver-body layer; the typed-iso surface layer
+remains closed to σ-residuals per ADR-035’s commitment to "structural
+inference, not enumeration."
+
+**Rejected alternative 1**: Surface the iterative-resolution discipline
+as a typed-iso surface construct (a closure-body
+`iterate_until_admission(domain, predicate)` operator paralleling
+`first_admit`). Rejected — the iterative-resolution discipline is the
+substrate’s structural-transform realization for resolver-bound
+ψ-stages, not an application-author typed-iso vocabulary. The
+closure-body `first_admit` per ADR-034 already covers application-level
+bounded-search needs; introducing a parallel closure-body operator that
+lowers to a different `Term` variant duplicates ADR-034’s machinery
+without architectural benefit. The resolver-body discipline is
+structurally distinct from the closure-body operator and operates at a
+different layer.
+
+**Rejected alternative 2**: Restrict resolver bodies to a
+foundation-vetted vocabulary of computational primitives (a closed
+catalog of admissible resolver-body operations). Rejected — resolver
+bodies are the substrate’s mechanism for realizing arbitrary
+typed-carrier transforms; the structural-transform vocabulary cannot be
+pre-enumerated because it spans every application’s typed feature
+hierarchy’s admission-relation form. Foundation’s substrate commits the
+typed-carrier **interface** (the resolver trait’s writer-style signature
+per ADR-036) and the **outcome contract** (Convergence ↔
+`Ok(byte_count)`; Exhaustion ↔ `Err(ShapeViolation)` carrying the
+impossibility-witness IRI); the resolver body’s **implementation** is
+the application’s responsibility, bounded only by the trait’s interface
+and outcome contract.
+
+**Rejected alternative 3**: Commit the iterative-resolution discipline
+as a foundation-provided default-impl on each resolver trait (a generic
+resolver-body template that applications customize via type parameters).
+Rejected — the structural-transform realization varies by typed feature
+hierarchy; a foundation-provided default-impl would have to be
+parametric on the application’s admission-relation form, the constraint
+geometry’s pinning protocol, the canonical-hash-axis selection, and the
+impossibility-witness emission path. The architectural commitment is to
+the discipline’s structural form, not to a generic implementation;
+foundation declares the discipline; applications realize it in their
+resolver impls per their typed feature hierarchy.
+
+**Rejected alternative 4**: Defer the discipline to the
+implementation-runtime override per ADR-026 G16’s three-way
+responsibility split. Rejected — ADR-026 G16’s override is for
+**strategy** (parallel coset traversal, cancellation policy, cost-budget
+enforcement) at the closure-body `first_admit` operator; the
+iterative-resolution discipline is a **structural** commitment about how
+resolver bodies realize the typed-carrier transform. The two are at
+different layers — the override is closure-body-strategy; the discipline
+is resolver-body-structure. Conflating them leaves the structural
+commitment unmoored.
+
+## ADR-044 — `PartitionProductFields` trait: split-const form for product-shape field metadata
+
+**Status**: Accepted.
+
+**Context**: ADR-033 commits `Term::ProjectField` for product-shape
+field-access projection (G20) and specifies the `partition_product!` SDK
+macro’s emission to include a pub const FIELDS: &'static \[(&'static
+str, u32, u32)\] const carrying named-field metadata as
+`(field_name, byte_offset, byte_length)` triples. The `prism_model!` and
+`verb!` macros consume the const at expansion time to resolve
+closure-body field-access expressions (`input.<name>` and
+`input.<index>`) per ADR-033’s lowering rules.
+
+Two practical concerns refine ADR-033’s emission shape:
+
+- **Const evaluation cost**. The macro’s name-lookup at expansion time
+  evaluates `FIELDS.iter().find(|(n, _, _)| n == &<name>)` to retrieve
+  the matching `(byte_offset, byte_length)`. Threading the field name
+  through the lookup adds string-comparison cost at proc-macro expansion
+  proportional to the number of fields; for product shapes with high
+  factor-counts, the cost compounds.
+
+- **Hand-written product shape ergonomics**. Some product shapes do not
+  fit the `partition_product!` macro’s bytewise-concatenation form.
+  Wire-format composites whose layout is dictated by an external
+  protocol (the application’s host-boundary wire format, not the macro’s
+  canonical layout) declare a hand-written `ConstrainedTypeShape` impl
+  with explicit byte-offset and byte-length per field, plus a
+  hand-written `IntoBindingValue` impl computing the layout from the
+  wire-format spec. The field-access surface for such hand-written
+  shapes wants to participate in the closure-body field-access lowering
+  (`input.<name>`) — but ADR-033’s emission shape locks the field
+  metadata to macro-emitted form only.
+
+Foundation 0.4.5 refines ADR-033’s emission shape into a
+foundation-declared trait whose `FIELDS` and `FIELD_NAMES` consts are
+**separate**:
+
+``` rust
+pub trait PartitionProductFields {
+    /// (byte_offset, byte_length) pairs for each field, in declaration order.
+    const FIELDS: &'static [(u32, u32)];
+
+    /// Field names parallel to FIELDS, in declaration order.
+    const FIELD_NAMES: &'static [&'static str];
+}
+```
+
+The split-const form addresses both concerns: name-lookup uses
+`FIELD_NAMES.iter().position(|n| n == &<name>)` (a single
+string-comparison pass) and indexes `FIELDS[idx]` for the offset/length
+(a single positional indexing); hand-written product shapes implement
+the trait directly with two parallel arrays that are easier to write and
+audit than a single array of triples.
+
+**Decision**: Foundation declares the `PartitionProductFields` trait
+with the split-const form above. The `partition_product!` macro per
+ADR-033 emits this trait impl alongside the standard
+`ConstrainedTypeShape` impl. Hand-written product shapes impl the trait
+directly; the `prism_model!` and `verb!` macros consume the trait at
+expansion time to resolve closure-body field-access.
+
+**Trait shape requirements**. `FIELDS.len() == FIELD_NAMES.len()`; the
+parallel arrays are indexed by position. The `partition_product!` macro
+emits the trait impl with this invariant by construction; hand-written
+impls are responsible for the invariant (a divergence would be a
+closure-body field-access lookup failure at proc-macro expansion time).
+The byte-offset and byte-length values are the same as ADR-033 commits
+per factor sequence:
+`byte_offset[i] = sum_{j<i} <FactorTy_j as IntoBindingValue>::MAX_BYTES`;
+`byte_length[i] = <FactorTy_i as IntoBindingValue>::MAX_BYTES`. For
+hand-written shapes whose factor sequence is dictated by an external
+wire-format spec rather than the macro’s canonical layout, the
+byte-offset / byte-length values follow the wire-format spec, not the
+macro’s per-factor sequence.
+
+**Proc-macro consumption**. The `prism_model!` and `verb!` macros'
+closure-body field-access expansion per ADR-033 reads
+`<ReceiverTy as PartitionProductFields>::FIELDS` and
+`<ReceiverTy as PartitionProductFields>::FIELD_NAMES` at expansion time.
+For `input.<name>` (named-field access), the macro emits:
+
+``` rust
+// Pseudocode for proc-macro expansion:
+let idx = <ReceiverTy as PartitionProductFields>::FIELD_NAMES
+    .iter()
+    .position(|n| n == &"<name>")?;
+let (byte_offset, byte_length) = <ReceiverTy as PartitionProductFields>::FIELDS[idx];
+emit Term::ProjectField { source_index, byte_offset, byte_length };
+```
+
+For `input.<index>` (positional-field access), the macro emits the
+`Term::ProjectField` variant directly from
+`<ReceiverTy as PartitionProductFields>::FIELDS[<index>]`. Either form
+lowers to the same `Term::ProjectField` per ADR-033; the trait shape is
+the metadata surface, not a new substrate construct.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**: ADR-044
+amends ADR-033’s emission shape for the `partition_product!` macro and
+declares the `PartitionProductFields` trait as a foundation-declared
+metadata surface. Foundation declares the trait; the macro’s emission
+shifts from one const-of-triples to two parallel consts on the trait.
+The wire format is unchanged (`` Term::ProjectField’s `byte_offset ``
+and `byte_length` fields are unaffected); the catamorphism’s
+`Term::ProjectField` fold-rule per ADR-029 is unchanged; the macro’s
+lowering rules per ADR-033 are unchanged. The
+substrate-amendment-via-foundation rule covers the new trait
+declaration; the wire-format version constant bumps per ADR-013 for the
+substrate amendment.
+
+**Consequences**: Product shapes whose layout fits the
+`partition_product!` macro’s canonical bytewise-concatenation form emit
+the `PartitionProductFields` trait impl automatically through the macro.
+Product shapes whose layout follows an external wire-format spec
+(composite shapes whose factor sequence is dictated by host-boundary
+protocols) implement the trait by hand alongside a hand-written
+`ConstrainedTypeShape` + `IntoBindingValue` impl. Both forms participate
+in closure-body field-access lowering per ADR-033 without distinction;
+the trait surface is uniform.
+
+The split-const form reduces proc-macro expansion cost for
+high-factor-count product shapes and improves ergonomics for
+hand-written wire-format composites. The ADR-033 typed-iso surface
+commitment is preserved end-to-end: applications declare product shapes;
+closure-body field-access expressions lower to `Term::ProjectField`; the
+catamorphism’s fold-rule evaluates the slice extraction.
+
+**Rejected alternative 1**: Keep ADR-033’s single-array-of-triples form.
+Rejected — the practical concerns above (proc-macro expansion cost;
+hand-written ergonomics) compound at higher factor-counts and complicate
+the foundation’s hand-written-composite usage. The split-const form is
+structurally equivalent at the typed-iso surface (closure-body
+field-access lowers to the same `Term::ProjectField`) while resolving
+both concerns.
+
+**Rejected alternative 2**: Make `FIELDS` a &'static \[u32\] carrying
+alternating offset/length values (a flat array indexed by
+`2 * field_index`). Rejected — the `(u32, u32)` tuple form is type-safe
+in Rust (the tuple’s two positions are distinguished by type-level
+position) where a flat-array form requires per-access `[i * 2]` /
+`[i * 2 + 1]` indexing that’s error-prone to write by hand. The tuple
+form is the canonical Rust idiom for paired metadata.
+
+**Rejected alternative 3**: Surface the metadata as a foundation-emitted
+struct PartitionProductFieldMetadata { name: &'static str, byte_offset:
+u32, byte_length: u32 } array. Rejected — equivalent to the rejected
+ADR-033 emission shape in expansion cost; the struct-array form trades
+tuple-position semantics for named-field semantics but the structural
+cost is the same. The split-const form decouples names from
+offsets/lengths, which is the architectural concern.
+
+**Rejected alternative 4**: Defer the trait declaration; expect
+hand-written product shapes to re-emit the const directly. Rejected —
+without a foundation-declared trait, the `prism_model!` and `verb!`
+macros cannot consume the metadata uniformly across macro-emitted and
+hand-written shapes. The trait declaration is the structural surface the
+macros consume; deferring it leaves hand-written shapes outside the
+closure-body field-access lowering.
+
+## ADR-045 — `Grounded::tag::<NewTag>()`: zero-cost re-tagging affordance for application-domain Tag binding
+
+**Status**: Accepted.
+
+**Context**: ADR-028 commits `Grounded<T, Tag>` as the catamorphism’s
+success-envelope sealed type carrying the route’s evaluation output
+value (`output_bytes()`) plus the typed-iso path attestation
+(`content_fingerprint()`, `unit_address()`, the `Triad<L>` projection
+per the canonical k-invariants branch). The `Tag` parameter is a phantom
+marker that distinguishes Groundeds across application-domain contexts:
+an application declaring multiple `PrismModel` impls — one per typed
+feature hierarchy — receives multiple `Grounded<Output, Tag>` types
+parameterized by the application’s domain-distinct Tag markers.
+
+At the catamorphism’s emission point
+(`` pipeline::run_route’s `Ok(grounded) `` arm), foundation produces a
+`Grounded<Output, DefaultTag>` whose Tag parameter is foundation’s
+default Tag witness. The application binds its own Tag marker through a
+re-tagging step: `grounded.tag::<MyAppTag>()` produces a
+`Grounded<Output, MyAppTag>` with the application’s marker bound. The
+re-tagging step is structurally a typed projection over the sealed value
+(no payload duplication, no allocation); the Tag parameter is a
+zero-sized `PhantomData<Tag>` field in `Grounded<T, Tag>`, so rebinding
+it is a no-op at runtime.
+
+The affordance is load-bearing for applications that surface
+domain-distinct `Grounded` types in their public API (e.g., the
+application’s typed witness wrapper
+`pub type MyWitness = Grounded<Output, MyAppTag>` consumed by downstream
+verifiers, RPC adapters, or test harnesses). Without the re-tagging
+affordance, applications would have to choose between (a) exposing
+foundation’s `DefaultTag`-parameterized `Grounded` directly (losing the
+application-domain marker’s type-system distinction), or (b) wrapping
+`Grounded` in an application-side newtype (adding indirection that
+doesn’t preserve the seal regime per ADR-011). Re-tagging preserves the
+seal regime — the rebinding is a sealed method on `Grounded`; external
+code cannot synthesize a `Grounded` with arbitrary Tag values — only
+re-tag an existing `Grounded` the application received from `forward()`.
+
+**Decision**: Foundation extends `Grounded<T, Tag>` with the
+`tag::<NewTag>()` consuming method:
+
+``` rust
+impl<T, Tag> Grounded<T, Tag> {
+    /// Re-tag this Grounded with NewTag.
+    ///
+    /// Consumes `self` and emits a `Grounded<T, NewTag>` with the
+    /// requested NewTag binding. Zero-cost: the Tag parameter is a
+    /// PhantomData<Tag> field; re-tagging is a structural rebinding
+    /// with no payload duplication and no allocation.
+    pub fn tag<NewTag>(self) -> Grounded<T, NewTag>
+    where
+        NewTag: Default,
+    {
+        // Foundation-internal: rebind PhantomData<Tag> to
+        // PhantomData<NewTag> while preserving the seal regime.
+        ...
+    }
+}
+```
+
+The method consumes `self` by value (the seal is preserved — the
+`Grounded` value is not duplicated; the original `Grounded<T, Tag>` is
+moved into the method and the returned `Grounded<T, NewTag>` is the same
+sealed value with rebound Tag). The `NewTag: Default` bound is the only
+constraint: the rebinding constructs the new `PhantomData<NewTag>` field
+by `Default::default()`-equivalent zero-initialization (for marker
+types, `PhantomData<NewTag>` is unit-valued regardless of `Default`).
+
+**Sealed method surface per ADR-011 + ADR-028**. The `tag::<NewTag>()`
+method is a sealed accessor on `Grounded` — declared by foundation,
+callable from any context that holds a `Grounded` value, but only
+constructible via the catamorphism’s emission path per ADR-011’s seal
+regime. Re-tagging does not introduce a new construction path; it is a
+typed projection over the existing sealed value. External code cannot
+construct a `Grounded` from scratch with an arbitrary Tag; only re-tag a
+`Grounded` the catamorphism emitted (or that a previous re-tagging
+produced from a catamorphism emission). The seal-coverage chain (TC-02;
+ADR-016) is preserved: every `Grounded` reachable in application code
+descends from a catamorphism emission, regardless of how many times its
+Tag parameter has been rebound.
+
+**Application-domain Tag binding**. Applications declare domain-distinct
+Tag markers as zero-sized struct types implementing `Default`:
+
+``` rust
+#[derive(Default, Debug, Clone, Copy)]
+pub struct MyAppTag;
+
+pub type MyWitness = Grounded<MyAppOutput, MyAppTag>;
+
+pub fn run_app(input: MyAppInput) -> Result<MyWitness, PipelineFailure> {
+    let grounded = <MyAppModel as PrismModel<...>>::forward(input)?;
+    Ok(grounded.tag::<MyAppTag>())
+}
+```
+
+The application’s public API surfaces `MyWitness` (with the
+application’s domain-distinct Tag marker); downstream consumers consume
+the application-domain Tag-parameterized type. The Tag marker is the
+application’s responsibility — foundation provides the rebinding
+mechanism, not the Tag declaration vocabulary.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**: ADR-045
+adds the `tag::<NewTag>()` consuming method to the existing
+`Grounded<T, Tag>` sealed type. Foundation declares the method; the wire
+format is unchanged (`Grounded` carries the same `T` output value and
+metadata fields per ADR-028; the Tag parameter is `PhantomData<Tag>`
+with no wire-format representation); the catamorphism’s emission
+contract is unchanged (the catamorphism emits
+`Grounded<Output, DefaultTag>`; the application rebinds afterward). The
+substrate-amendment-via-foundation rule covers the method addition; no
+new types, no new traits, no new wire-format fields.
+
+**Consequences**: Applications surface domain-distinct
+`Grounded<Output, MyAppTag>` types in their public API without
+sacrificing the foundation-sealed regime. The catamorphism emits
+foundation-default-Tag Groundeds; applications rebind to their
+domain-distinct Tag at the host-boundary; downstream consumers consume
+the application-domain-typed witness. The re-tagging step is zero-cost
+(Tag is `PhantomData`, rebinding is a no-op at runtime); the seal regime
+is preserved (re-tagging is a sealed method, not a construction path);
+the type-system distinction across application-domain Tags is sharp.
+
+The affordance composes with ADR-028’s accessor surface: a
+`Grounded<T, MyAppTag>` reached via `tag::<MyAppTag>()` exposes the same
+`output_bytes()`, `content_fingerprint()`, `unit_address()`, and
+`as_inhabitance_certificate()` accessors per ADR-028 + ADR-042. Tag
+rebinding does not affect the metadata accessors — only the type-system
+marker.
+
+**Rejected alternative 1**: Surface application-domain Tag binding
+through a separate foundation-declared trait `ApplicationTag` that
+applications impl and the catamorphism dispatches through. Rejected —
+adds a foundation-vetted trait surface for what is structurally a
+type-system rebinding, not a runtime dispatch. The PhantomData rebinding
+mechanism is the canonical Rust idiom for type-level marker propagation;
+introducing a runtime dispatch trait adds machinery without
+architectural benefit.
+
+**Rejected alternative 2**: Wrap `Grounded<T, DefaultTag>` in an
+application-side newtype
+(`pub struct MyWitness(Grounded<T, DefaultTag>)`). Rejected — the
+application-side newtype is outside foundation’s seal regime; consumers
+of `MyWitness` cannot read the foundation-sealed accessors
+(`output_bytes()`, `content_fingerprint()`, etc.) without explicit
+re-exposure on the newtype. The re-tagging affordance preserves the seal
+regime end-to-end without per-application newtype boilerplate.
+
+**Rejected alternative 3**: Make the Tag parameter mutable on
+`Grounded<T, Tag>` (e.g., a `&mut self` `set_tag` method). Rejected —
+the `&mut self` form retains the original `Grounded<T, Tag>` value with
+a rebound interior, but the Rust type system cannot rebind the
+type-level Tag parameter through a mutable reference (the rebinding
+requires moving the value to construct the new type-level binding). The
+consuming-method form (`self → Grounded<T, NewTag>`) is the only
+Rust-idiomatic shape for type-level rebinding.
+
+**Rejected alternative 4**: Expose multiple typed entry points
+(`forward_with_tag<Tag>(input) → Result<Grounded<Output, Tag>, PipelineFailure>`)
+parameterized by Tag at the model declaration site. Rejected — the
+`PrismModel` trait per ADR-020 has a fixed `forward(input)` signature
+whose return type is foundation’s default-Tag `Grounded`; parameterizing
+the Tag at the model declaration site would add a fifth substrate
+parameter to the `PrismModel` trait surface (alongside `H`, `B`, `A`,
+`R`), expanding the application-author surface for a concern (Tag
+binding) that does not affect the catamorphism’s evaluation.
+Post-catamorphism re-tagging is structurally cleaner than per-invocation
+Tag parameterization.
+
+## ADR-046 — Resolver-body discipline scope clarification (cross-reference to ADR-035 + ADR-043)
+
+**Status**: Accepted.
+
+**Context**: ADR-035 commits the ψ-residuals discipline that rejects
+σ-residuals from **verb bodies** (the closure-body expressions consumed
+by `verb!` and `prism_model!` route declarations). ADR-043 commits the
+iterative-resolution discipline as the resolver-internal computational
+pattern for resolver-bound ψ-stages. Implementations have observed that
+the boundary between closure-body restrictions and resolver-body
+affordances is sometimes read ambiguously — particularly around: whether
+resolver bodies may invoke the canonical hash axis (yes, per ADR-022
+D5 + ADR-036); whether resolver bodies may perform byte-comparison
+against `ConstraintRef::Bound` (yes, per ADR-040); whether resolver
+bodies may iterate over `<DomainTy as ConstrainedTypeShape>::CYCLE_SIZE`
+(yes, per ADR-043). The ADR-035 + ADR-043 split makes the discipline
+boundary structural, but a single explicit cross-reference helps
+implementations read the boundary correctly without re-derivation.
+
+**Decision**: ADR-046 records the discipline-scope boundary as a single
+explicit architectural commitment:
+
+**Closure bodies** (the expressions consumed by `verb!` and
+`prism_model!` route declarations, lowered to Term arena slices via SDK
+macro expansion per ADR-026):
+
+- **Restricted vocabulary**. The ψ-residuals discipline per ADR-035
+  rejects emissions of `Term::FirstAdmit` (per ADR-034),
+  `Term::AxisInvocation` (per ADR-029/030), and byte-comparison/concat
+  `PrimitiveOp` s (`Le`, `Lt`, `Ge`, `Gt`, `Concat`) from closure-body
+  expressions. The SDK macro’s ψ-residuals walk per ADR-035 rejects
+  offending emissions at proc-macro expansion time.
+
+- **Admissible vocabulary**. The closure-body grammar G1–G29 per ADR-022
+  D3 + ADR-026 + ADR-033 + ADR-034 + ADR-035 — the typed-iso surface
+  vocabulary the SDK macro recognizes — minus the σ-residual constructs.
+  Closure bodies compose ψ-Term variants (per ADR-035’s canonical
+  `ψ_1 → ψ_7 → ψ_8 → ψ_9` branch and the resolver-free ψ_4 Betti per
+  ADR-035), arithmetic and structural primitives per ADR-022 D3 G3,
+  field-access projections per ADR-033 G20, and named verbs per ADR-024.
+
+**Resolver bodies** (the `impl <ψ-stage>Resolver<H> for <Impl>` blocks
+per ADR-036 whose `resolve` method bodies realize the typed-carrier
+structural transform):
+
+- **Unrestricted vocabulary**. Resolver bodies are arbitrary Rust
+  function bodies bounded only by the resolver trait’s writer-style
+  signature per ADR-036
+  (`fn resolve(&self, input: <TypedCarrier>, out: &mut [u8]) → Result<usize, ShapeViolation>`)
+  and the typed-carrier interface per ADR-041 (`#[repr(transparent)]`
+  newtype over `&[u8]`). The body may perform any computation the
+  structural-transform realization requires.
+
+- **Admissible patterns**. Bounded iteration over
+  `<DomainTy as ConstrainedTypeShape>::CYCLE_SIZE` per ADR-032 + ADR-043
+  (the iterative-resolution discipline); σ-projection through the
+  canonical hash axis `<A as Hasher>::initial().fold_bytes(…​)` per
+  ADR-022 D5 + ADR-036; byte-comparison against `ConstraintRef::Bound`
+  per ADR-040 (including `type:LexicographicLessEqBound` for
+  byte-sequence comparison); structural admission-relation evaluation;
+  FreeRank decrement per ADR-043; impossibility-witness emission via
+  `Err(ShapeViolation)` carrying the
+  `https://uor.foundation/proof/InhabitanceImpossibilityWitness` shape
+  IRI per ADR-039; the `inhabitance::dispatch_through_table` helper per
+  ADR-042 for `predicate:InhabitanceDispatchTable` consultation.
+
+The boundary is **structural**, not stylistic. Closure bodies are the
+application’s typed-iso vocabulary the SDK macro lowers to Term arena
+slices for the catamorphism to fold; resolver bodies are the substrate’s
+mechanism for realizing the structural transform that the catamorphism’s
+resolver-bound fold-rules dispatch to. The two layers compose: the
+catamorphism evaluates a closure-body-emitted Term arena per ADR-029;
+resolver-bound Term variants per ADR-036 dispatch to resolver impls;
+resolver impls realize the typed-carrier transform per ADR-043.
+ψ-residuals are forbidden in the first layer; iterative-resolution is
+the canonical pattern in the second layer; both are correct, at
+different layers, without contradiction.
+
+**Substrate-amendment-via-foundation rule per ADR-013/TR-08**: ADR-046
+is **not** a substrate amendment. It records a cross-reference between
+ADR-035 and ADR-043, making the discipline-scope boundary an explicit
+architectural commitment instead of an implicit reading. Foundation
+declares no new types, no new traits, no new vocabulary; the wire format
+is unchanged.
+
+**Consequences**: Implementations read the discipline-scope boundary
+unambiguously: closure bodies are restricted per ADR-035; resolver
+bodies are unrestricted per ADR-046’s admissible-patterns list. The
+proc-macro’s ψ-residuals walk applies only to closure-body expressions;
+resolver impls are not subject to the ψ-residuals walk; the boundary is
+enforced structurally by the SDK macro recognizing closure-body
+expressions only, not resolver impls.
+
+The discipline-scope clarification preserves both prior commitments
+without weakening either. The typed-iso surface remains closed to
+σ-residuals per ADR-035’s "structural inference, not enumeration"
+commitment; the substrate’s structural-transform realization machinery
+remains fully expressive per ADR-043’s iterative-resolution discipline.
+
+**Rejected alternative 1**: Re-state the discipline boundary inside
+ADR-035 directly rather than as a separate ADR. Rejected — ADR-035 is
+the ψ-residuals commitment; ADR-043 is the iterative-resolution
+commitment; the boundary between them is a cross-cutting architectural
+reading, not a property of either ADR in isolation. A separate ADR
+records the boundary explicitly.
+
+**Rejected alternative 2**: Move the discipline-scope reading to chapter
+8 (Concepts) as documentation rather than an ADR. Rejected — the
+boundary is a load-bearing architectural commitment about how two ADRs
+compose, not a conceptual reading. Implementations relying on the
+boundary depend on its ADR-level commitment; documentation in chapter 8
+is non-normative.
