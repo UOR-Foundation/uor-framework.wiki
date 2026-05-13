@@ -6093,12 +6093,17 @@ pub trait HostBounds {
 ```
 
 Foundation’s `DefaultHostBounds` impl extends to carry the foundation’s
-prior fixed values as defaults across all 22 new associated constants.
-Applications selecting `DefaultHostBounds` see no observable change
-beyond type-parameter threading. Applications whose typed feature
-hierarchies need different ceilings declare their own `HostBounds` impl;
-foundation’s pipeline signatures parameterize on `B: HostBounds` and
-consume `<B as HostBounds>::CONST_NAME`.
+prior fixed values as defaults across the 22 newly-migrated associated
+constants (14 free-standing data-shape caps plus 8 ψ-stage resolver
+output ceilings), bringing the total `HostBounds` surface to 26
+associated constants when combined with the 4 pre-existing constants per
+ADR-018 (`FINGERPRINT_MIN_BYTES`, `FINGERPRINT_MAX_BYTES`,
+`TRACE_MAX_EVENTS`, `WITT_LEVEL_MAX_BITS`). Applications selecting
+`DefaultHostBounds` see no observable change beyond type-parameter
+threading. Applications whose typed feature hierarchies need different
+ceilings declare their own `HostBounds` impl; foundation’s pipeline
+signatures parameterize on `B: HostBounds` and consume
+`<B as HostBounds>::CONST_NAME`.
 
 The migration shapes the variant data structures parametrically.
 `ConstraintRef::Conjunction.conjuncts` becomes
