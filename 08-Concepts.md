@@ -541,14 +541,20 @@ hash axis is consumed by resolvers; admission is structural, not
 search-based. ADR-036 commits the fourth substrate parameter
 `R: ResolverTuple` (defaulting to `NullResolverTuple`) carrying
 application-provided resolver instances for the eight resolver-bound
-ψ-Term variants. Foundation’s `pipeline::run_route` extends to the
-four-substrate-parameter shape with the ResolverTuple threaded as a
-value reference alongside the three type-level parameters (HostTypes,
-HostBounds, AxisTuple-with-Hasher-bound); the eight resolver traits
-share a uniform writer-style byte-buffer surface
+ψ-Term variants. ADR-048 adds a fifth substrate parameter
+`C: TypedCommitment` (defaulting to `EmptyCommitment`) carrying the
+application’s typed-bandwidth admission commitment consulted
+post-resolver on the κ-label. Foundation’s `pipeline::run_route` reaches
+its current five-substrate-parameter shape `<H, B, A, R, C>` (per
+ADR-030 + ADR-036 + ADR-048) with the ResolverTuple threaded as a value
+reference alongside the three type-level parameters (HostTypes,
+HostBounds, AxisTuple-with-Hasher-bound) and the TypedCommitment
+threaded as a value reference after the resolver tuple; the eight
+resolver traits share a uniform writer-style byte-buffer surface
 (`fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`);
 the catamorphism dispatches each resolver-bound ψ-Term fold-rule through
-the marker-trait accessor on `R`. The compiled binary is the canonical
+the marker-trait accessor on `R` and consults `C::evaluate(kappa_label)`
+after ψ_9 emits the κ-label. The compiled binary is the canonical
 circuit; the data representation is minimal (input bytes + κ-label); the
 client is conceptually larger than the data it operates on; a complete
 model fuses into a single reference.

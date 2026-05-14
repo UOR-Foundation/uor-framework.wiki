@@ -3154,27 +3154,30 @@ structural fold, with per-variant fold-rules specified normatively. The
 fold’s result is the Output shape’s bytes, populated into the Grounded’s
 value payload (per ADR-028).
 
-The catamorphism’s evaluation environment threads four substrate
-parameters per ADR-022 D5 + ADR-030 + ADR-036: `H: HostTypes`
+The catamorphism’s evaluation environment threads five substrate
+parameters per ADR-022 D5 + ADR-030 + ADR-036 + ADR-048: `H: HostTypes`
 (host-platform witness type), `B: HostBounds` (host-platform capacity
 bounds), `A: AxisTuple + Hasher` (substitution-axis tuple with the
 canonical hash axis bound), `R: ResolverTuple` (resolver tuple
-defaulting to `NullResolverTuple`). Per-variant fold-rules consult the
-substrate parameters as their semantics require — combinatorial Term
-variants thread the type parameters through their fold-rules without
-value-level state; the eight resolver-bound ψ-Term variants per ADR-035
-consult `R` at evaluation time per ADR-036’s resolver-tuple mechanism;
-the resolver-free ψ-Term variant (Betti) extracts directly from its
-operand’s byte serialization. The fold-rule pattern is uniform across
-all twenty-one variants — same recursive evaluation, same TermValue
-carrier, same shape-violation propagation through `Term::Try` per
-ADR-022 D3 G9. The verb body’s ψ-residuals discipline per ADR-035
-forbids `Term::FirstAdmit` and `Term::AxisInvocation` emissions in
-verb-body terms (along with byte-comparison and byte-concat PrimitiveOp
-emissions); these constructs remain in the substrate’s Term vocabulary
-for non-verb-body contexts (conformance-corpus generators,
-foundation-internal trace replay) but are rejected at proc-macro
-expansion when emitted from verb bodies.
+defaulting to `NullResolverTuple`), and `C: TypedCommitment`
+(typed-bandwidth admission commitment defaulting to `EmptyCommitment`
+per ADR-048). Per-variant fold-rules consult the substrate parameters as
+their semantics require — combinatorial Term variants thread the type
+parameters through their fold-rules without value-level state; the eight
+resolver-bound ψ-Term variants per ADR-035 consult `R` at evaluation
+time per ADR-036’s resolver-tuple mechanism; the resolver-free ψ-Term
+variant (Betti) extracts directly from its operand’s byte serialization;
+after ψ_9 emits the κ-label, `C::evaluate(kappa_label)` is consulted per
+ADR-048 for the post-resolver typed-bandwidth admission decision. The
+fold-rule pattern is uniform across all twenty-one variants — same
+recursive evaluation, same TermValue carrier, same shape-violation
+propagation through `Term::Try` per ADR-022 D3 G9. The verb body’s
+ψ-residuals discipline per ADR-035 forbids `Term::FirstAdmit` and
+`Term::AxisInvocation` emissions in verb-body terms (along with
+byte-comparison and byte-concat PrimitiveOp emissions); these constructs
+remain in the substrate’s Term vocabulary for non-verb-body contexts
+(conformance-corpus generators, foundation-internal trace replay) but
+are rejected at proc-macro expansion when emitted from verb bodies.
 
 The per-variant rules:
 
@@ -3390,23 +3393,26 @@ The fold’s result type is the Output shape’s bytes — the catamorphism’s
 terminal value. Foundation populates the bytes into the Grounded’s value
 payload (per ADR-028) before returning.
 
-**Catamorphism parameterization in (H, B, A, R)**: The fold-rules are
-parametric in the four substrate parameters per ADR-022 D5 + ADR-030 +
-ADR-036. `` PrimitiveOp’s algebraic rules are determined by `H ``
-(HostTypes' value semantics); the Witt-level transitions (`Lift`,
-`Project`) are bounded by `B::WITT_LEVEL_MAX_BITS`; binding-table
-lookups consult the bindings populated through `IntoBindingValue` impls
-(whose serialization is the application’s canonical hash axis via
-ADR-023’s content-addressing); resolver-bound ψ-Term fold-rules per
-ADR-035 consult
-`` R’s per-category accessors at evaluation time. The catamorphism’s identity as the unique morphism from `Term ``
-to the carrier is preserved within each fixed `(H, B, A, R)` selection;
-different selections produce different output values from the same Term
-tree because the carrier itself differs (the H-indexed family of
-catamorphisms from ADR-019’s **Consequences**). The architectural
-commitment is that within any fixed `(H, B, A, R)`, the catamorphism is
-unique and deterministic — the structural-determinism property the
-framework’s "structural inference" claim depends on.
+**Catamorphism parameterization in (H, B, A, R, C)**: The fold-rules are
+parametric in the five substrate parameters per ADR-022 D5 + ADR-030 +
+ADR-036 + ADR-048.
+`` PrimitiveOp’s algebraic rules are determined by `H `` (HostTypes'
+value semantics); the Witt-level transitions (`Lift`, `Project`) are
+bounded by `B::WITT_LEVEL_MAX_BITS`; binding-table lookups consult the
+bindings populated through `IntoBindingValue` impls (whose serialization
+is the application’s canonical hash axis via ADR-023’s
+content-addressing); resolver-bound ψ-Term fold-rules per ADR-035
+consult
+`` R’s per-category accessors at evaluation time; the post-resolver typed-bandwidth admission per ADR-048 consults `C::evaluate(kappa_label) ``
+after ψ_9 emits the κ-label. The catamorphism’s identity as the
+**unique** morphism from `Term` to the carrier is preserved within each
+fixed `(H, B, A, R, C)` selection; different selections produce
+different output values from the same Term tree because the carrier
+itself differs (the H-indexed family of catamorphisms from ADR-019’s
+**Consequences**). The architectural commitment is that within any fixed
+`(H, B, A, R, C)`, the catamorphism is unique and deterministic — the
+structural-determinism property the framework’s "structural inference"
+claim depends on.
 
 **Substitution-axis-realized verbs** (substrate context, not verb-body
 context per ADR-035): The
@@ -8452,14 +8458,15 @@ site.
 Foundation declares the `TypedCommitment` trait, the three built-in
 impls (`EmptyCommitment`, `SingletonCommitment<P>`,
 `AndCommitment<A, B>`), and the fifth-parameter extension to
-`PrismModel`. Foundation’s `pipeline::run_route` extends to the
-five-type-parameter signature; the catamorphism’s ψ_9 dispatch extends
-with the post-resolver `C::evaluate` consultation. The wire format
-extends per ADR-013’s rule: the trace per ADR-008’s `Trace Wire Format`
-§ gains a CommitmentEvaluated { predicate_iris: &'static \[&'static
-str\], result: bool } event variant carrying the predicates evaluated
-and the conjunction result. Wire-format version constant bumps per
-ADR-013/TR-08.
+`PrismModel`. Foundation’s `pipeline::run_route` extends from its prior
+five-type-parameter signature (`<H, B, A, M, R>` per ADR-036) to a
+six-type-parameter signature (`<H, B, A, M, R, C>`); the catamorphism’s
+ψ_9 dispatch extends with the post-resolver `C::evaluate` consultation.
+The wire format extends per ADR-013’s rule: the trace per ADR-008’s
+`Trace Wire Format` § gains a CommitmentEvaluated { predicate_iris:
+&'static \[&'static str\], result: bool } event variant carrying the
+predicates evaluated and the conjunction result. Wire-format version
+constant bumps per ADR-013/TR-08.
 
 **Consequences**. The catamorphism’s success-envelope `Grounded<Output>`
 is the application’s **complete** admission verdict, not a partial one
@@ -8674,9 +8681,11 @@ composition).
 
 **Wire-format extension for the trace**. The `Trace` per ADR-008’s
 `Trace Wire Format` § gains a `CommitmentEvaluated` event variant.
-Variant discriminant byte: `0x08` (next after the existing five variants
-per ADR-008’s catalog; `TRACE_REPLAY_FORMAT_VERSION` bumps to reflect
-the variant addition). Payload:
+Variant discriminant byte: foundation-assigned (next free value after
+the existing five variants per ADR-008’s catalog — `DatumAdmitted`,
+`CompileUnitConstructed`, `Validated`, `PipelineRun`,
+`CertificateEmitted`); `TRACE_REPLAY_FORMAT_VERSION` bumps to reflect
+the variant addition. Payload:
 
 ``` rust
 // uor_foundation::bridge::trace (variant addition)

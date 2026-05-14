@@ -149,6 +149,24 @@ Each priority quality is specified as a measurable scenario. A conforming Prism 
 
 *Response measure*: For every `(grounded, trace)` pair produced by `pipeline::run` with `Hasher` `H`, applying `certify_from_trace(trace, H_instance).certificate()` produces the same byte sequence as `grounded.certificate()`. This holds for all valid inputs the architecture admits; there is no input class for which equality fails.
 
+==== QS-06 Zero-cost typed-bandwidth admission composition
+
+*Quality*: P6 — Zero-cost typed-bandwidth admission (ADR-048 + ADR-047 U6).
+
+*Source*: Constraint TC-01 (zero-cost monomorphization) + ADR-048 (`TypedCommitment` substrate surface) + ADR-047 (Hardening Principle U6 bandwidth-additivity).
+
+*Scenario*: An application author declares a `PrismModel<H, B, A, R, C>` with `C` carrying a K-fold typed-bandwidth conjunction `AndCommitment<AndCommitment<... AndCommitment<TargetCommitment, SingletonCommitment<P_1>>, ...>, SingletonCommitment<P_K>>` over UOR observable predicates per ADR-049. Each `P_i` is a foundation-declared `ObservablePredicate` impl (`Stratum<P>`, `WalshHadamardParity`, `UltrametricCloseTo<P>`, or `AffineParity`) with PRF acceptance probability 1/2 per the Hardening Principle's U1 axiom.
+
+*Stimulus*: The author invokes `forward(input)` on a stream of inputs; for each invocation, the catamorphism's resolver-bound ψ_9 emits the κ-label, then `C::evaluate(kappa_label)` is consulted per ADR-048's post-resolver dispatch.
+
+*Response A — runtime cost*: For each `forward(input)` invocation that produces a `Grounded<Output>` (success arm), the per-invocation runtime cost of `C::evaluate` is *zero* beyond the K inlined predicate evaluations — no allocation, no dynamic dispatch, no indirect call. The `AndCommitment<A, B>` chain monomorphizes to a sequence of K inlined `ObservablePredicate::evaluate` calls the compiler unrolls.
+
+*Response measure A — runtime*: At any K ∈ [0, 32], the per-`forward` invocation wall-clock overhead of evaluating `C` is bounded above by `K · t_eval` where `t_eval` is the per-predicate evaluation cost (each predicate is `O(digest_byte_length)` — a single pass over the digest bytes for the observable's structural-property read). No per-invocation heap allocation occurs; the `forward` body's stack frame is `O(1)` in K (the type-level chain unrolls; the runtime call sequence is depth-K inlined calls). A conformance harness measuring per-`forward` allocation counts MUST report `0` allocations attributable to `C`.
+
+*Response B — empirical bandwidth scaling*: Across an empirical sweep of `K ∈ [0, MAX_K]` at the application's selected admission probability α, the expected number of `forward(input)` invocations to find a κ-label satisfying `C::evaluate = true` MUST match `α^-1 · 2^K · (1 ± ε)` per ADR-047's U6 bandwidth-additivity axiom (where ε is bounded by sampling variance at the test's sample size).
+
+*Response measure B — empirical bandwidth*: At N=100 invocations per K across K ∈ [0, 8], the observed ratio of empirical-mean-trial-count to `α^-1 · 2^K` MUST sit within ±30% (≈ 4σ at the per-K standard error of `2^(K+log2(α^-1))/√N`). Sample-size scaling per the Hardening Principle's U6 reaches `± 10%` at N=10⁴. The architectural commitment is `equality at scale`, not a worst-case upper bound; degradation beyond ±30% signals a structural attack on the σ-projection (TR-16 — the canonical hash axis fails Hardening Principle conformance).
+
 === Secondary Quality Properties
 
 The secondary qualities (S1 through S5) are noted here without scenario elaboration. They are normative — an implementation that does not exhibit them does not conform — but their measurable expressions follow from the architecture's structure rather than from independent scenarios.
