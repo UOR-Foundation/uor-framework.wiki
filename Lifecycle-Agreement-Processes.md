@@ -2,6 +2,9 @@
 
 This chapter specifies Prism’s instance of the Agreement processes from ISO/IEC/IEEE 15288:2023 Clause 6.1. The two processes in this group concern the agreement under which a system is acquired or supplied between an acquirer and a supplier.
 
+> [!NOTE]
+> **Normative source**: [ISO/IEC/IEEE 15288:2023](https://www.iso.org/standard/81702.html), *Systems and software engineering — System life cycle processes*, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview (Foreword, Introduction, Clauses 1–3) at the ISO Online Browsing Platform: [iso.org/obp](https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en). The standard’s Clause 6 organises the lifecycle process catalogue into four groups (Agreement, Organizational Project-Enabling, Technical Management, Technical); this chapter covers Clause 6.1.
+
 Agreement processes do not have an instance in Prism’s architecture. Prism is a library distribution: the three crates `uor-foundation`, `prism`, and `prism-verify` are published to a registry, the Rust toolchain compiles application authors' source against them, and authors distribute the resulting executables to users by mechanisms Prism is silent on (ADR-004). No acquirer-supplier relationship is specified at any boundary of the system, nor required for the system to function. The two sections below record this explicitly per process, documenting the absence of an agreement instance.
 
 ## Acquisition

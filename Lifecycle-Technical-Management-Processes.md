@@ -2,6 +2,9 @@
 
 This chapter specifies Prism’s instance of the Technical Management processes from ISO/IEC/IEEE 15288:2023 Clause 6.3. The eight processes in this group concern how a project plans, controls, and assures the production of a system: project planning and assessment, decisions, risks, configuration, information, measurement, and quality assurance.
 
+> [!NOTE]
+> **Normative source**: [ISO/IEC/IEEE 15288:2023](https://www.iso.org/standard/81702.html), *Systems and software engineering — System life cycle processes*, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview at [iso.org/obp](https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en). This chapter covers Clause 6.3 of the standard.
+
 The processes in this group fall in two categories with respect to Prism: those whose subject is the producing organization’s project management (not specified by the wiki) and those whose subject is the system’s own architectural records (specified by the wiki, and named here with their architectural artifact). This chapter records both kinds explicitly.
 
 ## Project planning

@@ -6,6 +6,11 @@ The six processes in this group concern the organizational management
 of one or more projects: lifecycle modeling, infrastructure, portfolios,
 human resources, quality, and knowledge.
 
+[NOTE]
+====
+*Normative source*: link:https://www.iso.org/standard/81702.html[ISO/IEC/IEEE 15288:2023], _Systems and software engineering — System life cycle processes_, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview at link:https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en[iso.org/obp]. This chapter covers Clause 6.2 of the standard.
+====
+
 Most of these processes apply to organizations that produce systems,
 not to systems themselves. Prism's specification -- what Prism is --
 admits an organizational instance for processes whose subject is the

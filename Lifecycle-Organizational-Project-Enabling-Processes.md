@@ -2,6 +2,9 @@
 
 This chapter specifies Prism’s instance of the Organizational Project-Enabling processes from ISO/IEC/IEEE 15288:2023 Clause 6.2. The six processes in this group concern the organizational management of one or more projects: lifecycle modeling, infrastructure, portfolios, human resources, quality, and knowledge.
 
+> [!NOTE]
+> **Normative source**: [ISO/IEC/IEEE 15288:2023](https://www.iso.org/standard/81702.html), *Systems and software engineering — System life cycle processes*, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview at [iso.org/obp](https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en). This chapter covers Clause 6.2 of the standard.
+
 Most of these processes apply to organizations that produce systems, not to systems themselves. Prism’s specification — what Prism is — admits an organizational instance for processes whose subject is the system’s architectural framework or its knowledge artifacts; it does not admit an organizational instance for processes whose subject is the producing organization itself. This chapter records both kinds explicitly.
 
 ## Life cycle model management

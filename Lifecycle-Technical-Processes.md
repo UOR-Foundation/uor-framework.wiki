@@ -2,6 +2,9 @@
 
 This chapter specifies Prism’s instance of the Technical processes from ISO/IEC/IEEE 15288:2023 Clause 6.4. The fourteen processes in this group concern the engineering of the system itself: requirements, architecture, design, analysis, implementation, integration, verification, transition, validation, operation, maintenance, and disposal.
 
+> [!NOTE]
+> **Normative source**: [ISO/IEC/IEEE 15288:2023](https://www.iso.org/standard/81702.html), *Systems and software engineering — System life cycle processes*, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview at [iso.org/obp](https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en). This chapter covers Clause 6.4 of the standard.
+
 The Technical processes are where the wiki carries the densest architectural content: sections 1-12 of the arc42 specification and the conceptual model are the engineering record for Prism. This chapter cross-references those artifacts per process.
 
 ## Business or mission analysis

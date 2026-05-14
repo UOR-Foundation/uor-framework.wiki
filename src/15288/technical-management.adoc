@@ -6,6 +6,11 @@ in this group concern how a project plans, controls, and assures the
 production of a system: project planning and assessment, decisions,
 risks, configuration, information, measurement, and quality assurance.
 
+[NOTE]
+====
+*Normative source*: link:https://www.iso.org/standard/81702.html[ISO/IEC/IEEE 15288:2023], _Systems and software engineering — System life cycle processes_, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview at link:https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en[iso.org/obp]. This chapter covers Clause 6.3 of the standard.
+====
+
 The processes in this group fall in two categories with respect to
 Prism: those whose subject is the producing organization's project
 management (not specified by the wiki) and those whose subject is

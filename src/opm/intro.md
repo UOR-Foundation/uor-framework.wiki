@@ -2,7 +2,15 @@
 
 This chapter expresses Prism's conceptual model in Object-Process Methodology (OPM) per the normative source:
 
-> **ISO/PAS 19450:2015**, *Automation systems and integration — Object-Process Methodology*, First edition, 2015-12-15. Advanced to **ISO 19450:2024** (Second edition).
+> **[ISO/PAS 19450:2015](https://www.iso.org/standard/62274.html)** — *Automation systems and integration — Object-Process Methodology*, First edition, 2015-12-15 (ICS 25.040.40, 35.240.50). Advanced to **[ISO 19450:2024](https://www.iso.org/standard/83454.html)** (Second edition, 2024-04). Published by the International Organization for Standardization. The 2015 edition (Public Available Specification, ISO/PAS) is the source the wiki's pinned OPL EBNF transcription at [`tools/iso-19450-opl.ebnf`](https://github.com/UOR-Foundation/UOR-Framework.wiki/blob/master/tools/iso-19450-opl.ebnf) targets; the 2024 edition advances the same content to a full ISO standard with the same Annex A formal-syntax structure.
+
+Supplementary sources corroborating this chapter's OPM transcription:
+
+* **Dori, D. (2002).** "From Object-Process Diagrams to a Natural Object-Process Language." In: A.B. Pidduck et al. (Eds.): *CAiSE 2002*, LNCS 2348, pp. 221–238. Springer-Verlag. Establishes the canonical OPL production rules in their original R-numbered form (R1–R20+); predates the ISO standard.
+* **Dori, D. (2016).** *Model-Based Systems Engineering with OPM and SysML*. Springer New York. ISBN 978-1-4939-3294-8. Chapter 11 ("Object-Process Language: The Text") aligns with Annex A of the standard.
+* **ISO 19450:2015 free preview** (Foreword, Introduction, Clauses 1–3) — confirms term vocabulary and the bimodal-equivalence principle V7 enforces. Available at [iso.org's preview viewer](https://www.iso.org/obp/ui/#iso:std:iso:pas:19450:ed-1:v1:en).
+
+Per the standard's Foreword, compliance may involve the use of a patent concerning OPM as a modelling system (Clauses 6–14). The patent holder, Prof. Dov Dori (Technion — Israel Institute of Technology), has assured ISO of willingness to license under reasonable and non-discriminatory terms.
 
 OPM specifies a bimodal representation: each conceptual statement appears as both an **Object-Process Diagram (OPD)** — the visual rendering — and an **Object-Process Language (OPL)** sentence — the textual rendering. The two modes are semantically equivalent per the standard's bimodality principle; V6 (OPL syntax conformance) and V7 (OPD–OPL coherence) validators enforce equivalence on every OPD-OPL pair in this chapter.
 

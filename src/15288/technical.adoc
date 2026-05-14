@@ -7,6 +7,11 @@ architecture, design, analysis, implementation, integration,
 verification, transition, validation, operation, maintenance, and
 disposal.
 
+[NOTE]
+====
+*Normative source*: link:https://www.iso.org/standard/81702.html[ISO/IEC/IEEE 15288:2023], _Systems and software engineering — System life cycle processes_, Third edition (2023-05). Published jointly by ISO, IEC, and IEEE; supersedes ISO/IEC/IEEE 15288:2015. ICS 35.080. Free preview at link:https://www.iso.org/obp/ui/#iso:std:iso-iec-ieee:15288:ed-3:v1:en[iso.org/obp]. This chapter covers Clause 6.4 of the standard.
+====
+
 The Technical processes are where the wiki carries the densest
 architectural content: sections 1-12 of the arc42 specification and
 the conceptual model are the engineering record for Prism. This
