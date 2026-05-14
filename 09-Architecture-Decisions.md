@@ -1156,9 +1156,11 @@ per ADR-035: `Nerve`, `ChainComplex`, `HomologyGroups`, `Betti`,
 `HomotopyGroups`, `KInvariants`); the value-level slice is the arena
 form `pipeline::run` traverses. The bound that any `Route` MUST satisfy
 is **closure under foundation vocabulary**, expressed at the type level
-by the `FoundationClosed` trait
-`prism declares. The trait carries one method, fn arena_slice() → &'static , that returns the route's term-tree slice (the value-level state the macro emits alongside the impl); pipeline::run_route`
-reads `<M::Route as FoundationClosed>::arena_slice()` to populate the
+by the `FoundationClosed` trait prism declares. The trait carries one
+method, fn arena_slice() -\> &'static \[Term\], that returns the route’s
+term-tree slice (the value-level state the macro emits alongside the
+impl); pipeline::run_route reads
+`<M::Route as FoundationClosed>::arena_slice()` to populate the
 `` CompileUnit’s `root_term ``. The route-emitting macro emits an impl
 of `FoundationClosed` for the witness it generates if and only if every
 node in the witnessed tree is a foundation-vocabulary item; a witness
@@ -1180,14 +1182,15 @@ optic.
 **Route’s level**: `Route` is exposed as an associated **type**, not a
 value-level constant. The associated-type form admits a trait-bound
 enforcement of closure under foundation vocabulary (the marker trait the
-route-emitting macro produces), which
-`pipeline::run's contract requires at the application's compile time. A value-level alternative (e.g., const ROUTE: &'static ) is feasible but would require a separate const fn`
-validator or build script to enforce closure, since Rust’s const-context
-evaluation does not admit trait-bound checks on values. The "type
-carries the proof, value carries the data" split — the type-level
-witness proves closure; the value-level arena carries the term tree — is
-the canonical Rust idiom for compile-time-checked structured data and is
-what this trait adopts.
+route-emitting macro produces), which pipeline::run's contract requires
+at the application’s compile time. A value-level alternative (e.g.,
+const ROUTE: &'static \[Term\]) is feasible but would require a separate
+const fn validator or build script to enforce closure, since Rust’s
+const-context evaluation does not admit trait-bound checks on values.
+The "type carries the proof, value carries the data" split — the
+type-level witness proves closure; the value-level arena carries the
+term tree — is the canonical Rust idiom for compile-time-checked
+structured data and is what this trait adopts.
 
 The framing exposed at the developer’s reading surface is **Real-Time
 Inference**: input features come in, types route them to output labels,
@@ -1519,20 +1522,22 @@ impl TermArena {
 }
 ```
 
-The
-`prism_model! macro emits a const ROUTE_TERMS_FOR_<MODEL>: &'static [Term] = & containing the term tree, and the route witness's FoundationClosed::arena_slice()`
-(D6 below) returns it. The catamorphism
-(`pipeline::run_route, D5 below) consumes &'static via arena_slice()`.
-The `TermArena<CAP>::from_slice` const constructor remains available for
-callers that explicitly want the `TermArena` form (e.g., test harnesses
-that need the arena’s `as_slice()` accessor or its capacity tracking);
-the macro’s own emission uses the bare slice to avoid threading the
-arena’s `CAP` const-generic through the `FoundationClosed` trait
-surface. On stable Rust without
-`generic_const_exprs, the slice form is the architectural equivalent of the &'static TermArena<CAP> form: both expose the term tree as a static, fully-const`
-value the catamorphism reads at the application’s compile time. The
-existing `&mut self` `push` API on `TermArena` is preserved for runtime
-constructions; `from_slice` is purely additive.
+The prism_model! macro emits a const ROUTE_TERMS_FOR\_\<MODEL\>:
+&'static \[Term\] = &\[Term::…, …\] containing the term tree, and the
+route witness’s FoundationClosed::arena_slice() (D6 below) returns it.
+The catamorphism (pipeline::run_route, D5 below) consumes &'static
+\[Term\] via arena_slice(). The `TermArena<CAP>::from_slice` const
+constructor remains available for callers that explicitly want the
+`TermArena` form (e.g., test harnesses that need the arena’s
+`as_slice()` accessor or its capacity tracking); the macro’s own
+emission uses the bare slice to avoid threading the arena’s `CAP`
+const-generic through the `FoundationClosed` trait surface. On stable
+Rust without generic_const_exprs, the slice form is the architectural
+equivalent of the &'static TermArena\<CAP\> form: both expose the term
+tree as a static, fully-const value the catamorphism reads at the
+application’s compile time. The existing `&mut self` `push` API on
+`TermArena` is preserved for runtime constructions; `from_slice` is
+purely additive.
 
 **D3 — Route declaration syntax**: The `prism_model!` macro accepts a
 closure-bodied `route` function inside the model’s declaration:
@@ -1842,12 +1847,12 @@ where
 The `prism_model!`-emitted `forward` body calls
 `prism::pipeline::run_route::<H, B, A, Self, R>(input, &resolvers)` per
 ADR-036. `run_route` constructs the `Validated<CompileUnit, FinalPhase>`
-from the model’s
-`Route (whose &'static arena slice is read via <M::Route as FoundationClosed>::arena_slice()`,
-per D6) plus the input value (serialized to a transient `BindingEntry`
-via the `IntoBindingValue` trait, per ADR-023), threads the `resolvers`
-value reference through the catamorphism’s evaluation environment, and
-invokes `pipeline::run` against it. The signature takes no `axes` value
+from the model’s Route (whose &'static \[Term\] arena slice is read via
+\<M::Route as FoundationClosed\>::arena_slice(), per D6) plus the input
+value (serialized to a transient `BindingEntry` via the
+`IntoBindingValue` trait, per ADR-023), threads the `resolvers` value
+reference through the catamorphism’s evaluation environment, and invokes
+`pipeline::run` against it. The signature takes no `axes` value
 parameter — axis methods are type-associated and invoked through
 `<A as Hasher>::initial()` per D4’s `A: AxisTuple + Hasher` bound; only
 the resolver tuple flows as a value reference. The lower-level
@@ -1962,16 +1967,18 @@ internals, breaking the substrate-vs-SDK boundary. Foundation’s
 `pipeline::run_route` higher-level entry point keeps the macro’s emitted
 code at the architectural layer the wiki commits to.
 
-**Rejected alternative (D2)**: Have
-`FoundationClosed expose the term tree as &'static TermArena<CAP> (associated constant or method) rather than as &'static . Rejected because Rust's trait-level const generics on the form needed to make CAP`
-a per-impl quantity require `generic_const_exprs` (unstable); fixing
-`CAP` at the trait level would force every route in a workspace to share
-a capacity ceiling. The slice form admits per-route term-count variation
-without trait-level const generics and exposes the static, fully-`const`
-term tree the catamorphism consumes. The slice form is the canonical
-surface; the `TermArena::from_slice` constructor remains available for
-callers that explicitly want the arena form (test harnesses needing the
-arena’s `as_slice()` accessor or capacity tracking).
+**Rejected alternative (D2)**: Have FoundationClosed expose the term
+tree as &'static TermArena\<CAP\> (associated constant or method) rather
+than as &'static \[Term\]. Rejected because Rust’s trait-level const
+generics on the form needed to make CAP a per-impl quantity require
+`generic_const_exprs` (unstable); fixing `CAP` at the trait level would
+force every route in a workspace to share a capacity ceiling. The slice
+form admits per-route term-count variation without trait-level const
+generics and exposes the static, fully-`const` term tree the
+catamorphism consumes. The slice form is the canonical surface; the
+`TermArena::from_slice` constructor remains available for callers that
+explicitly want the arena form (test harnesses needing the arena’s
+`as_slice()` accessor or capacity tracking).
 
 ## ADR-023 — `M::Input` value flow into the `CompileUnit` binding table
 
@@ -1985,14 +1992,13 @@ the input." The Route part is realized by reading
 part is unspecified: an `M::Input` value of arbitrary
 `ConstrainedTypeShape` cannot flow into the `CompileUnit` binding table
 (`foundation::enforcement::BindingsTable`) without a serialization
-mechanism, because the
-`BindingEntry::bytes field has type &'static — content-addressed static bytes — and an M::Input`
-value supplied at runtime is not static. The
-`Term::Variable { name_index: 0 }` references the macro emits for the
-route’s `input` parameter therefore have no runtime resolution
-mechanism. ADR-022 was silent on this; the absence is an architectural
-gap that blocks correct catamorphism execution for any non-empty
-`Input`.
+mechanism, because the BindingEntry::bytes field has type &'static
+\[u8\] — content-addressed static bytes — and an M::Input value supplied
+at runtime is not static. The `Term::Variable { name_index: 0 }`
+references the macro emits for the route’s `input` parameter therefore
+have no runtime resolution mechanism. ADR-022 was silent on this; the
+absence is an architectural gap that blocks correct catamorphism
+execution for any non-empty `Input`.
 
 **Decision**: Foundation declares a trait, `IntoBindingValue`, that any
 `ConstrainedTypeShape` used as a `PrismModel::Input` MUST implement. The
@@ -6361,10 +6367,10 @@ individuals); `type:LessEqBound` is for integer-valued observables
 declaration alone determines the comparison semantics — resolvers do not
 dispatch on observable type.
 
-\*\*(3) `ConstraintRef::Bound.args_repr` canonical string-form encoding
-for
-`AxisProjectionObservable.** The existing args_repr: &'static str wire commitment is preserved. ADR-038 commits the normative canonical-form encoding rules for AxisProjectionObservable`
-arguments:
+**(3) `ConstraintRef::Bound.args_repr` canonical string-form encoding
+for AxisProjectionObservable.** The existing args_repr: &'static str
+wire commitment is preserved. ADR-038 commits the normative
+canonical-form encoding rules for AxisProjectionObservable arguments:
 
     args_repr := axis_address=<hex>;kernel=<symbolic>;sites=<site-list>[;target=<target-spec>]
 
@@ -6481,8 +6487,10 @@ axis identification.
 **Rejected alternative 4**: Replace args_repr: &'static str with a
 structured Rust enum (`BoundArgValue` variants) for
 AxisProjectionObservable arguments. Rejected —
-`ConstraintRef::Bound.args_repr is &'static str per the foundation's existing wire commitment; the canonical-string-form is the wire commitment and matches the existing catalogued BoundConstraint`
-kinds. Migrating to a structured enum is a substrate-shape change beyond
+ConstraintRef::Bound.args_repr is &'static str per the foundation’s
+existing wire commitment; the canonical-string-form is the wire
+commitment and matches the existing catalogued BoundConstraint kinds.
+Migrating to a structured enum is a substrate-shape change beyond
 ADR-038’s scope and breaks the existing kinds' wire form.
 
 **Rejected alternative 5**: Place `AxisProjectionObservable` as a
@@ -7826,13 +7834,13 @@ structurally equivalent at the typed-iso surface (closure-body
 field-access lowers to the same `Term::ProjectField`) while resolving
 both concerns.
 
-**Rejected alternative 2**: Make
-`FIELDS a &'static carrying alternating offset/length values (a flat array indexed by 2 * field_index`).
-Rejected — the `(u32, u32)` tuple form is type-safe in Rust (the tuple’s
-two positions are distinguished by type-level position) where a
-flat-array form requires per-access `[i * 2]` / `[i * 2 + 1]` indexing
-that’s error-prone to write by hand. The tuple form is the canonical
-Rust idiom for paired metadata.
+**Rejected alternative 2**: Make FIELDS a &'static \[u32\] carrying
+alternating offset/length values (a flat array indexed by 2 \*
+field_index). Rejected — the `(u32, u32)` tuple form is type-safe in
+Rust (the tuple’s two positions are distinguished by type-level
+position) where a flat-array form requires per-access `[i * 2]` /
+`[i * 2 + 1]` indexing that’s error-prone to write by hand. The tuple
+form is the canonical Rust idiom for paired metadata.
 
 **Rejected alternative 3**: Surface the metadata as a foundation-emitted
 struct PartitionProductFieldMetadata { name: &'static str, byte_offset:
@@ -8508,7 +8516,193 @@ over the input’s typed feature hierarchy. The `ConstraintRef` set
 declares the **input**'s constraint geometry per ADR-024 + ADR-040; the
 output’s predicate composition lives at a structurally distinct layer.
 
-## ADR-049 — UOR observable surface + cryptanalysis battery as substrate primitives
+**Reference implementation surface for foundation**. The architectural
+commitments above determine the foundation crate’s module shape
+end-to-end. Foundation places the trait + built-in impls in a new
+`uor_foundation::commitment` module re-exported from the crate root. The
+reference shape:
+
+``` rust
+// uor_foundation::commitment
+
+use core::marker::PhantomData;
+use crate::pipeline::__sdk_seal::Sealed;
+
+/// Substrate's zero-cost typed-bandwidth admission surface (ADR-048).
+/// Every impl is monomorphized per concrete C at every call site; no
+/// `Vec`, no `dyn`, no allocation, no runtime-unknown loop bounds.
+pub trait TypedCommitment: Sealed + Copy {
+    fn bandwidth_bits(&self) -> f64;
+    fn accept_prob(&self) -> f64;
+    fn evaluate(&self, kappa_label: &[u8]) -> bool;
+    fn predicate_count(&self) -> usize;
+
+    #[inline]
+    fn and<Other: TypedCommitment>(self, other: Other) -> AndCommitment<Self, Other> {
+        AndCommitment { a: self, b: other }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EmptyCommitment;
+
+impl Sealed for EmptyCommitment {}
+impl TypedCommitment for EmptyCommitment {
+    #[inline] fn bandwidth_bits(&self) -> f64 { 0.0 }
+    #[inline] fn accept_prob(&self) -> f64 { 1.0 }
+    #[inline] fn evaluate(&self, _kl: &[u8]) -> bool { true }
+    #[inline] fn predicate_count(&self) -> usize { 0 }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SingletonCommitment<P: crate::observable::ObservablePredicate> {
+    pub predicate: P,
+}
+
+impl<P: crate::observable::ObservablePredicate> Sealed for SingletonCommitment<P> {}
+impl<P: crate::observable::ObservablePredicate> TypedCommitment for SingletonCommitment<P> {
+    #[inline] fn bandwidth_bits(&self) -> f64 { -self.predicate.accept_prob().log2() }
+    #[inline] fn accept_prob(&self) -> f64 { self.predicate.accept_prob() }
+    #[inline] fn evaluate(&self, kl: &[u8]) -> bool { self.predicate.evaluate(kl) }
+    #[inline] fn predicate_count(&self) -> usize { 1 }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct AndCommitment<A: TypedCommitment, B: TypedCommitment> {
+    pub a: A,
+    pub b: B,
+}
+
+impl<A: TypedCommitment, B: TypedCommitment> Sealed for AndCommitment<A, B> {}
+impl<A: TypedCommitment, B: TypedCommitment> TypedCommitment for AndCommitment<A, B> {
+    #[inline] fn bandwidth_bits(&self) -> f64 { self.a.bandwidth_bits() + self.b.bandwidth_bits() }
+    #[inline] fn accept_prob(&self) -> f64 { self.a.accept_prob() * self.b.accept_prob() }
+    #[inline] fn evaluate(&self, kl: &[u8]) -> bool { self.a.evaluate(kl) && self.b.evaluate(kl) }
+    #[inline] fn predicate_count(&self) -> usize { self.a.predicate_count() + self.b.predicate_count() }
+}
+```
+
+The `PrismModel` trait extension in `uor_foundation::pipeline`:
+
+``` rust
+// uor_foundation::pipeline (extension)
+
+pub trait PrismModel<
+    H: HostTypes,
+    B: HostBounds,
+    A: AxisTuple + Hasher,
+    R: ResolverTuple = NullResolverTuple,
+    C: crate::commitment::TypedCommitment = crate::commitment::EmptyCommitment,
+>: __sdk_seal::Sealed
+{
+    type Input;
+    type Output;
+    type Route: FoundationClosed;
+
+    fn forward(input: Self::Input) -> Result<Grounded<Self::Output>, PipelineFailure>;
+}
+
+/// Foundation's catamorphism entry point per ADR-022 D5 + ADR-036.
+/// Extended to accept the 5th substrate parameter; the commitment is
+/// threaded as a value reference alongside the resolver tuple.
+pub fn run_route<H, B, A, M, R, C>(
+    input: M::Input,
+    resolvers: &R,
+    commitment: &C,
+) -> Result<Grounded<M::Output>, PipelineFailure>
+where
+    H: HostTypes,
+    B: HostBounds,
+    A: AxisTuple + Hasher,
+    M: PrismModel<H, B, A, R, C>,
+    R: ResolverTuple,
+    C: crate::commitment::TypedCommitment,
+{
+    // ... existing ψ-pipeline evaluation (unchanged through ψ_1..ψ_9
+    // resolver-bound fold-rules) ...
+    let kappa_label = /* ψ_9 KInvariantResolver emission, per ADR-035 + ADR-041 */;
+
+    // Post-resolver TypedCommitment consultation per ADR-048:
+    if !commitment.evaluate(&kappa_label) {
+        // Emit CommitmentEvaluated trace event with result = false,
+        // then return PipelineFailure carrying the typed-commitment
+        // ShapeViolation per ADR-039.
+        return Err(/* PipelineFailure::commitment_violation(...) */);
+    }
+
+    // Emit CommitmentEvaluated trace event with result = true.
+    // Build Grounded<Output> per ADR-028; seal and return.
+    Ok(/* Grounded::new(kappa_label, ...) */)
+}
+```
+
+The `prism_model!` macro per ADR-022 D3 extends its model-declaration
+parser to accept the optional fifth `C: TypedCommitment` clause:
+
+``` rust
+// uor_foundation_sdk macro grammar (extension)
+
+prism_model! {
+    pub struct MyModel;
+    pub struct MyRoute;
+    impl PrismModel<
+        DefaultHostTypes,
+        MyHostBounds,
+        (HashAxis<MyHasher>,),
+        MyResolverTuple<MyHasher>,
+        MyCommitment,                  // <-- 5th position, optional
+    > for MyModel {
+        type Input = MyInput;
+        type Output = MyOutput;
+        type Route = MyRoute;
+        fn route(input: Self::Input) -> Self::Output {
+            k_invariants(homotopy_groups(postnikov_tower(nerve(input))))
+        }
+    }
+}
+```
+
+Model declarations that omit the 5th position default to
+`EmptyCommitment` (the macro emits the `<…​>` parameter list with the
+default applied). The macro’s emitted `forward` body calls
+`pipeline::run_route::<H, B, A, Self, R, C>(input, &resolvers, &commitment)`
+per ADR-022 D5 with the commitment threaded through; how the value-level
+`commitment` instance is constructed is the application’s choice
+(typically a const-fn returning the desired
+`AndCommitment<TargetCommitment, PayloadCommitment<K>>`-shaped
+composition).
+
+**Wire-format extension for the trace**. The `Trace` per ADR-008’s
+`Trace Wire Format` § gains a `CommitmentEvaluated` event variant.
+Variant discriminant byte: `0x08` (next after the existing five variants
+per ADR-008’s catalog; `TRACE_REPLAY_FORMAT_VERSION` bumps to reflect
+the variant addition). Payload:
+
+``` rust
+// uor_foundation::bridge::trace (variant addition)
+
+pub enum TraceEvent {
+    DatumAdmitted(...),
+    CompileUnitConstructed(...),
+    Validated(...),
+    PipelineRun(...),
+    CertificateEmitted(...),
+    /// ADR-048: emitted after the post-resolver TypedCommitment
+    /// consultation. The `result` field indicates whether
+    /// `C::evaluate(kappa_label)` returned true; the `predicate_iris`
+    /// list enumerates the `observable:Observable` IRIs the commitment
+    /// evaluated, in the AndCommitment-derived left-associative order.
+    CommitmentEvaluated {
+        predicate_iris: &'static [&'static str],
+        result: bool,
+    },
+}
+```
+
+Verifier check per ADR-008’s wire-format discipline: confirm each
+`predicate_iri` is in the foundation’s known `observable:Observable`
+catalog per ADR-038 + ADR-049’s amendment; confirm the `result` byte is
+`0` or `1`.
 
 **Status**: Accepted.
 
@@ -8685,6 +8879,234 @@ Principle’s U1–U6 per ADR-047) are auditable through the
 substrate-provided battery, and the typed observable surface makes the
 manifold’s structural readings first-class types applications consume
 without ad-hoc helpers.
+
+**Reference implementation surface for foundation**. Foundation places
+the typed observables and the `ObservablePredicate` trait in a new
+`uor_foundation::observable::predicate` module re-exported from the
+crate root; the cryptanalysis battery lives in a new
+`uor_foundation::axis` module. The reference shape:
+
+``` rust
+// uor_foundation::observable::predicate
+
+use crate::pipeline::__sdk_seal::Sealed;
+
+/// Substrate-level typed-observable predicate (ADR-049). Implementors
+/// are foundation-declared typed observables that read a structural
+/// property of a digest and evaluate a single-bit predicate against
+/// the read value. Sealed; no external impls beyond foundation's
+/// emission lane.
+pub trait ObservablePredicate: Sealed + Copy {
+    /// PRF acceptance probability under the Hardening Principle's U1
+    /// (ADR-047). Used by `SingletonCommitment<P>` per ADR-048 for
+    /// bandwidth and accept_prob propagation.
+    fn accept_prob(&self) -> f64;
+
+    /// Read the structural property from `digest` and return the
+    /// predicate's boolean satisfaction.
+    fn evaluate(&self, digest: &[u8]) -> bool;
+
+    /// Foundation-vetted Observable IRI per ADR-038's closed catalog.
+    fn observable_iri(&self) -> &'static str;
+}
+
+/// p-adic stratum observable per `observable:StratumObservable`.
+/// `value(d) = ν_p(d)` — the p-adic valuation of `d` viewed as a
+/// big-endian integer. Predicate: `value(d) == k`.
+#[derive(Debug, Clone, Copy)]
+pub struct Stratum<const P: u32> {
+    pub k: u32,
+}
+
+impl<const P: u32> Sealed for Stratum<P> {}
+impl<const P: u32> ObservablePredicate for Stratum<P> {
+    fn accept_prob(&self) -> f64 {
+        // P(ν_p(d) = k) = (p-1) / p^(k+1)
+        let p = P as f64;
+        (p - 1.0) / p.powi(self.k as i32 + 1)
+    }
+
+    fn evaluate(&self, digest: &[u8]) -> bool {
+        // ν_p over the big-endian integer view of `digest`.
+        p_adic_valuation_be(digest, P) == self.k
+    }
+
+    fn observable_iri(&self) -> &'static str {
+        match P {
+            2  => "https://uor.foundation/observable/Stratum/2",
+            3  => "https://uor.foundation/observable/Stratum/3",
+            5  => "https://uor.foundation/observable/Stratum/5",
+            7  => "https://uor.foundation/observable/Stratum/7",
+            _  => "https://uor.foundation/observable/Stratum/other",
+        }
+    }
+}
+
+/// Walsh–Hadamard parity observable per the new `observable:SpectralObservable`
+/// subclass (ADR-049). `value(d, ω) = popcount(d & ω) mod 2`.
+/// Predicate: `value(d) == expected`.
+#[derive(Debug, Clone, Copy)]
+pub struct WalshHadamardParity {
+    pub frequency: &'static [u8],
+    pub expected: bool,
+}
+
+impl Sealed for WalshHadamardParity {}
+impl ObservablePredicate for WalshHadamardParity {
+    fn accept_prob(&self) -> f64 { 0.5 }
+
+    fn evaluate(&self, digest: &[u8]) -> bool {
+        let mut popcount: u32 = 0;
+        let n = digest.len().min(self.frequency.len());
+        for i in 0..n {
+            popcount += (digest[i] & self.frequency[i]).count_ones();
+        }
+        ((popcount & 1) == 1) == self.expected
+    }
+
+    fn observable_iri(&self) -> &'static str {
+        "https://uor.foundation/observable/WalshHadamardParity"
+    }
+}
+
+/// p-adic ultrametric-distance observable per `observable:MetricObservable`.
+/// `value(d, r) = ν_p(d XOR r)`. Predicate: `value(d) >= k`.
+#[derive(Debug, Clone, Copy)]
+pub struct UltrametricCloseTo<const P: u32> {
+    pub reference: &'static [u8],
+    pub k: u32,
+}
+
+impl<const P: u32> Sealed for UltrametricCloseTo<P> {}
+impl<const P: u32> ObservablePredicate for UltrametricCloseTo<P> {
+    fn accept_prob(&self) -> f64 {
+        // P(ν_p(d XOR r) >= k) = p^-k
+        (P as f64).powi(-(self.k as i32))
+    }
+
+    fn evaluate(&self, digest: &[u8]) -> bool {
+        let mut xored = [0u8; 32];
+        let n = digest.len().min(self.reference.len()).min(32);
+        for i in 0..n { xored[i] = digest[i] ^ self.reference[i]; }
+        p_adic_valuation_be(&xored[..n], P) >= self.k
+    }
+
+    fn observable_iri(&self) -> &'static str {
+        "https://uor.foundation/observable/UltrametricCloseTo"
+    }
+}
+
+/// Single-bit affine observable per `observable:StratumObservable`.
+/// `value(d, bit) = (d[bit/8] >> (bit%8)) & 1`. Predicate: `value(d) == expected`.
+#[derive(Debug, Clone, Copy)]
+pub struct AffineParity {
+    pub bit_index: u32,
+    pub expected: bool,
+}
+
+impl Sealed for AffineParity {}
+impl ObservablePredicate for AffineParity {
+    fn accept_prob(&self) -> f64 { 0.5 }
+
+    fn evaluate(&self, digest: &[u8]) -> bool {
+        let byte = self.bit_index / 8;
+        let bit  = self.bit_index % 8;
+        if (byte as usize) >= digest.len() { return false; }
+        let v = (digest[byte as usize] >> bit) & 1 == 1;
+        v == self.expected
+    }
+
+    fn observable_iri(&self) -> &'static str {
+        "https://uor.foundation/observable/AffineParity"
+    }
+}
+
+/// p-adic valuation of a big-endian byte sequence. Returns the lowest
+/// `k` such that the integer `d` is not divisible by `p^(k+1)`, or
+/// `d.len()*8` (effectively "infinity") if `d` is all zeros and `p == 2`.
+/// For p > 2, returns the largest k such that p^k divides the integer.
+#[inline]
+fn p_adic_valuation_be(d: &[u8], p: u32) -> u32 {
+    // Foundation-internal helper; full implementation reads `d` as a
+    // big-endian integer and computes ν_p. For p == 2 this is the
+    // index of the lowest set bit; for p > 2 this is the count of
+    // factors of p in the integer representation.
+    ...
+}
+```
+
+The cryptanalysis battery:
+
+``` rust
+// uor_foundation::axis
+
+/// Structured report emitted by the cryptanalysis battery per ADR-049.
+/// Each test reports observed statistic, critical threshold at α = 0.001,
+/// and pass/fail verdict. All eight structural + two predicate-calibration
+/// tests are independent; the battery's overall pass requires every test
+/// to pass at its declared α.
+#[derive(Debug, Clone)]
+pub struct CryptanalysisReport {
+    pub samples: usize,
+    pub alpha: f64,                          // significance level (e.g., 0.001)
+    pub structural: StructuralReport,        // §A–§H
+    pub predicate_calibration: CalibrationReport, // §I–§J
+    pub pass: bool,                          // conjunction of all tests
+}
+
+#[derive(Debug, Clone)]
+pub struct StructuralReport {
+    pub triadic_uniformity: TestResult,             // §A
+    pub ultrametric_avalanche: TestResult,          // §B
+    pub walsh_hadamard_spectrum: TestResult,        // §C — 32 frequencies
+    pub stratum_autocorrelation: TestResult,        // §D — lags 1..10
+    pub k_derivation_autocorrelation: TestResult,   // §E
+    pub padic_stratification: [TestResult; 3],      // §F — p ∈ {3, 5, 7}
+    pub joint_admission_independence: TestResult,   // §G
+    pub differential_cryptanalysis: [TestResult; 6],// §H — Δ Hamming weights
+}
+
+#[derive(Debug, Clone)]
+pub struct CalibrationReport {
+    pub u1_marginal: alloc::vec::Vec<TestResult>,   // §I — per ObservablePredicate variant
+    pub u2_joint_independence: alloc::vec::Vec<TestResult>, // §J — disjoint-support pairs + non-disjoint NEG CTRL
+}
+
+#[derive(Debug, Clone)]
+pub struct TestResult {
+    pub name: &'static str,
+    pub observed: f64,         // observed statistic
+    pub critical: f64,         // critical value at the declared α
+    pub df: u32,               // degrees of freedom (0 for z-tests)
+    pub pass: bool,            // observed < critical
+}
+
+/// Run the UOR Cryptanalysis Battery against `H` at `samples` samples.
+/// Foundation's CI runs at `samples = 10^7`; downstream applications
+/// may run at smaller `samples` for development feedback but the
+/// canonical conformance witness for ADR-047's U1–U6 is `samples ≥ 10^7`.
+/// The battery is deterministic in `samples` (it uses a fixed input
+/// stream — sequential 80-byte headers / 108-byte mining-task-shaped
+/// payloads varying a 4-byte counter field).
+pub fn cryptanalyze<H: crate::enforcement::Hasher>(samples: usize) -> CryptanalysisReport {
+    // Run §A–§H structural tests and §I–§J predicate-calibration tests.
+    // Each test computes its statistic from the sample stream and
+    // compares against the critical value at α = 0.001 (foundation's
+    // chosen significance level for the battery).
+    ...
+}
+```
+
+**Statistical thresholds**. The battery’s α = 0.001 thresholds derive
+from chi-squared critical values at the test’s degrees of freedom: §A
+stratum χ²(df=16) crit ≈ 39.25; §A spectrum χ²(df=1) crit ≈ 10.83; §B
+avalanche χ²(df=16) crit ≈ 39.25; §C aggregate χ²(df=32) crit ≈ 62.5;
+§D/§E autocorrelation max \|z\| crit ≈ 3.29; §F p-adic χ² crit ≈
+34.5/27.9/26.1 at df=13/9/8 for p=3/5/7; §G admission-independence
+χ²(df=1) crit ≈ 10.83; §H differential χ²(df=16) crit ≈ 39.25; §I/§J
+predicate calibration χ²(df=1) crit ≈ 10.83 per variant/pair. The
+thresholds are foundation-vetted with the canonical sample size
+`samples = 10^7` calibrated against the expected sampling variance.
 
 **Rejected alternative 1**: Leave the typed observable surface to
 applications (no foundation declarations). Rejected — every application
