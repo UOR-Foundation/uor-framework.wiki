@@ -1,0 +1,16 @@
+**OPD kind**: In-zoom of the principal data path's process surface (per ISO 19450 §6.5.4 — process in-zoom). Refines the SD-level `requires Host Bytes → yields Grounded Output + Trace` procedural surface into the four-stage pipeline: Grounding, Compile Unit Construction, Validation, and Pipeline Run.
+
+**Architectural commitment**: This OPD declares Prism's four-stage principal data path per ADR-010 (pipeline staging) + ADR-015 (catamorphism's evaluation environment). Each stage's `requires` / `yields` surface is named, with `invokes` links chaining the stages into a single bidirectional dependency: Grounding invokes Compile Unit Construction; Compile Unit Construction invokes Validation; Validation invokes Pipeline Run. Each stage may yield an `Impossibility Witness` (the negative-verdict path per ADR-039 + ADR-042) instead of progressing to the next stage; the impossibility witness is the conceptual model's realization of `Err(PipelineFailure)`.
+
+**Cost-model commitments upheld**:
+- **C1 (operational cost = declared bandwidth at equality)** is upheld at the Pipeline Run stage, which `requires Validated Compile Unit` and `yields Grounded Output` plus `Trace`. The κ-label emission inside the Pipeline Run stage carries the typed-bandwidth commitment evaluated per ADR-048 (the `CommitmentEvaluated` trace event records the K-predicate conjunction's result inside the Trace yielded here).
+- **C2 (zero runtime movement)** is upheld by the linearity of the invocation chain — each `invokes` link is a single stage transition with no fan-out, no rollback, no intermediate persistence. The catamorphism's per-variant fold-rules (per ADR-029) run inside Pipeline Run; there are no inter-stage allocations.
+- **C3 (structural inference)** is upheld by the *Impossibility Witness* emission path — admission failures surface as structural witnesses (`proof:InhabitanceImpossibilityWitness` per ADR-039), not as retry signals; the host-boundary retry loop is external to this OPD (it operates at the SD level, varying `Host Bytes` between invocations of this entire pipeline).
+- **C4 (axis qualification)** is upheld through the Validation stage's structural check — the validation phase per ADR-022 D4 confirms the Term arena is closure-conformant before Pipeline Run consumes it; the σ-projection axis selection per ADR-030 is consulted inside Pipeline Run's resolver-bound ψ-stages per ADR-035 + ADR-036.
+
+**ISO 19450 vocabulary used**:
+- `invokes` relation (§7.3.5): the chained-process link — each stage triggers the next stage's invocation. The chain `Grounding → Compile Unit Construction → Validation → Pipeline Run` is the canonical principal data path.
+- `requires` / `yields` (§7.3.2–§7.3.3): per-stage input-output surface.
+- `handles` (§7.3.4): the Application User initiates the data path by handling `Grounding`.
+
+**Arc42 cross-reference**: Chapter 6 (Runtime View) — SD2 is the OPM realization of §6.1 Scenario 1 (Principal Data Path Execution); chapter 5 §5.3 (Level 3 Whitebox: pipeline component); ADRs ADR-010 (pipeline staging), ADR-015 (catamorphism's evaluation environment), ADR-029 (per-variant fold-rules), ADR-035 (canonical ψ-pipeline), ADR-036 (ResolverTuple dispatch), ADR-043 (iterative-resolution discipline), ADR-048 (TypedCommitment post-resolver consultation).

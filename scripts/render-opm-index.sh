@@ -31,11 +31,16 @@ fi
 mkdir -p "$OUT_DIR"
 : > "$OUT_FILE"
 
-# Print top-of-page heading
+# Print top-of-page heading + optional narrative intro
 {
     printf '# Conceptual Model\n\n'
-    printf 'OPM (ISO 19450) conceptual model of Prism. Each OPD is presented '
-    printf 'with its rendering and the canonical OPL declaration.\n\n'
+    if [ -f "$OPM_DIR/intro.md" ]; then
+        cat "$OPM_DIR/intro.md"
+        printf '\n'
+    else
+        printf 'OPM (ISO 19450) conceptual model of Prism. Each OPD is presented '
+        printf 'with its rendering and the canonical OPL declaration.\n\n'
+    fi
 } >> "$OUT_FILE"
 
 # Convert kebab-case identifier into a Title Case heading.
@@ -75,8 +80,13 @@ while IFS= read -r opd_name; do
     fi
 
     title=$(title_case "$opd_name")
+    narrative_file="$opd_path/narrative.md"
     {
         printf '## %s\n\n' "$title"
+        if [ -f "$narrative_file" ]; then
+            cat "$narrative_file"
+            printf '\n'
+        fi
         printf '![%s](images/opm-%s.svg)\n\n' "$title" "$opd_name"
         printf '```opl\n'
         # opl.txt already ends with a newline; emit it verbatim and
