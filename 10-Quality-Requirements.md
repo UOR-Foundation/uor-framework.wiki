@@ -68,22 +68,24 @@ invokes `pipeline::run` on a `Validated<CompileUnit, FinalPhase>`.
 the principal data path’s certificate emission, with no Prism runtime
 layer mediating any portion of it. Trait dispatches that appear in the
 Rust source are resolved monomorphically by the toolchain at compile
-time. The disassembled output of `` prism’s `pipeline::run `` contains
-direct calls into
-`` uor-foundation’s primitive operations (and direct calls into `uor-foundation’s mint primitives at the Datum/Triad/Derivation/FreeRank admission stages), the author’s chosen axis impls (per the `A: AxisTuple + Hasher ``
-substrate parameter — invoked type-associatedly via
-`<A as Hasher>::initial()` for content-addressing), and the author’s
-chosen resolver impls (per the `R: ResolverTuple` substrate parameter
-per ADR-036 — for ψ-chain routes, the application’s `NerveResolver` /
-`PostnikovResolver` / `HomotopyGroupResolver` / `KInvariantResolver`
-impls in the canonical k-invariants branch), with no virtual table
-dispatch, no string-keyed lookups, no runtime type inspection. The
-catamorphism’s per-variant fold-rules (ADR-029) are realized as
-monomorphic evaluations of `Term`-tree structure across the twenty-one
-Term variants: each variant’s fold-rule resolves to direct
-primitive-operation calls or direct calls into the resolver impls (the
-ResolverTuple’s `Has<Category>Resolver<A>` marker-trait accessors per
-ADR-036 for the eight resolver-bound ψ-Term variants — `Term::Nerve`,
+time. The disassembled output of `prism`'s `pipeline::run` contains
+direct calls into `uor-foundation`'s primitive operations (and direct
+calls into `uor-foundation`'s mint primitives at the
+Datum/Triad/Derivation/FreeRank admission stages), the author’s chosen
+axis impls (per the `A: AxisTuple + Hasher` substrate parameter —
+invoked type-associatedly via `<A as Hasher>::initial()` for
+content-addressing), and the author’s chosen resolver impls (per the
+`R: ResolverTuple` substrate parameter per ADR-036 — for ψ-chain routes,
+the application’s `NerveResolver` / `PostnikovResolver` /
+`HomotopyGroupResolver` / `KInvariantResolver` impls in the canonical
+k-invariants branch), with no virtual table dispatch, no string-keyed
+lookups, no runtime type inspection. The catamorphism’s per-variant
+fold-rules (ADR-029) are realized as monomorphic evaluations of
+`Term`-tree structure across the twenty-one Term variants: each
+variant’s fold-rule resolves to direct primitive-operation calls or
+direct calls into the resolver impls (the ResolverTuple’s
+`Has<Category>Resolver<A>` marker-trait accessors per ADR-036 for the
+eight resolver-bound ψ-Term variants — `Term::Nerve`,
 `Term::ChainComplex`, `Term::HomologyGroups`, `Term::CochainComplex`,
 `Term::CohomologyGroups`, `Term::PostnikovTower`,
 `Term::HomotopyGroups`, `Term::KInvariants`); pure byte-slicing for
@@ -166,7 +168,7 @@ function.
 trace’s event count (which itself is bounded by the trace event-count
 ceiling carried by the application’s selected `HostBounds`). No network
 operation appears in the verification’s system call profile. No
-invocation of the \`Hasher’s hashing method appears in the
+invocation of the `Hasher`'s hashing method appears in the
 verification’s call profile.
 
 ### QS-04 Bilateral compile-time enforcement of UORassembly
@@ -177,7 +179,7 @@ verification’s call profile.
 
 **Scenario A — Author-side**: An application author writes a crate that
 imports `prism` but supplies a `ConstrainedTypeShape` impl whose
-const-evaluable validation does not satisfy \`prism’s bound (e.g., the
+const-evaluable validation does not satisfy `prism`'s bound (e.g., the
 impl declares an out-of-range constraint depth).
 
 **Stimulus A**: The author invokes `cargo build` on their crate.
@@ -191,18 +193,18 @@ contract (section 8) was violated and at what position in their source.
 
 **Scenario B — Foundation-side**: A hypothetical alternative
 `uor-foundation` crate is published whose surface does not satisfy
-`` prism’s declared bounds (e.g., a sealed type’s signature differs from what `prism ``
-requires, or a mint primitive’s signature changes).
+`prism`'s declared bounds (e.g., a sealed type’s signature differs from
+what `prism` requires, or a mint primitive’s signature changes).
 
 **Stimulus B**: An author or an automated build attempts to compile
 `prism` against this alternative foundation.
 
-**Response B**: The toolchain rejects \`prism’s compilation with a typed
+**Response B**: The toolchain rejects `prism`'s compilation with a typed
 compile-time error pointing at the violated bound.
 
-**Response measure B**:
-`` prism’s build fails against the non-conforming foundation. The author’s downstream crate cannot be built either, because its dependency on `prism ``
-is broken at the foundation level.
+**Response measure B**: `prism`'s build fails against the non-conforming
+foundation. The author’s downstream crate cannot be built either,
+because its dependency on `prism` is broken at the foundation level.
 
 ### QS-05 Replay equivalence
 
@@ -210,15 +212,14 @@ is broken at the foundation level.
 
 **Source**: Constraint TC-05.
 
-**Scenario**: An application author runs `` prism’s `pipeline::run ``
-and obtains `(Grounded<T>, Trace)`. The author distributes the trace
+**Scenario**: An application author runs `prism`'s `pipeline::run` and
+obtains `(Grounded<T>, Trace)`. The author distributes the trace
 (separately or alongside the `Grounded<T>` value) to the user. The user
 receives the trace and the matching `Hasher` selection identifier.
 
-**Stimulus**: The user invokes
-`` prism-verify’s re-exported `certify_from_trace(trace, hasher_instance) ``
-(whose implementation lives in
-`` prism’s replay component) where `hasher_instance `` matches the
+**Stimulus**: The user invokes `prism-verify`'s re-exported
+`certify_from_trace(trace, hasher_instance)` (whose implementation lives
+in `prism`'s replay component) where `hasher_instance` matches the
 author’s selection.
 
 **Response**: The verifier returns `Certified<GroundingCertificate>`

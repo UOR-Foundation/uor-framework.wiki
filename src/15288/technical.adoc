@@ -93,7 +93,7 @@ deliver the needed services. Prism's system-level requirements are:
   `cert:InhabitanceImpossibilityCertificate` envelope with
   `proof:InhabitanceImpossibilityWitness` payload for negative
   verdicts; κ-label as homotopy-classification structural witness at
-  ψ_9; concrete `cert:witness` ValueTuple derivable from `Term::Nerve`'s
+  ψ_9; concrete `cert:witness` ValueTuple derivable from `Term::Nerve`{empty}'s
   0-simplices at ψ_1); foundation provides typed Rust views
   (`InhabitanceCertificate<'a, T>` over `&Grounded<T>`;
   `InhabitanceImpossibilityCertificate<'a>` over `&PipelineFailure`)
@@ -149,12 +149,12 @@ design information about a system and its elements to enable the
 implementation. Prism's design definition is split between:
 
 * The component-level structure of each container, given by chapter
-  5's "Level 2" subsection: `uor-foundation`'s components
+  5's "Level 2" subsection: `uor-foundation`{empty}'s components
   (`enforcement`, `mint primitives`, `bridge`, `kernel`,
-  `primitives`, `user`, the shape proc-macros), `prism`'s
+  `primitives`, `user`, the shape proc-macros), `prism`{empty}'s
   components (`pipeline`, `seal regime`, `replay`, `vocabulary
   re-exports`, the operation-declaration vocabulary, the standard
-  type library), and `prism-verify`'s re-export facade. Component
+  type library), and `prism-verify`{empty}'s re-export facade. Component
   internals architecturally significant beyond their interface are
   given by section 5's "Level 3" subsection.
 * The cross-cutting concepts that span components (section 8):
@@ -211,7 +211,7 @@ The implementation honors the wiki's normative properties through:
   in `prism`), constructed only through the principal data path
   (constraint TC-02, ADR-011, ADR-016).
 * The mint primitives reserving cross-crate construction of the four
-  UOR-domain sealed types to `prism`'s pipeline by architectural
+  UOR-domain sealed types to `prism`{empty}'s pipeline by architectural
   commitment (ADR-016).
 * Bilateral compile-time bounds against `uor-foundation` and the
   application author's crate (constraint TC-04, ADR-006).
@@ -227,22 +227,22 @@ single executable by the Rust toolchain at compile time. The
 integration mechanisms are:
 
 * UORassembly (section 8 and ADR-006): the bilateral compile-time
-  contract that `uor-foundation` MUST satisfy `prism`'s bounds and
-  the application author's crate MUST satisfy `prism`'s exposed
+  contract that `uor-foundation` MUST satisfy `prism`{empty}'s bounds and
+  the application author's crate MUST satisfy `prism`{empty}'s exposed
   surface. Failure of either side fails compilation.
 * Closure under `uor-foundation` (ADR-013): every type `prism`
-  exposes derives from `uor-foundation`'s type-declaration vocabulary;
+  exposes derives from `uor-foundation`{empty}'s type-declaration vocabulary;
   every operation declaration composes
   `uor-foundation::PrimitiveOp` discriminants. The closure means
   integration is monolithic at the vocabulary level even though the
   crates are separately published.
-* `prism`'s vocabulary re-exports: the application author imports
-  only `prism` and reaches `uor-foundation`'s surface through it.
+* `prism`{empty}'s vocabulary re-exports: the application author imports
+  only `prism` and reaches `uor-foundation`{empty}'s surface through it.
   Integration at the author's import boundary is through a single
   crate.
 
 The result of integration is the application author's compiled
-executable, which contains `prism`'s pipeline runtime, `uor-foundation`'s
+executable, which contains `prism`{empty}'s pipeline runtime, `uor-foundation`{empty}'s
 mint primitives and type definitions, and the author's domain code,
 linked together as native code by `rustc`. No runtime integration step
 exists; integration completes at compile time.
@@ -282,7 +282,7 @@ exists and says what the wiki claims it says.
 The `prism` runtime is the catamorphism direction of the
 hylomorphism (section 8, Foundation as a Signature Category): it
 produces sealed `Grounded<T>` from foundation-vocabulary routes.
-The V activity verifies that `prism`'s catamorphism is correct
+The V activity verifies that `prism`{empty}'s catamorphism is correct
 against the term-language semantics (initiality + uniqueness; ADR-019)
 and that the per-variant fold-rules are conformant per ADR-029
 (the normative evaluation semantics that turn Term-shaped input into
@@ -334,7 +334,7 @@ verification environment requires no service from the application
 author and no cryptographic hash function invocation (the
 fingerprint is data carried by the trace). The validation surface
 is minimal: a `Trace`, a `Hasher` instance, and a `Certified`
-return type. The implementation lives in `prism`'s `replay`
+return type. The implementation lives in `prism`{empty}'s `replay`
 component; `prism-verify` is the facade re-exporting it.
 
 `prism-verify` is the anamorphism direction of the hylomorphism
@@ -375,11 +375,11 @@ environment requires no service operated by the author (constraint
 TC-06); no cloud, server, or network resource Prism specifies must
 be available. The user's hardware is the operating environment.
 
-The executable carries `prism`'s pipeline runtime as compiled code,
-plus `uor-foundation`'s mint primitives and type definitions. At
+The executable carries `prism`{empty}'s pipeline runtime as compiled code,
+plus `uor-foundation`{empty}'s mint primitives and type definitions. At
 runtime, no Prism runtime layer mediates the function call into
 `pipeline::run` (constraint TC-01); the executable runs at full
-hardware speed. The pipeline runtime cost beyond `uor-foundation`'s
+hardware speed. The pipeline runtime cost beyond `uor-foundation`{empty}'s
 contribution is bounded and quantified in section 10 (Quality
 Requirements).
 
@@ -405,7 +405,7 @@ to provide a service. Prism's maintenance is twofold:
   (operation declaration vs. operation shipment): `prism` ships the
   vocabulary, the application author writes operation declarations
   in that vocabulary, and the toolchain enforces well-typedness.
-  New primitive operations require an amendment to `uor-foundation`'s
+  New primitive operations require an amendment to `uor-foundation`{empty}'s
   `PrimitiveOp` enum (closure under `uor-foundation`, ADR-013); new
   operation declarations require no amendment to either crate.
 

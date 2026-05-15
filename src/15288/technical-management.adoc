@@ -141,7 +141,7 @@ the published crate documentation on `docs.rs`. No information passes
 through an author-operated channel at runtime or verification time;
 the wiki and the published documentation are the only information
 artifacts the application author or user needs to consult, and both
-are reachable through GitHub's and `crates.io`'s public interfaces.
+are reachable through GitHub's and `crates.io`{empty}'s public interfaces.
 
 === Measurement
 

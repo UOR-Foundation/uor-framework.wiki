@@ -15,7 +15,7 @@ The business context specifies the actors that exchange information with Prism, 
 | Actor | Role | Information sent to Prism | Information received from Prism
 
 | Application author
-| A person or team that authors a Rust crate importing `prism` (which re-exports `uor-foundation`'s type-declaration vocabulary; the author has only one crate to import) and distributes the resulting executable.
+| A person or team that authors a Rust crate importing `prism` (which re-exports `uor-foundation`{empty}'s type-declaration vocabulary; the author has only one crate to import) and distributes the resulting executable.
 | `ConstrainedTypeShape` declarations; `Grounding` impls; selection of `HostTypes`, `HostBounds`, the `AxisTuple` (per ADR-030; the third substitution-axis position bound by `+ Hasher` per ADR-036, with `HashAxis` from the prism-crypto standard-library sub-crate per ADR-031 as the canonical first member), and optionally the `ResolverTuple` (per ADR-036; the fourth model-declaration substrate parameter defaulting to `NullResolverTuple`, declared via the `resolver!` SDK macro and carrying application-provided per-value content for resolver-bound ψ-Term variants per ADR-035 when the model's verb bodies emit any); runtime input bytes that the executable will process.
 | Sealed pipeline outputs (`Validated`, `Grounded`, `Certified`, `Triad`, `Derivation`, `FreeRank`, `Datum`); `Trace` values; typed impossibility witnesses when the input does not admit a `Grounded<T>`.
 
@@ -53,11 +53,11 @@ The technical context specifies the channels through which the actors exchange i
 
 | `prism` → `uor-foundation` mint primitives
 | `prism::pipeline` → `uor-foundation::mint_*` public functions
-| Compile-time-resolved direct call from the pipeline into the mint-primitive surface. The architectural commitment (ADR-016) reserves `prism`'s pipeline as the only sanctioned caller.
+| Compile-time-resolved direct call from the pipeline into the mint-primitive surface. The architectural commitment (ADR-016) reserves `prism`{empty}'s pipeline as the only sanctioned caller.
 
 | `prism-verify` API
 | Application user's source code → `prism-verify` types and functions
-| Rust source code, statically type-checked at compile time. The verification surface accepts a `Trace` and a `Hasher` and returns either `Certified<GroundingCertificate>` or `ReplayError`. Implementation lives in `prism`'s replay component; `prism-verify` is a façade re-exporting it.
+| Rust source code, statically type-checked at compile time. The verification surface accepts a `Trace` and a `Hasher` and returns either `Certified<GroundingCertificate>` or `ReplayError`. Implementation lives in `prism`{empty}'s replay component; `prism-verify` is a façade re-exporting it.
 
 | Toolchain delegation
 | Application author's source / application user's source → Rust toolchain
@@ -72,7 +72,7 @@ The technical context specifies the channels through which the actors exchange i
 
 Five properties hold at every boundary listed above. These restate the constraints in section 2 in terms of the boundary they apply to.
 
-* *Sealing.* Across the `prism` API and `prism` → `uor-foundation` API channels, no caller can construct a sealed certified type by any path other than `prism::pipeline::run` (which calls `uor-foundation`'s mint primitives for the four UOR-domain types) or `certify_from_trace` (re-exported through `prism-verify`). (Constraint TC-02, TC-03.)
+* *Sealing.* Across the `prism` API and `prism` → `uor-foundation` API channels, no caller can construct a sealed certified type by any path other than `prism::pipeline::run` (which calls `uor-foundation`{empty}'s mint primitives for the four UOR-domain types) or `certify_from_trace` (re-exported through `prism-verify`). (Constraint TC-02, TC-03.)
 * *Compile-time UORassembly enforcement.* Across the `prism` API and `prism` → `uor-foundation` API channels, the Rust toolchain rejects source code that violates the UORassembly contract. (Constraint TC-04.)
 * *Zero-cost runtime.* On the Pipeline runtime channel, no Prism runtime layer mediates the function call. (Constraint TC-01.)
 * *Replay equivalence.* Across the Verification API channel, the verifier never invokes the author's deciders or any hash function. The trace and matching `Hasher` are sufficient. (Constraint TC-05.)

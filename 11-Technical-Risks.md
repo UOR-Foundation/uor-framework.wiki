@@ -13,17 +13,16 @@ architecture as specified in this wiki.
 
 ## TR-01 — `generic_const_exprs` incompleteness on Rust nightly
 
-**Description**:
-`` uor-foundation’s internal proc-macro sub-crate enables `#![feature(generic_const_exprs)] ``
-because the shape proc-macros (`product_shape!`, `coproduct_shape!`,
-`cartesian_product_shape!`) emit `ConstrainedTypeShape` impls that
-reference `<H as HostBounds>::CAP` at array-size positions. The feature
-is incomplete in Rust nightly and has been so for an extended period;
-specific complex const-expression patterns can fail to type-check or
-fail to monomorphize even when the pattern is logically well-formed. The
-macros are reached by application-author code through \`prism’s
-vocabulary re-exports of \`uor-foundation’s internal proc-macro
-sub-crate.
+**Description**: `uor-foundation`'s internal proc-macro sub-crate
+enables `#![feature(generic_const_exprs)]` because the shape proc-macros
+(`product_shape!`, `coproduct_shape!`, `cartesian_product_shape!`) emit
+`ConstrainedTypeShape` impls that reference `<H as HostBounds>::CAP` at
+array-size positions. The feature is incomplete in Rust nightly and has
+been so for an extended period; specific complex const-expression
+patterns can fail to type-check or fail to monomorphize even when the
+pattern is logically well-formed. The macros are reached by
+application-author code through `prism`'s vocabulary re-exports of
+`uor-foundation`'s internal proc-macro sub-crate.
 
 **Architectural impact**: An application author who writes a
 `ConstrainedTypeShape` declaration that exercises a const-expression
@@ -36,11 +35,13 @@ the toolchain is incomplete.
 **Mitigation posture**: The shape proc-macros emit const-expression
 patterns the toolchain handles correctly today. The set of expressible
 shapes is bounded by what the toolchain supports; new shape variants
-`prism` might want to expose are gated both by
-`` uor-foundation’s proc-macro emissions (where the feature opt-in lives) and by toolchain progress. The wiki’s UORassembly contract (section 8) is specified independently of the toolchain’s current feature implementation; if a future Rust release stabilizes `generic_const_exprs ``
-or removes its incompleteness, the contract does not change. The risk is
-therefore one of time-bounded toolchain quality, not of architectural
-drift.
+`prism` might want to expose are gated both by `uor-foundation`'s
+proc-macro emissions (where the feature opt-in lives) and by toolchain
+progress. The wiki’s UORassembly contract (section 8) is specified
+independently of the toolchain’s current feature implementation; if a
+future Rust release stabilizes `generic_const_exprs` or removes its
+incompleteness, the contract does not change. The risk is therefore one
+of time-bounded toolchain quality, not of architectural drift.
 
 ## TR-02 — Gauge-level fixity at compile time
 
@@ -70,16 +71,17 @@ among them. The wiki does not specify the meta-tool.
 
 **Description**: All three crates — `uor-foundation`, `prism`, and
 `prism-verify` — expose feature flags `alloc`, `std`, `serde`,
-`observability` (section 8).
-`` prism’s flags are consistent with `uor-foundation’s (additive across the dependency graph). The author selects feature flags as part of their crate’s `Cargo.toml ``.
-Feature combinations now interact across two crate boundaries: a crate
-that depends on `prism` with `alloc` enabled and on a third-party crate
-that depends on `uor-foundation` (or another `prism` consumer) with
-`std` enabled triggers Cargo’s feature-unification, producing a build
-with both features active in both `prism` and `uor-foundation`. The
-unified build’s behavior is normatively specified — feature flags are
-additive (section 8) — but the compile-time and binary-size consequences
-vary across combinations and span both crates.
+`observability` (section 8). `prism`'s flags are consistent with
+`uor-foundation`'s (additive across the dependency graph). The author
+selects feature flags as part of their crate’s `Cargo.toml`. Feature
+combinations now interact across two crate boundaries: a crate that
+depends on `prism` with `alloc` enabled and on a third-party crate that
+depends on `uor-foundation` (or another `prism` consumer) with `std`
+enabled triggers Cargo’s feature-unification, producing a build with
+both features active in both `prism` and `uor-foundation`. The unified
+build’s behavior is normatively specified — feature flags are additive
+(section 8) — but the compile-time and binary-size consequences vary
+across combinations and span both crates.
 
 **Architectural impact**: An author whose crate composes with other
 crates that depend on `prism` or `uor-foundation` may not have full
@@ -132,11 +134,11 @@ responsible for solving it.
 ## TR-05 — Hasher selection mismatch produces verification failure indistinguishable from data corruption
 
 **Description**: The verifier rejects a trace with
-`ReplayError::HasherMismatch` if the supplied
-`` hasher_instance’s identifier does not match the trace’s `hasher_identifier ``.
-The user, faced with this error, cannot distinguish from the error alone
-whether: (a) they have the wrong `Hasher` instantiated; (b) the trace
-was produced with a `Hasher` whose identifier conflicts with another
+`ReplayError::HasherMismatch` if the supplied `hasher_instance`'s
+identifier does not match the trace’s `hasher_identifier`. The user,
+faced with this error, cannot distinguish from the error alone whether:
+(a) they have the wrong `Hasher` instantiated; (b) the trace was
+produced with a `Hasher` whose identifier conflicts with another
 `Hasher` in the wider ecosystem; (c) the trace was tampered with to
 alter the identifier.
 
@@ -164,11 +166,11 @@ revision of this wiki, the resulting format will have a different
 version number; existing traces will not be verifiable by the new
 verifier and new traces will not be verifiable by old verifiers. The
 format is **defined** in `uor-foundation` (data definitions in
-`bridge`); **produced** by
-`` prism’s pipeline; consumed by `prism-verify `` (façade) re-exporting
-`` prism’s replay implementation. Format-version evolution therefore spans two repositories (`UOR-Foundation/UOR-Framework ``
-for `uor-foundation`; `UOR-Foundation/Prism` for `prism` and
-`prism-verify`).
+`bridge`); **produced** by `prism`'s pipeline; **consumed** by
+`prism-verify` (façade) re-exporting `prism`'s replay implementation.
+Format-version evolution therefore spans two repositories
+(`UOR-Foundation/UOR-Framework` for `uor-foundation`;
+`UOR-Foundation/Prism` for `prism` and `prism-verify`).
 
 **Architectural impact**: Verification is bound to the trace format
 version, not just the trace content. Long-lived traces — produced today,
@@ -226,13 +228,12 @@ in their crate’s `rust-toolchain.toml`.
 
 ## TR-08 — Vocabulary insufficiency in `uor-foundation` forces cross-repo amendment cadence
 
-**Description**: `prism` is closed under
-`` uor-foundation’s vocabulary (ADR-013): every type `prism `` exposes
-is derived from
-`` uor-foundation’s type-declaration vocabulary; every operation declaration composes `uor-foundation::PrimitiveOp ``
-discriminants. Consequently, a `prism` amendment that needs a new
-primitive type (a domain shape
-`` uor-foundation’s vocabulary cannot express) or a new `PrimitiveOp ``
+**Description**: `prism` is closed under `uor-foundation`'s vocabulary
+(ADR-013): every type `prism` exposes is derived from `uor-foundation`'s
+type-declaration vocabulary; every operation declaration composes
+`uor-foundation::PrimitiveOp` discriminants. Consequently, a `prism`
+amendment that needs a new primitive type (a domain shape
+`uor-foundation`'s vocabulary cannot express) or a new `PrimitiveOp`
 discriminant cannot proceed without first amending `uor-foundation`. The
 two crates live in separate repositories (`UOR-Foundation/UOR-Framework`
 for `uor-foundation`; `UOR-Foundation/Prism` for `prism` and
@@ -246,7 +247,7 @@ step is a cross-repo coordination point. The window between the
 `uor-foundation` release and the `prism` release is one in which `prism`
 consumers see a `uor-foundation` whose vocabulary is wider than what
 `prism` exposes; this is benign (the wider vocabulary is just unused in
-\`prism’s surface) but is observable.
+`prism`'s surface) but is observable.
 
 **Mitigation posture**: The substrate is designed to be wide enough that
 most `prism` amendments are **additive** — they expose a new combination
@@ -278,15 +279,16 @@ unreachable from the author’s crate until `prism` repins. The author
 cannot work around this by declaring their own `uor-foundation@X.Y.Z+1`
 dependency, because Cargo will reject the version conflict.
 
-**Mitigation posture**:
-`` prism’s release cadence is expected to follow `uor-foundation’s closely for substrate-driven amendments (per TR-08). For substrate-level bug fixes, the `prism ``
-repository’s CI should track `uor-foundation` releases and produce a
-repin PR within a short window. The architectural commitment is that
-`prism` follows `uor-foundation`; the operational discipline is that the
-follow happens promptly. A `prism` release that lags `uor-foundation` by
-a substantial period is an operational concern, not an architectural
-one, but it surfaces as the practical bottleneck for application authors
-awaiting substrate amendments.
+**Mitigation posture**: `prism`'s release cadence is expected to follow
+`uor-foundation`'s closely for substrate-driven amendments (per TR-08).
+For substrate-level bug fixes, the `prism` repository’s CI should track
+`uor-foundation` releases and produce a repin PR within a short window.
+The architectural commitment is that `prism` follows `uor-foundation`;
+the operational discipline is that the follow happens promptly. A
+`prism` release that lags `uor-foundation` by a substantial period is an
+operational concern, not an architectural one, but it surfaces as the
+practical bottleneck for application authors awaiting substrate
+amendments.
 
 ## TR-10 — Foundation-fixed buffer ceilings reject oversized application inputs and outputs at runtime
 
@@ -488,19 +490,20 @@ foundation-internal `RESOLVER_ABSENT_DISCRIMINATOR` byte. The
 catamorphism propagates the shape-violation through `Term::Try` per
 ADR-022 D3 G9 — the verb body’s outer `Term::Try` handler may recover
 the resolver-absent case, but absent that handler the propagation
-reaches
-`` pipeline::run_route’s `Result<Grounded<Output>, PipelineFailure> ``
-as a `PipelineFailure::ShapeViolation`.
+reaches `pipeline::run_route`'s
+`Result<Grounded<Output>, PipelineFailure>` as a
+`PipelineFailure::ShapeViolation`.
 
 **Architectural impact**: Resolver-absent is a runtime failure mode, not
 a compile-time bound check. Authors who emit a `Term::Nerve` (or other
 resolver-bound ψ-Term) in their verb body but forget to declare the
 corresponding resolver field in their `resolver!` impl find the model
 compiles successfully (the `resolver!` macro’s "emit all eight impls"
-pattern satisfies
-`` run_route’s where-clause unconditionally) but fails at evaluation time on the first per-value invocation. The diagnostic signal at runtime is the `PipelineFailure::ShapeViolation ``
-carrying the `RESOLVER_ABSENT` IRI; from the author’s perspective this
-is structurally similar to other runtime shape-violations (e.g.,
+pattern satisfies `run_route`'s where-clause unconditionally) but fails
+at evaluation time on the first per-value invocation. The diagnostic
+signal at runtime is the `PipelineFailure::ShapeViolation` carrying the
+`RESOLVER_ABSENT` IRI; from the author’s perspective this is
+structurally similar to other runtime shape-violations (e.g.,
 capacity-exceeded) but rooted in a missing resolver declaration rather
 than a value’s runtime properties.
 
@@ -663,8 +666,8 @@ cost.
 fold-rule evaluation; the `b = 0` case is not detectable at proc-macro
 expansion because the operand value is determined at evaluation time.
 The `ShapeViolation` propagates through `Term::Try` per ADR-022 D3 G9 to
-`` pipeline::run_route’s `Result<Grounded<Output>, PipelineFailure> ``
-as `Err(PipelineFailure::ShapeViolation)`.
+`pipeline::run_route`'s `Result<Grounded<Output>, PipelineFailure>` as
+`Err(PipelineFailure::ShapeViolation)`.
 
 **Architectural impact**: Authors composing arithmetic involving
 division — `field_inv<P>(a) = Div(1, a)` where `a` might be the additive
@@ -683,11 +686,11 @@ G6 that dispatches on `b`, or using `first_admit` over the input’s
 structural metadata to filter zero-divisor inputs before the division.
 The architectural commitment per ADR-053 is to the runtime
 `ShapeViolation` as the load-bearing signal; the proc-macro-time check
-is admissible only when
-`` b’s value is constant-foldable at the typed-iso surface (e.g., `Div(a, 7) ``
-where `7` is a `Term::Literal { value: 7, …​ }` — the proc-macro MAY emit
-a warning or compile error for `Div(a, 0)` with literal-zero divisor,
-but the architectural commitment is to runtime detection). Foundation’s
+is admissible only when `b`'s value is constant-foldable at the
+typed-iso surface (e.g., `Div(a, 7)` where `7` is a
+`Term::Literal { value: 7, …​ }` — the proc-macro MAY emit a warning or
+compile error for `Div(a, 0)` with literal-zero divisor, but the
+architectural commitment is to runtime detection). Foundation’s
 reference impl’s `Div`/`Mod` fold-rule check is unconditional at
 evaluation time; implementations MAY add proc-macro-time checks as
 additional diagnostic surface.

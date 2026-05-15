@@ -69,24 +69,23 @@ alt="Scenario 1: Principal Data Path Execution" />
 6.  When all phases succeed, the builder produces
     `Validated<CompileUnit, FinalPhase>`.
 
-7.  The application invokes `` prism’s `pipeline::run `` (or
-    higher-level `pipeline::run_route`) with the
-    `Validated<CompileUnit, FinalPhase>` and the substrate parameters
-    per ADR-030 + ADR-036: `H: HostTypes`, `B: HostBounds`,
-    `A: AxisTuple + Hasher` (the substitution-axis tuple with the
-    canonical hash axis bound — for the canonical first axis, `HashAxis`
-    from prism-crypto per ADR-031), and `R: ResolverTuple` (defaulting
-    to `NullResolverTuple` for verb bodies that emit no resolver-bound
-    ψ-Term variants; otherwise carrying application-provided per-value
-    content). `H`/`B`/`A` flow as type parameters only (axis methods are
-    type-associated and invoked through `<A as Hasher>::initial()`); `R`
-    flows as a value reference (`resolvers: &R`). The `Datum` admission
-    in step 3 was produced by `` uor-foundation’s `mint_datum ``
-    primitive (called from inside the `Grounding` impl); subsequent
-    UOR-domain admissions (`Triad`, `Derivation`, `FreeRank`) are
-    produced by
-    `` uor-foundation’s mint primitives, called from inside `pipeline::run ``
-    at the corresponding stages.
+7.  The application invokes `prism`'s `pipeline::run` (or higher-level
+    `pipeline::run_route`) with the `Validated<CompileUnit, FinalPhase>`
+    and the substrate parameters per ADR-030 + ADR-036: `H: HostTypes`,
+    `B: HostBounds`, `A: AxisTuple + Hasher` (the substitution-axis
+    tuple with the canonical hash axis bound — for the canonical first
+    axis, `HashAxis` from prism-crypto per ADR-031), and
+    `R: ResolverTuple` (defaulting to `NullResolverTuple` for verb
+    bodies that emit no resolver-bound ψ-Term variants; otherwise
+    carrying application-provided per-value content). `H`/`B`/`A` flow
+    as type parameters only (axis methods are type-associated and
+    invoked through `<A as Hasher>::initial()`); `R` flows as a value
+    reference (`resolvers: &R`). The `Datum` admission in step 3 was
+    produced by `uor-foundation`'s `mint_datum` primitive (called from
+    inside the `Grounding` impl); subsequent UOR-domain admissions
+    (`Triad`, `Derivation`, `FreeRank`) are produced by
+    `uor-foundation`'s mint primitives, called from inside
+    `pipeline::run` at the corresponding stages.
 
 8.  `pipeline::run` executes the principal data path’s `PipelineRun`
     stage. It evaluates the route’s Term tree as a structural fold (the
@@ -132,22 +131,21 @@ alt="Scenario 1: Principal Data Path Execution" />
     byte buffer with no per-stage allocation), and the resolver-free
     variant `Betti` extracts the Betti-number array directly from the
     HomologyGroups byte serialization; resolver shape-violations
-    (`RESOLVER_ABSENT` for
-    `` NullResolverTuple’s Null* impls, `CAPACITY_EXCEEDED `` for
-    oversized outputs) propagate through `Term::Try` per ADR-022 D3 G9.
-    The verb body’s ψ-residuals discipline per ADR-035 forbids
-    `Term::FirstAdmit`, `Term::AxisInvocation`, and
-    byte-comparison/concat PrimitiveOp emissions in verb-body terms; the
-    canonical compiled form is the k-invariants branch ψ_1 → ψ_7 → ψ_8 →
-    ψ_9 producing a constant-width κ-label that classifies the value’s
-    homotopy type up to weak equivalence. The catamorphism produces
-    output bytes, populated into the
-    `` Grounded’s value payload (per ADR-028, accessible via `output_bytes() ``).
-    The stage produces a `Grounded<Output>` (carrying both the metadata
-    fingerprint and the value payload) and a `Trace` simultaneously,
-    constructed from the same data so that replayability (constraint
-    TC-05) holds by construction. `Validated`, `Grounded`, and
-    `Certified` are constructed by \`prism’s seal regime.
+    (`RESOLVER_ABSENT` for `NullResolverTuple`'s Null\* impls,
+    `CAPACITY_EXCEEDED` for oversized outputs) propagate through
+    `Term::Try` per ADR-022 D3 G9. The verb body’s ψ-residuals
+    discipline per ADR-035 forbids `Term::FirstAdmit`,
+    `Term::AxisInvocation`, and byte-comparison/concat PrimitiveOp
+    emissions in verb-body terms; the canonical compiled form is the
+    k-invariants branch ψ_1 → ψ_7 → ψ_8 → ψ_9 producing a constant-width
+    κ-label that classifies the value’s homotopy type up to weak
+    equivalence. The catamorphism produces output bytes, populated into
+    the `Grounded`'s value payload (per ADR-028, accessible via
+    `output_bytes()`). The stage produces a `Grounded<Output>` (carrying
+    both the metadata fingerprint and the value payload) and a `Trace`
+    simultaneously, constructed from the same data so that replayability
+    (constraint TC-05) holds by construction. `Validated`, `Grounded`,
+    and `Certified` are constructed by `prism`'s seal regime.
 
 9.  The canonical hash axis (`HashAxis` from prism-crypto per ADR-031,
     consumed type-associatedly through the `A: AxisTuple + Hasher`
@@ -176,13 +174,12 @@ alt="Scenario 1: Principal Data Path Execution" />
     the κ-label via `kappa_label()` (the `Term::KInvariants` emission at
     ψ_9 per ADR-035, returned as KInvariantsBytes\<'\_\> per ADR-041),
     the concrete `cert:witness` ValueTuple via `witness()` (derivable
-    from `` Term::Nerve’s 0-simplices at ψ_1), the `cert:searchTrace ``
-    via `search_trace()` (the recoverable `Trace` per ADR-019’s
-    anamorphism dual), and the `cert:certifiedType` IRI via
-    `certified_type()`. A catamorphism failure `Err(PipelineFailure)`
-    whose structural cause is "the constraint nerve has empty Kan
-    completion" yields a `cert:InhabitanceImpossibilityCertificate`
-    envelope via
+    from `Term::Nerve`'s 0-simplices at ψ_1), the `cert:searchTrace` via
+    `search_trace()` (the recoverable `Trace` per ADR-019’s anamorphism
+    dual), and the `cert:certifiedType` IRI via `certified_type()`. A
+    catamorphism failure `Err(PipelineFailure)` whose structural cause
+    is "the constraint nerve has empty Kan completion" yields a
+    `cert:InhabitanceImpossibilityCertificate` envelope via
     `PipelineFailure::as_inhabitance_impossibility_certificate(&self) → Option<…>`,
     with `contradiction_proof()` exposing the canonical-form failure
     trace (the `proof:InhabitanceImpossibilityWitness` payload).
@@ -196,7 +193,7 @@ This scenario satisfies the following normative properties:
   compiled executable plus both crates' compiled code. (The pipeline
   runtime is in `prism`; the four UOR-domain mint primitives are in
   `uor-foundation`; the three Prism-mechanism sealed-type constructors
-  are in \`prism’s seal regime.)
+  are in `prism`'s seal regime.)
 
 - No allocation occurs in the default-feature build (the `#![no_std]`
   posture, section 8). With the `alloc` feature enabled, allocation is
@@ -248,21 +245,19 @@ alt="Scenario 2: Trace-Replay Verification" />
     without the matching hasher.
 
 3.  The user invokes `certify_from_trace(trace, hasher_instance)`
-    through
-    `` prism-verify’s re-export. Control transfers from the user’s code to `prism-verify’s re-exported `certify_from_trace ``,
-    whose implementation lives in `` prism’s `replay `` component. The
+    through `prism-verify`'s re-export. Control transfers from the
+    user’s code to `prism-verify`'s re-exported `certify_from_trace`,
+    whose implementation lives in `prism`'s `replay` component. The
     function reads wire-format type definitions (`Trace`, `TraceEvent`,
-    `Certificate`, `Hasher`) from `` uor-foundation’s `bridge ``
-    component.
+    `Certificate`, `Hasher`) from `uor-foundation`'s `bridge` component.
 
 4.  `certify_from_trace` validates the trace’s `format_version` against
     `TRACE_REPLAY_FORMAT_VERSION`. Mismatch produces
     `ReplayError::FormatVersion` and this scenario terminates.
 
 5.  `certify_from_trace` validates the trace’s `hasher_identifier`
-    against the supplied
-    `` hasher_instance’s identifier. Mismatch produces `ReplayError::HasherMismatch ``
-    and this scenario terminates.
+    against the supplied `hasher_instance`'s identifier. Mismatch
+    produces `ReplayError::HasherMismatch` and this scenario terminates.
 
 6.  `certify_from_trace` walks the trace’s event sequence in order. For
     each `TraceEvent`, it applies the variant-specific structural
@@ -307,10 +302,9 @@ This scenario satisfies the following normative properties:
 
 - The round-trip property holds: for every `Grounded<T>` value produced
   through Scenario 1 with hasher `H`, applying Scenario 2 to the trace
-  using a `Hasher` instance with
-  `` H’s identifier returns a `Certified<GroundingCertificate> `` whose
-  `Certificate` is bit-identical to the certificate the original
-  `Grounded<T>` carried.
+  using a `Hasher` instance with `H`'s identifier returns a
+  `Certified<GroundingCertificate>` whose `Certificate` is bit-identical
+  to the certificate the original `Grounded<T>` carried.
 
 ## Scenario 3: Compile-Time UORassembly Enforcement
 
@@ -337,8 +331,9 @@ alt="Scenario 3: Compile-Time UORassembly Enforcement" />
     foundation’s published surface includes the trait surfaces, sealed
     types, and constants `prism` references.
 
-3.  The toolchain compiles `prism` against `uor-foundation`.
-    `` prism’s source declares trait bounds against the foundation’s surface (e.g., `where T: ConstrainedTypeShape<H> ``,
+3.  The toolchain compiles `prism` against `uor-foundation`. `prism`'s
+    source declares trait bounds against the foundation’s surface (e.g.,
+    `where T: ConstrainedTypeShape<H>`,
     `where H: HostTypes + HostBounds + Hasher`). The toolchain checks
     each bound. If `uor-foundation` does not satisfy any bound, the
     `prism` compilation fails; the application author’s compilation
@@ -348,13 +343,13 @@ alt="Scenario 3: Compile-Time UORassembly Enforcement" />
 4.  With `prism` compiled successfully, the toolchain compiles the
     application author’s crate. The crate imports `prism`; expansions of
     `product_shape!`, `coproduct_shape!`, and `cartesian_product_shape!`
-    macros (which live in \`uor-foundation’s internal proc-macro
-    sub-crate, reached through \`prism’s vocabulary re-exports) emit
-    absolute-path references into \`uor-foundation’s surface.
+    macros (which live in `uor-foundation`'s internal proc-macro
+    sub-crate, reached through `prism`'s vocabulary re-exports) emit
+    absolute-path references into `uor-foundation`'s surface.
 
 5.  The toolchain checks the author’s `ConstrainedTypeShape` impls,
     `Grounding` impls, and substitution-axis selections against
-    \`prism’s bounds. Each bound check is mechanical: the type system
+    `prism`'s bounds. Each bound check is mechanical: the type system
     either confirms the bound is satisfied or rejects the source with a
     typed error.
 
@@ -364,7 +359,7 @@ alt="Scenario 3: Compile-Time UORassembly Enforcement" />
     failure, not a panic, not a warning.
 
 7.  If all bound checks succeed, the toolchain emits the compiled
-    executable. The executable contains \`prism’s pipeline runtime as
+    executable. The executable contains `prism`'s pipeline runtime as
     compiled code; the executable contains no UORassembly enforcement
     code (the contract has been fully discharged at this scenario’s
     time).
@@ -375,7 +370,7 @@ This scenario satisfies the following normative properties:
 
 - The enforcement is bilateral. Step 3 enforces UORassembly against
   `uor-foundation`; step 5 enforces it against the application author’s
-  crate. Both must satisfy \`prism’s bounds (constraint TC-04, ADR-006).
+  crate. Both must satisfy `prism`'s bounds (constraint TC-04, ADR-006).
 
 - The enforcement is exclusively at compile time. No runtime check is
   performed; the produced executable contains no UORassembly assertions,
@@ -470,12 +465,12 @@ Constraints). The composition properties:
 
 - **Sealed types never leave their owning crate’s construction
   discipline.** Across all four scenarios, the three Prism-mechanism
-  types (`Validated`, `Grounded`, `Certified`) are produced by
-  `` prism’s crate-internal constructors (in Scenario 1 by `pipeline::run ``,
-  in Scenario 2 by `certify_from_trace`). The four UOR-domain types
+  types (`Validated`, `Grounded`, `Certified`) are produced by `prism`'s
+  crate-internal constructors (in Scenario 1 by `pipeline::run`, in
+  Scenario 2 by `certify_from_trace`). The four UOR-domain types
   (`Triad`, `Derivation`, `FreeRank`, `Datum`) are produced by
-  `` uor-foundation’s crate-internal constructors via the public `mint_* ``
-  primitives that \`prism’s pipeline calls. The application author’s
+  `uor-foundation`'s crate-internal constructors via the public `mint_*`
+  primitives that `prism`'s pipeline calls. The application author’s
   code and the user’s code receive these values but cannot construct
   them (constraint TC-02).
 

@@ -55,7 +55,7 @@ Prism’s instance: the wiki’s normative specification and the codebase’s in
 
 The 15288 Information management process generates, obtains, confirms, transforms, retains, retrieves, disseminates, and disposes of information to designated stakeholders. Prism’s information artifacts are the wiki (this site, including all twelve arc42 chapters, the conceptual model, and the four lifecycle chapters) and the codebases' rustdoc plus Lean docstrings. The wiki is the normative information artifact: where wiki prose and codebase comments diverge, the wiki prevails by ADR-001.
 
-Information dissemination is via GitHub’s rendering of the wiki and the published crate documentation on `docs.rs`. No information passes through an author-operated channel at runtime or verification time; the wiki and the published documentation are the only information artifacts the application author or user needs to consult, and both are reachable through GitHub’s and \`crates.io’s public interfaces.
+Information dissemination is via GitHub’s rendering of the wiki and the published crate documentation on `docs.rs`. No information passes through an author-operated channel at runtime or verification time; the wiki and the published documentation are the only information artifacts the application author or user needs to consult, and both are reachable through GitHub’s and `crates.io`'s public interfaces.
 
 ## Measurement
 

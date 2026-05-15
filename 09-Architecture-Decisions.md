@@ -138,22 +138,21 @@ concern to depend on the others.
 `uor-foundation`, `prism`, and `prism-verify`. `uor-foundation` is the
 substrate; `prism` is the Prism runtime (pipeline + Prism-mechanism
 seals + operation-declaration vocabulary + standard type library) closed
-under `` uor-foundation’s vocabulary; `prism-verify `` is the replay
-surface — a thin façade re-exporting `` prism’s `certify_from_trace ``
-and `Certified`, and \`uor-foundation’s wire-format types. Each consumer
+under `uor-foundation`'s vocabulary; `prism-verify` is the replay
+surface — a thin façade re-exporting `prism`'s `certify_from_trace` and
+`Certified`, and `uor-foundation`'s wire-format types. Each consumer
 depends on the minimal subset of Prism’s machinery it needs.
 
 **Consequences**: The application user, who runs only verification,
 depends on `prism-verify` and transitively on `prism` (for
 `certify_from_trace`) and `uor-foundation` (for wire-format types), but
-not on the rest of
-`` prism’s pipeline runtime that the user never invokes. The application author depends on `prism ``
-(which re-exports
-`` uor-foundation’s vocabulary so the author imports only one crate) and transitively on `uor-foundation ``,
-but not on `prism-verify` (which they do not invoke during execution).
-The split keeps each consumer’s compile-time and runtime dependency
-graphs minimal and makes the boundary between substrate and runtime
-explicit.
+not on the rest of `prism`'s pipeline runtime that the user never
+invokes. The application author depends on `prism` (which re-exports
+`uor-foundation`'s vocabulary so the author imports only one crate) and
+transitively on `uor-foundation`, but not on `prism-verify` (which they
+do not invoke during execution). The split keeps each consumer’s
+compile-time and runtime dependency graphs minimal and makes the
+boundary between substrate and runtime explicit.
 
 **Rejected alternative**: A single `uor-foundation` crate with feature
 flags for runtime and verify functionality. Rejected because
@@ -188,7 +187,7 @@ zero-cost runtime requirement. The bilateral enforcement prevents drift
 on either side: `uor-foundation` cannot drift from what `prism` requires
 (foundation-side check), and the application author’s code cannot drift
 from what `prism` exposes (author-side check). The cost is that
-\`prism’s bounds are part of its public API; changing them changes what
+`prism`'s bounds are part of its public API; changing them changes what
 conforming foundations and conforming author crates look like, and is
 therefore an architecturally significant decision that requires its own
 ADR.
@@ -239,7 +238,7 @@ crates in a fixed three-position pattern:
 
 - The application author’s crate selects the implementation, by passing
   a concrete type (e.g., `DefaultHostTypes`, or a custom type the author
-  provides) into \`prism’s bounded surface. The selection is the only
+  provides) into `prism`'s bounded surface. The selection is the only
   point at which variation actually occurs.
 
 The third position generalizes per ADR-030: the original `Hasher` trait
@@ -268,7 +267,7 @@ declaration site.
 by the author and only at the author’s compile time. The foundation
 cannot vary on the author’s behalf; `prism` cannot vary on the author’s
 behalf; both are fixed at the architecture’s level. The author’s
-selection is bounded by \`prism’s declared bounds; a selection that does
+selection is bounded by `prism`'s declared bounds; a selection that does
 not satisfy the bounds is a compile error in the author’s crate. This
 makes substitution rigid in the right way: variation is structural (the
 axis as a whole), not parametric (no per-application customization
@@ -284,12 +283,12 @@ axis-position-defined.
 
 **Rejected alternative 1**: Define the axes in `prism` rather than
 `uor-foundation`. Rejected because the dependency direction would
-invert:
-`` uor-foundation’s UOR-domain types and wire-format types reference these axes in their own type signatures; if the axes were in `prism ``,
-`uor-foundation` could not specify these types without depending on
-`prism`, which would make `uor-foundation` no longer the substrate. The
-substrate is what defines the axis traits; the runtime is what binds
-them.
+invert: `uor-foundation`'s UOR-domain types and wire-format types
+reference these axes in their own type signatures; if the axes were in
+`prism`, `uor-foundation` could not specify these types without
+depending on `prism`, which would make `uor-foundation` no longer the
+substrate. The substrate is what defines the axis traits; the runtime is
+what binds them.
 
 **Rejected alternative 2**: A single substitution axis (a "host" trait
 combining all three concerns). Rejected because the three axes have
@@ -316,11 +315,12 @@ sequence of `TraceEvent` values with length-prefixed payloads, the
 The encoding is little-endian throughout, with length prefixes that
 allow forward-compatible payload extension while preserving strict
 variant validation. The wire format is **defined** (as data definitions)
-in `` uor-foundation’s `bridge `` component; **produced** by
-`` prism’s pipeline; consumed by `prism-verify’s re-export of `prism’s `certify_from_trace ``.
+in `uor-foundation`'s `bridge` component; **produced** by `prism`'s
+pipeline; **consumed** by `prism-verify`'s re-export of `prism`'s
+`certify_from_trace`.
 
 **Consequences**: A non-Rust verifier implementation can be written
-against the format specification without reading \`uor-foundation’s
+against the format specification without reading `uor-foundation`'s
 source code. The format is part of the architecture, not an
 implementation choice; changing it is a normative architectural change
 that requires its own ADR. The length-prefix-on-events discipline allows
@@ -351,8 +351,9 @@ is a tuple of `kind: CertificateKind` and
 `(ContentFingerprint, hasher_identifier: u32)`. The wire encoding is
 little-endian, length-prefixed, variant-discriminator-prefixed. Like the
 trace wire format (ADR-008), the certificate wire format is **defined**
-in `` uor-foundation’s `bridge `` component; **produced** by
-`` prism’s pipeline at the certificate-emission stage; consumed by `prism-verify’s re-export of `prism’s `certify_from_trace ``.
+in `uor-foundation`'s `bridge` component; **produced** by `prism`'s
+pipeline at the certificate-emission stage; **consumed** by
+`prism-verify`'s re-export of `prism`'s `certify_from_trace`.
 
 **Consequences**: The certificate format is fixed across
 implementations. Two `Grounded<T>` values produced by the same author
@@ -421,17 +422,17 @@ Rust compiler is the entire enforcement mechanism in both crates
 
 For the four UOR-domain types in `uor-foundation`: the `pub(crate)`
 constructors are callable only from within `uor-foundation`. Cross-crate
-construction goes through `` uor-foundation’s `mint primitives ``
-component (a separate cross-crate-public surface), which the
-architectural commitment in ADR-016 reserves for \`prism’s pipeline as
-the sole sanctioned caller.
+construction goes through `uor-foundation`'s `mint primitives` component
+(a separate cross-crate-public surface), which the architectural
+commitment in ADR-016 reserves for `prism`'s pipeline as the sole
+sanctioned caller.
 
 For the three Prism-mechanism types in `prism`: the `pub(crate)`
 constructors are callable only from within `prism`. The only callers are
 `pipeline::run` (along the principal data path) and `certify_from_trace`
-(during verification, in
-`` prism’s replay component, re-exported by `prism-verify ``). There is
-no cross-crate construction surface for this group.
+(during verification, in `prism`'s replay component, re-exported by
+`prism-verify`). There is no cross-crate construction surface for this
+group.
 
 **Consequences**: The seal for each type cannot be bypassed except by
 writing source code inside its owning crate. For the UOR-domain four,
@@ -457,7 +458,7 @@ add a layer of indirection that does not strengthen the seal.
 Rejected because the four UOR-domain types belong to the substrate
 (consumed by every Prism implementation regardless of which runtime is
 producing values), and the three Prism-mechanism types belong to the
-runtime (specific to \`prism’s pipeline implementation). Co-locating
+runtime (specific to `prism`'s pipeline implementation). Co-locating
 them would force the substrate to carry the runtime’s seal regime,
 inverting the dependency direction.
 
@@ -481,7 +482,7 @@ the kernel/primitives substrate, and the mint primitives. It does NOT
 own a pipeline runtime. `prism` is the runtime: it owns the pipeline,
 the three Prism-mechanism sealed types' seal regime, the replay
 machinery, the operation-declaration vocabulary, and the standard type
-library, all closed under \`uor-foundation’s vocabulary (ADR-013).
+library, all closed under `uor-foundation`'s vocabulary (ADR-013).
 
 **Consequences**: An alternative Prism runtime could in principle be
 implemented as a different crate (`prism-2`) that consumes the same
@@ -491,10 +492,9 @@ the runtime is the variable layer. `uor-foundation` is also smaller as a
 result — it carries only what every conceivable Prism runtime would
 need, not the runtime mechanism itself. Application authors and
 verification consumers do not perceive this split: the author imports
-`prism`, which re-exports
-`` uor-foundation’s vocabulary; the user imports `prism-verify ``, which
-re-exports `` prism’s `certify_from_trace `` and `Certified` plus
-\`uor-foundation’s wire-format types.
+`prism`, which re-exports `uor-foundation`'s vocabulary; the user
+imports `prism-verify`, which re-exports `prism`'s `certify_from_trace`
+and `Certified` plus `uor-foundation`'s wire-format types.
 
 **Rejected alternative 1**: The pipeline lives in `uor-foundation`.
 Rejected because it conflates substrate and runtime: the substrate’s job
@@ -517,23 +517,21 @@ boundaries than placing the entire pipeline in `prism`.
 
 **Context**: `prism` is the Prism runtime; it sits on top of
 `uor-foundation` and produces sealed values consumable by the
-application author. Two architectural choices determine
-`` prism’s relationship to `uor-foundation ``: closure (every type and
-operation `prism` exposes is derived from
-`` uor-foundation’s vocabulary) versus extension (`prism `` may
-introduce primitive types or `PrimitiveOp` discriminants of its own,
-independently of `uor-foundation`).
+application author. Two architectural choices determine `prism`'s
+relationship to `uor-foundation`: closure (every type and operation
+`prism` exposes is derived from `uor-foundation`'s vocabulary) versus
+extension (`prism` may introduce primitive types or `PrimitiveOp`
+discriminants of its own, independently of `uor-foundation`).
 
-**Decision**: `prism` is closed under
-`` uor-foundation’s vocabulary. Every type `prism `` exposes is derived
-from
-`` uor-foundation’s type-declaration vocabulary; every operation declaration `prism’s vocabulary admits composes `uor-foundation::PrimitiveOp ``
-discriminants. `prism` introduces no primitive types and no primitive
-operations of its own. The three Prism-mechanism sealed types
-(`Validated`, `Grounded`, `Certified`) are **seals over**
-\`uor-foundation’s types and the trace/certificate wire-format types,
-not new primitive types — they wrap and add invariants but do not
-introduce new domain content.
+**Decision**: `prism` is closed under `uor-foundation`'s vocabulary.
+Every type `prism` exposes is derived from `uor-foundation`'s
+type-declaration vocabulary; every operation declaration `prism`'s
+vocabulary admits composes `uor-foundation::PrimitiveOp` discriminants.
+`prism` introduces no primitive types and no primitive operations of its
+own. The three Prism-mechanism sealed types (`Validated`, `Grounded`,
+`Certified`) are **seals over** `uor-foundation`'s types and the
+trace/certificate wire-format types, not new primitive types — they wrap
+and add invariants but do not introduce new domain content.
 
 **Consequences**: A `prism` amendment that needs a new primitive type or
 `PrimitiveOp` discriminant cannot proceed without first amending
@@ -572,15 +570,16 @@ substrate itself.
 
 Substrate amendments per TR-08 to date: ADR-032 extends
 `ConstrainedTypeShape` with the `CYCLE_SIZE: u64` associated const
-(consumed by
-`` first_admit’s measure-literal emission per ADR-026 G16); ADR-033 adds `Term::ProjectField ``
-(eleventh variant) for product-shape field-access projection per
-ADR-029; the `PrimitiveOp` catalog has extended through foundation 0.3.5
-(adding `Le`/`Lt`/`Ge`/`Gt`/`Concat`); ADR-022 D3 G3, ADR-026 G12, and
-ADR-029’s Term::Application fold-rule reference the catalog as
-snapshot-specific. ADR-034 adds `Term::FirstAdmit` (twelfth variant) for
-bounded search with structural short-circuit and extends
-`` Term::Recurse’s fold-rule with iteration-counter binding via the foundation-fixed `RECURSE_IDX_NAME_INDEX ``.
+(consumed by `first_admit`'s measure-literal emission per ADR-026 G16);
+ADR-033 adds `Term::ProjectField` (eleventh variant) for product-shape
+field-access projection per ADR-029; the `PrimitiveOp` catalog has
+extended through foundation 0.3.5 (adding `Le`/`Lt`/`Ge`/`Gt`/`Concat`);
+ADR-022 D3 G3, ADR-026 G12, and ADR-029’s Term::Application fold-rule
+reference the catalog as snapshot-specific. ADR-034 adds
+`Term::FirstAdmit` (twelfth variant) for bounded search with structural
+short-circuit and extends `Term::Recurse`'s fold-rule with
+iteration-counter binding via the foundation-fixed
+`RECURSE_IDX_NAME_INDEX`.
 
 ADR-035 adds nine ψ-chain Term variants (`Nerve`, `ChainComplex`,
 `HomologyGroups`, `Betti`, `CochainComplex`, `CohomologyGroups`,
@@ -679,12 +678,12 @@ semantics are corrected). The wire-format version constant bumps for the
 discipline change because traces emitted prior to ADR-050 carry
 width-truncated arithmetic results, which differ structurally from
 post-ADR-050 emissions. ADR-051 IS a substrate amendment — it widens
-`` Term::Literal’s value carrier from `u64 `` to `TermValue` (byte
-sequence sized to `level.witt_length() / 8`); the wire-format version
-constant bumps for the literal-record discipline. ADR-052 is **not** a
-substrate amendment — it amends the `axis!` SDK macro’s emission
-discipline to admit parametric impl types via a generic-form companion
-macro; the substrate’s `AxisExtension` trait and the catamorphism’s
+`Term::Literal`'s value carrier from `u64` to `TermValue` (byte sequence
+sized to `level.witt_length() / 8`); the wire-format version constant
+bumps for the literal-record discipline. ADR-052 is **not** a substrate
+amendment — it amends the `axis!` SDK macro’s emission discipline to
+admit parametric impl types via a generic-form companion macro; the
+substrate’s `AxisExtension` trait and the catamorphism’s
 `Term::AxisInvocation` fold-rule are unchanged. ADR-053 IS a substrate
 amendment — it extends the `PrimitiveOp` catalog with `Div`, `Mod`,
 `Pow` (catalog now 18 variants); foundation declares the three new
@@ -713,7 +712,7 @@ would have to enumerate primitives across both crates, and alternative
 runtimes would each carry their own primitive extensions, defeating the
 substrate-as-shared-vocabulary property.
 
-**Rejected alternative 2**: `prism` re-exports \`uor-foundation’s
+**Rejected alternative 2**: `prism` re-exports `uor-foundation`'s
 vocabulary unchanged but its standard type library is allowed to
 introduce new primitive types. Rejected because the standard type
 library is, by definition, convenient pre-declared types built from
@@ -734,28 +733,30 @@ only the vocabulary (the author declares operations as compositions of
 `uor-foundation::PrimitiveOp` discriminants).
 
 **Decision**: `prism` ships the vocabulary, not operations. Operations
-are application-author declarations expressed in
-`` prism’s operation-declaration vocabulary, ultimately reducing to compositions of `uor-foundation::PrimitiveOp ``
-discriminants. The author writes the declaration; `prism` provides
-combinators, type-level constraints, and witnessing scaffolds; the Rust
-toolchain enforces the composition’s well-typedness.
+are application-author declarations expressed in `prism`'s
+operation-declaration vocabulary, ultimately reducing to compositions of
+`uor-foundation::PrimitiveOp` discriminants. The author writes the
+declaration; `prism` provides combinators, type-level constraints, and
+witnessing scaffolds; the Rust toolchain enforces the composition’s
+well-typedness.
 
 **Consequences**: Two applications using the same primitive set may
 declare entirely different operation surfaces, each well-typed against
-`` prism’s vocabulary. The architecture is operation-extensible by design: extension is the author’s act, not a `prism ``
-release. `prism` versions do not need to change to support new
-operations; they need to change only when the vocabulary itself is
-extended (which requires `uor-foundation` amendment per ADR-013). The
-cost is that authors who want pre-built operations need to either
-compose them themselves or import a third-party library that does so;
-the standard type library (`standardTypeLibraryComp`) is the closest
-thing `prism` provides to pre-built operations, and even it is built
-from existing vocabulary, not from a different layer.
+`prism`'s vocabulary. The architecture is operation-extensible by
+design: extension is the author’s act, not a `prism` release. `prism`
+versions do not need to change to support new operations; they need to
+change only when the vocabulary itself is extended (which requires
+`uor-foundation` amendment per ADR-013). The cost is that authors who
+want pre-built operations need to either compose them themselves or
+import a third-party library that does so; the standard type library
+(`standardTypeLibraryComp`) is the closest thing `prism` provides to
+pre-built operations, and even it is built from existing vocabulary, not
+from a different layer.
 
 **Rejected alternative**: `prism` ships a library of pre-implemented
 operations. Rejected because it would require `prism` to anticipate the
 application domains its consumers work in, which is an open-ended
-obligation; \`prism’s release cadence would couple to domain-specific
+obligation; `prism`'s release cadence would couple to domain-specific
 operation requests, defeating the substrate-stability property.
 
 ## ADR-015 — Repo split: `uor-foundation` in UOR-Framework, `prism` and `prism-verify` in Prism
@@ -810,43 +811,44 @@ crate (the three Prism-mechanism types in `prism`), `pub(crate)` is
 sufficient: the type’s owning crate is the only crate that can construct
 values of the type. For sealed types where construction must cross a
 crate boundary (the four UOR-domain types in `uor-foundation`, which
-`` prism’s pipeline must construct), `pub(crate) `` alone is
-insufficient: `prism` cannot reach `` uor-foundation’s `pub(crate) ``
-constructors directly. Some mechanism is required to bridge this gap.
+`prism`'s pipeline must construct), `pub(crate)` alone is insufficient:
+`prism` cannot reach `uor-foundation`'s `pub(crate)` constructors
+directly. Some mechanism is required to bridge this gap.
 
 **Decision**: `uor-foundation` exposes a set of `pub` mint primitives —
 `mint_datum`, `mint_triad`, `mint_derivation`, `mint_freerank`,
 `mint_product_witness`, `mint_coproduct_witness`,
 `mint_cartesian_witness` — that take type-level-validated inputs and
 internally call the `pub(crate)` constructors of the four UOR-domain
-sealed types. The architectural commitment is that \`prism’s pipeline is
+sealed types. The architectural commitment is that `prism`'s pipeline is
 the only sanctioned caller of these mint primitives. The commitment is
 normative; it is not a Rust-language access restriction. A Prism
-implementation in which any code other than \`prism’s pipeline calls a
+implementation in which any code other than `prism`'s pipeline calls a
 mint primitive is not a Prism implementation.
 
 The three Prism-mechanism sealed types (`Validated`, `Grounded`,
 `Certified`) are NOT exposed via cross-crate construction. They are
 sealed in `prism` itself; the constructors are `pub(crate)` to `prism`
-and the only callers are
-`` prism’s pipeline (along the principal data path) and `prism’s replay (during verification, re-exported by `prism-verify ``
-as `certify_from_trace`).
+and the only callers are `prism`'s pipeline (along the principal data
+path) and `prism`'s replay (during verification, re-exported by
+`prism-verify` as `certify_from_trace`).
 
 **Consequences**: TC-02 holds across both crates uniformly. For the four
-UOR-domain types, the seal is mediated by
-`` uor-foundation’s mint primitives plus the architectural commitment in this ADR; for the three Prism-mechanism types, the seal is mediated by `prism’s `pub(crate) ``
+UOR-domain types, the seal is mediated by `uor-foundation`'s mint
+primitives plus the architectural commitment in this ADR; for the three
+Prism-mechanism types, the seal is mediated by `prism`'s `pub(crate)`
 constructors directly. Conformance to the architectural commitment is
-observable: code that calls a mint primitive from outside
-`` prism’s pipeline is non-conforming. The primary risk is silent non-conformance: a future contributor to `prism ``
-could call a mint primitive from outside the pipeline component; this
-would be a code-review concern, since the language does not catch it.
-The mitigation is a code-level lint that can be added to \`prism’s CI to
-detect mint-primitive calls outside the pipeline component; the wiki
-does not normatively require this lint, only the architectural
-commitment.
+observable: code that calls a mint primitive from outside `prism`'s
+pipeline is non-conforming. The primary risk is silent non-conformance:
+a future contributor to `prism` could call a mint primitive from outside
+the pipeline component; this would be a code-review concern, since the
+language does not catch it. The mitigation is a code-level lint that can
+be added to `prism`'s CI to detect mint-primitive calls outside the
+pipeline component; the wiki does not normatively require this lint,
+only the architectural commitment.
 
 **Rejected alternative 1**: A friend-module mechanism (granting `prism`
-privileged access to `` uor-foundation’s `pub(crate) `` constructors).
+privileged access to `uor-foundation`'s `pub(crate)` constructors).
 Rejected because Rust has no friend-module mechanism. Implementing one
 through unsafe transmutes or other tricks would be a runtime cost (TC-01
 violation) and would remove the seal’s benefit by introducing a
@@ -870,19 +872,21 @@ without the runtime cost or surface complication tokens introduce.
 
 **Status**: Accepted.
 
-**Context**: \`prism’s standard library exposes pre-declared types built
-from \`uor-foundation’s vocabulary. Application authors and
+**Context**: `prism`'s standard library exposes pre-declared types built
+from `uor-foundation`'s vocabulary. Application authors and
 schema-import tools target these types. For interoperability —
 consistent traces, replayable certificates, schema-import tool stability
 — values produced by different applications using the same standard type
 must address identically in UOR.
 
-**Decision**: Every type in
-`` prism’s standard library is a canonical UOR-address mapping for its shape. Each standard type’s UOR IRI is content-deterministic in its constraint declaration (which composes `uor-foundation’s vocabulary per ADR-013). Two applications using the same `prism ``
-standard type produce values with the same UOR IRI. The standard library
-catalog — the specific named types `prism` ships — is published in
-\`prism’s crate documentation, not in this wiki; the wiki commits to
-canonicality of the mappings, not to a specific catalog.
+**Decision**: Every type in `prism`'s standard library is a canonical
+UOR-address mapping for its shape. Each standard type’s UOR IRI is
+content-deterministic in its constraint declaration (which composes
+`uor-foundation`'s vocabulary per ADR-013). Two applications using the
+same `prism` standard type produce values with the same UOR IRI. The
+standard library catalog — the specific named types `prism` ships — is
+published in `prism`'s crate documentation, not in this wiki; the wiki
+commits to canonicality of the mappings, not to a specific catalog.
 
 **Consequences**: The standard library is a canonical addressing
 surface. Schema-import tools that emit `prism::Bytes32` produce traces
@@ -890,14 +894,14 @@ and certificates that address consistently regardless of which
 application runs them. Application authors who hand-declare a type with
 the same constraints as a standard type produce the same UOR address
 (closure makes IRIs derivative, not namespace-claimed). Authors are not
-limited to the standard library: through
-`` prism’s re-exports of `uor-foundation’s type-declaration vocabulary (`ConstrainedTypeShape ``,
+limited to the standard library: through `prism`'s re-exports of
+`uor-foundation`'s type-declaration vocabulary (`ConstrainedTypeShape`,
 `Grounding`, the shape proc-macros, the substitution-axis traits),
 authors declare their own types and run them through the pipeline as
 first-class Prism types. Author-declared types receive the same
 content-deterministic IRIs, the same UORassembly enforcement, and the
 same sealing properties as standard library types — the standard library
-is convenience, not capability. The catalog evolves under \`prism’s
+is convenience, not capability. The catalog evolves under `prism`'s
 release discipline; addition of new standard types is additive within a
 major version. The wiki specifies the architectural commitment;
 release-management discipline is operational.
@@ -913,7 +917,7 @@ it.
 wiki. Rejected because the catalog is operational content — it grows as
 application domains surface needs — and pinning it in the wiki would
 force wiki revisions for every catalog addition. The wiki commits to
-canonicality; the catalog lives in \`prism’s crate documentation.
+canonicality; the catalog lives in `prism`'s crate documentation.
 
 ## ADR-018 — `HostBounds` capacity completeness
 
@@ -953,8 +957,9 @@ capacity bound outside `HostBounds`. Specifically:
   `HostBounds`; they do not appear as free-standing items in the
   foundation’s surface.
 
-Every signature in
-`` prism’s and `uor-foundation’s public API that admits a value with a capacity-bounded width parameterizes that width through the application’s selected `HostBounds ``.
+Every signature in `prism`'s and `uor-foundation`'s public API that
+admits a value with a capacity-bounded width parameterizes that width
+through the application’s selected `HostBounds`.
 `[u8; H::FINGERPRINT_MAX_BYTES]` (or its equivalent) is the canonical
 pattern; `[u8; FINGERPRINT_MAX_BYTES]` referring to a free-standing
 constant is non-conforming.
@@ -977,7 +982,7 @@ capacity-bounded value. The substrate provides `DefaultHostBounds` as a
 convenience for applications whose capacities match the default
 selection; applications with different capacity needs provide their own
 impl, which the bilateral compile-time UORassembly contract (TC-04)
-verifies against \`prism’s declared bounds.
+verifies against `prism`'s declared bounds.
 
 ADR-037 completes this commitment for data-shape capacities. Fourteen
 free-standing `pub const usize` data-shape capacity caps across the
@@ -1024,53 +1029,54 @@ the locus at the foundation.
 through a fourth substitution axis, leaving `HostBounds` to mean only
 "the present narrow set of capacities." Rejected because there is no
 principled distinction between "host bounds" and "other capacity
-bounds"; a fourth axis would duplicate
-`` HostBounds’s role and create an opaque allocation rule for which capacities go where. The principled position is that `HostBounds ``
-is the carrier of every capacity, and the trait’s associated-constant
-surface enumerates them.
+bounds"; a fourth axis would duplicate `HostBounds`'s role and create an
+opaque allocation rule for which capacities go where. The principled
+position is that `HostBounds` is the carrier of every capacity, and the
+trait’s associated-constant surface enumerates them.
 
 ## ADR-019 — Foundation is a closed signature endofunctor; `Term` is its initial algebra; `pipeline::run` is the catamorphism
 
 **Status**: Accepted.
 
-**Context**: ADR-013 commits Prism to closure under
-`` uor-foundation’s vocabulary: every type `prism `` exposes derives
-from
-`` uor-foundation’s type-declaration vocabulary; every operation declaration composes `uor-foundation::PrimitiveOp ``
-discriminants. TC-01 commits Prism to a zero-cost runtime: no Prism
-runtime layer mediates the function call into `pipeline::run`. The two
-have been stated as separate properties. They are not separate; they are
-two halves of one categorical theorem, and stating that theorem in its
-native vocabulary lets the rest of the architecture compose against it
-without re-deriving the result at every reference site.
+**Context**: ADR-013 commits Prism to closure under `uor-foundation`'s
+vocabulary: every type `prism` exposes derives from `uor-foundation`'s
+type-declaration vocabulary; every operation declaration composes
+`uor-foundation::PrimitiveOp` discriminants. TC-01 commits Prism to a
+zero-cost runtime: no Prism runtime layer mediates the function call
+into `pipeline::run`. The two have been stated as separate properties.
+They are not separate; they are two halves of one categorical theorem,
+and stating that theorem in its native vocabulary lets the rest of the
+architecture compose against it without re-deriving the result at every
+reference site.
 
-**Decision**:
-`` uor-foundation’s vocabulary is the signature category of Prism’s typed routes. The category’s objects are `ConstrainedTypeShape ``
-impls under the substitution-axis selections; its morphisms are typed
-compositions of `PrimitiveOp` discriminants and `Term::Application`
-constructions. The category supports a **signature endofunctor** F whose
-signature is enriched: first-order algebraic constructors (one per
-`PrimitiveOp` discriminant; one per first-order `Term` variant —
-`Literal`, `Application`, `Lift`, `Project`), plus binding (`Variable`),
-case analysis (`Match`), explicit fixed-point (`Recurse`), explicit
-unfold (`Unfold`), and failure-promote (`Try`). `Term` is F’s **initial
-algebra** in this enriched sense: any well-typed term tree is an element
-of the free term language F generates from its enriched signature, and
-any carrier supporting the same enriched structure admits a unique
-structure-preserving map from `Term`. Initiality entails that for any
-such carrier (any carrier with operations matching the enriched
-signature), there is a **unique** structure-preserving map from `Term`
-into that carrier — the **catamorphism** into the carrier.
-`pipeline::run` is the catamorphism into the runtime carrier (carrier
-parameterized by the substitution axes; see **Consequences**); the
-replay surface is the dual **anamorphism** the trace witnesses; the four
-UOR-domain sealed types and the three Prism-mechanism sealed types are
-**fixed points** of the typed pipeline endofunctor (distinct from F; see
-section 8, Fixed Points). The categorical reading is normative: the
-architecture’s behavior is determined by the structure F + initial
-algebra + catamorphism, and any Prism implementation that admits a
-route, sealed-type construction, or trace replay outside this structure
-is non-conforming. The catamorphism’s per-variant evaluation semantics —
+**Decision**: `uor-foundation`'s vocabulary is the **signature
+category** of Prism’s typed routes. The category’s objects are
+`ConstrainedTypeShape` impls under the substitution-axis selections; its
+morphisms are typed compositions of `PrimitiveOp` discriminants and
+`Term::Application` constructions. The category supports a **signature
+endofunctor** F whose signature is enriched: first-order algebraic
+constructors (one per `PrimitiveOp` discriminant; one per first-order
+`Term` variant — `Literal`, `Application`, `Lift`, `Project`), plus
+binding (`Variable`), case analysis (`Match`), explicit fixed-point
+(`Recurse`), explicit unfold (`Unfold`), and failure-promote (`Try`).
+`Term` is F’s **initial algebra** in this enriched sense: any well-typed
+term tree is an element of the free term language F generates from its
+enriched signature, and any carrier supporting the same enriched
+structure admits a unique structure-preserving map from `Term`.
+Initiality entails that for any such carrier (any carrier with
+operations matching the enriched signature), there is a **unique**
+structure-preserving map from `Term` into that carrier — the
+**catamorphism** into the carrier. `pipeline::run` is the catamorphism
+into the runtime carrier (carrier parameterized by the substitution
+axes; see **Consequences**); the replay surface is the dual
+**anamorphism** the trace witnesses; the four UOR-domain sealed types
+and the three Prism-mechanism sealed types are **fixed points** of the
+typed pipeline endofunctor (distinct from F; see section 8, Fixed
+Points). The categorical reading is normative: the architecture’s
+behavior is determined by the structure F + initial algebra +
+catamorphism, and any Prism implementation that admits a route,
+sealed-type construction, or trace replay outside this structure is
+non-conforming. The catamorphism’s per-variant evaluation semantics —
 the fold-rules that turn Term-shaped input into carrier-shaped output by
 induction on Term structure — are specified normatively in ADR-029.
 ADR-019 establishes the categorical structure (initial algebra, unique
@@ -1090,7 +1096,7 @@ lets later commitments — `PrismModel` (ADR-020), the relationship
 between trace and certificate, the seal regime’s coverage of fixed
 points — compose against initiality, completeness, and uniqueness rather
 than re-establishing them per reference. The vocabulary
-\`uor-foundation’s public surface gains is editorial: signature
+`uor-foundation`'s public surface gains is editorial: signature
 endofunctor, F-algebra, initial algebra, catamorphism, anamorphism,
 fixed point. None of these names a new runtime concern; each names a
 structure already present in the architecture.
@@ -1119,11 +1125,13 @@ the three crates.
 
 **Rejected alternative 1**: Continue stating closure (ADR-013) and
 zero-cost runtime (TC-01) as separate, independently-derived properties.
-Rejected because the architecture’s higher commitments
-(`` PrismModel’s monomorphism-via-compilation in ADR-020; the trace’s role as the anamorphism’s witness; the standard library’s status as canonical UOR addresses in ADR-017) all rely on initiality of `Term ``
-against a closed signature. Re-deriving initiality at every reference
-site is editorially costly and obscures the load-bearing structure;
-stating it once as ADR-019 lets every later commitment cite it.
+Rejected because the architecture’s higher commitments (`PrismModel`'s
+monomorphism-via-compilation in ADR-020; the trace’s role as the
+anamorphism’s witness; the standard library’s status as canonical UOR
+addresses in ADR-017) all rely on initiality of `Term` against a closed
+signature. Re-deriving initiality at every reference site is editorially
+costly and obscures the load-bearing structure; stating it once as
+ADR-019 lets every later commitment cite it.
 
 **Rejected alternative 2**: State the categorical structure but apply it
 only to the term language, leaving the principal data path’s stage
@@ -1156,21 +1164,26 @@ mathematical names are normative.
 
 **Context**: ADR-019 establishes that a Prism application’s compiled
 form is the catamorphism induced by initiality of `Term` against
-`` prism’s declared F-algebra carrier. The structure is correct, but a developer reading the wiki for the first time and starting to build an application has no surface that names "the model I am declaring." Foundation owns the categorical machinery (ADR-019); `prism’s job is to surface it as the developer’s contract. Without that contract, the structure exists but is not actionable: the developer assembles `ConstrainedTypeShape ``
-impls, picks substitution-axis selections, and writes hand-rolled Rust
-to compose them, with no type system enforcing that the composition is
-the unique homomorphism the architecture demands. Real-world Prism
-applications observed in the field exhibit exactly this failure mode:
-the operations are foundation-vocabulary; the composition is hand-rolled
-outside the type system; the categorical structure (catamorphism +
-anamorphism + trace as residue object) exists in the documentation but
-not in the code.
+`prism`'s declared F-algebra carrier. The structure is correct, but a
+developer reading the wiki for the first time and starting to build an
+application has no surface that names "the model I am declaring."
+Foundation owns the categorical machinery (ADR-019); `prism`'s job is to
+surface it as the developer’s contract. Without that contract, the
+structure exists but is not actionable: the developer assembles
+`ConstrainedTypeShape` impls, picks substitution-axis selections, and
+writes hand-rolled Rust to compose them, with no type system enforcing
+that the composition is the unique homomorphism the architecture
+demands. Real-world Prism applications observed in the field exhibit
+exactly this failure mode: the operations are foundation-vocabulary; the
+composition is hand-rolled outside the type system; the categorical
+structure (catamorphism + anamorphism + trace as residue object) exists
+in the documentation but not in the code.
 
 **Decision**: `prism` exposes a public trait `PrismModel` codifying the
 application author’s hylomorphism contract. The trait carries three
 associated types — `Input`, `Output`, `Route` — and one method,
 `forward(input: Input) → Result<Grounded<Output>, PipelineFailure>`
-(signature aligned with `` pipeline::run’s contract). `Input `` and
+(signature aligned with `pipeline::run`'s contract). `Input` and
 `Output` are `ConstrainedTypeShape` impls declared in foundation
 vocabulary. `Route` is a type-level witness of the value-level term tree
 that maps `Input` to `Output`. The witness is emitted by a `prism`-side
@@ -1195,18 +1208,18 @@ method, fn arena_slice() -\> &'static \[Term\], that returns the route’s
 term-tree slice (the value-level state the macro emits alongside the
 impl); pipeline::run_route reads
 `<M::Route as FoundationClosed>::arena_slice()` to populate the
-`` CompileUnit’s `root_term ``. The route-emitting macro emits an impl
-of `FoundationClosed` for the witness it generates if and only if every
+`CompileUnit`'s `root_term`. The route-emitting macro emits an impl of
+`FoundationClosed` for the witness it generates if and only if every
 node in the witnessed tree is a foundation-vocabulary item; a witness
 for a tree that imports a function outside foundation vocabulary
 receives no impl, and the application fails to compile with an
 unsatisfied bound on `Route`. The check is performed at the
 application’s compile time by UORassembly (TC-04, ADR-006). `forward` is
-the catamorphism into
-`` pipeline::run’s runtime carrier; the application author does not write `forward’s body — `prism ``
-derives it from the model’s `Route` declaration via initiality of `Term`
-(ADR-019). The trait codifies a hylomorphism-with-verifiable-round-trip
-structure (catamorphism from `Input` to
+the catamorphism into `pipeline::run`'s runtime carrier; the application
+author does not write `forward`'s body — `prism` derives it from the
+model’s `Route` declaration via initiality of `Term` (ADR-019). The
+trait codifies a hylomorphism-with-verifiable-round-trip structure
+(catamorphism from `Input` to
 `Result<Grounded<Output>, PipelineFailure>`, recoverable anamorphism
 through the trace to `Certified<GroundingCertificate>`); it does not
 realize a standard categorical-optic shape, and the trait’s name derives
@@ -1234,7 +1247,7 @@ the route is an F-algebra, the compilation is the unique homomorphism
 induced by initiality, the runtime form is monomorphized native code —
 lives in foundation’s chapter (section 8, Foundation as a Signature
 Category). The two framings are the same statement at two levels of
-abstraction; \`PrismModel’s public-API documentation states the
+abstraction; `PrismModel`'s public-API documentation states the
 developer-facing one and cross-references the categorical one.
 
 **Consequences**: An application author who implements `PrismModel` for
@@ -1329,7 +1342,7 @@ foundation vocabulary. The bound on `Route` is the load-bearing
 enforcement; without it, the architecture’s commitments hold by author
 discipline rather than by type-system check. ADR-006 (bilateral
 compile-time UORassembly) requires that the contract be enforceable
-through Rust’s type system; `` PrismModel’s `Route `` bound is the
+through Rust’s type system; `PrismModel`'s `Route` bound is the
 type-level expression of that enforcement for the model declaration as a
 whole.
 
@@ -1497,10 +1510,14 @@ carries the architecture’s own internal V&V mechanism, distinct from
 external validation against the mathematics.
 
 **Rejected alternative 3**: Engage an external IV&V organization as the
-sole independence mechanism, treating
-`` prism-verify’s replay surface as an internal verification convenience. Rejected because the catamorphism + anamorphism split is the V/IV&V split structurally — the trace is the artifact crossing the boundary, and `prism-verify’s contract precludes it from re-running the catamorphism. External IV&V remains valuable as an additional check (a third party re-implementing `prism-verify ``
-against the trace strengthens the architectural claim) but is not the
-load-bearing independence mechanism.
+sole independence mechanism, treating `prism-verify`'s replay surface as
+an internal verification convenience. Rejected because the
+catamorphism + anamorphism split **is** the V/IV&V split structurally —
+the trace is the artifact crossing the boundary, and `prism-verify`'s
+contract precludes it from re-running the catamorphism. External IV&V
+remains valuable as an additional check (a third party re-implementing
+`prism-verify` against the trace strengthens the architectural claim)
+but is not the load-bearing independence mechanism.
 
 **Rejected alternative 4**: Specify a single global IL for the
 framework. Rejected because the framework spans consumer classes from
@@ -1678,18 +1695,17 @@ The target level MUST be strictly less than the operand’s level (lossy
 surjection); an upward `project` is a closure violation. `project` is a
 reserved macro-vocabulary identifier (parallel to `lift`).
 
-**G6 — `match`**. Rust syntax: \`match \<scrutinee_expr\> { \<pat1\> =\>
-\<arm_expr1\>, \<pat2\> =\> \<arm_expr2\>, …, \_ =\> \<default_expr\>
-}\`. Emitted:
-`Term::Match { scrutinee_index: <scrutinee_term_idx>, arms: TermList { start, len } }`
-where `arms` references a contiguous block of `2 * num_arms` terms in
-the arena, alternating pattern terms and arm-body terms. Accepted
-patterns: integer literal patterns (mapped to
-`Term::Literal { value, level: WittLevel::W8 }`) and the wildcard \`\_\`
-(mapped to `Term::Variable { name_index: u32::MAX }` as the wildcard
+**G6 — `match`**. Rust syntax: match \<scrutinee_expr\> { \<pat1\> =\>
+\<arm_expr1\>, \<pat2\> =\> \<arm_expr2\>, …, \_ =\> \<default_expr\> }.
+Emitted: Term::Match { scrutinee_index: \<scrutinee_term_idx\>, arms:
+TermList { start, len } } where `arms` references a contiguous block of
+`2 * num_arms` terms in the arena, alternating pattern terms and
+arm-body terms. Accepted patterns: integer literal patterns (mapped to
+Term::Literal { value, level: WittLevel::W8 }) and the wildcard \_
+(mapped to Term::Variable { name_index: u32::MAX } as the wildcard
 sentinel). Identifier patterns, tuple patterns, struct patterns, enum
 patterns, reference patterns, and range patterns are closure violations.
-The match MUST end with a wildcard arm (\`\_ =\> \<default_expr\>\`);
+The match MUST end with a wildcard arm (\_ =\> \<default_expr\>);
 non-exhaustive matches are closure violations. The pattern-arm
 alternation in the arms slice is the convention foundation’s
 catamorphism reads to dispatch.
@@ -1713,11 +1729,10 @@ directly to
 both foundation-fixed name indices are the SDK’s canonical lowering
 targets for these bindings, not fresh per-invocation indices.
 Foundation’s catamorphism resolves these Variable references within the
-enclosing
-`` Term::Recurse’s step subtree to the recursive call (binding `RECURSE_PLACEHOLDER_NAME_INDEX ``
-per ADR-029) and the current iteration counter (binding
-`RECURSE_IDX_NAME_INDEX` per ADR-034) respectively. `recurse` is a
-reserved macro-vocabulary identifier.
+enclosing `Term::Recurse`'s step subtree to the recursive call (binding
+`RECURSE_PLACEHOLDER_NAME_INDEX` per ADR-029) and the current iteration
+counter (binding `RECURSE_IDX_NAME_INDEX` per ADR-034) respectively.
+`recurse` is a reserved macro-vocabulary identifier.
 
 **G8 — `Unfold` (anamorphism)**. Rust syntax:
 `unfold(<seed_expr>, |<state_ident>| <step_expr>)` where `<seed_expr>`
@@ -1745,13 +1760,15 @@ richer handling architectures.
 macro assigns `<ident>` a fresh `name_index` (the next available;
 indices 1, 2, … in declaration order, with index 0 reserved for `input`
 per G2 and `u32::MAX` reserved per G6 / G9). Emitted: the
-`` <value_expr>’s term tree is appended to the arena; a binding-table entry is registered associating the new `name_index ``
-with the value’s term-tree root index; references to `<ident>` inside
-`<body_expr>` emit `Term::Variable { name_index: <assigned> }`. The
-`let` itself does not emit a Term variant; it modifies the binding-table
-mapping the macro assembles. Shadowing (declaring two
-`` let`s with the same identifier in the same scope) is a closure violation. Sequential `let`s in a block are accepted; the bindings stack with each `let’s `<ident> ``
-in scope through the remainder of the block.
+`<value_expr>`'s term tree is appended to the arena; a binding-table
+entry is registered associating the new `name_index` with the value’s
+term-tree root index; references to `<ident>` inside `<body_expr>` emit
+`Term::Variable { name_index: <assigned> }`. The `let` itself does not
+emit a Term variant; it modifies the binding-table mapping the macro
+assembles. Shadowing (declaring two `let`s with the same identifier in
+the same scope) is a closure violation. Sequential `let`s in a block are
+accepted; the bindings stack with each `let`'s `<ident>` in scope
+through the remainder of the block.
 
 **G11 — Block expressions and parentheses (transparent grouping)**. Rust
 syntax: `{ <stmts>; <tail_expr> }` and `(<expr>)`. The macro descends
@@ -1919,7 +1936,7 @@ pub trait FoundationClosed: __sdk_seal::Sealed {
 value-level term arena the `prism_model!` macro emits alongside the
 impl. `pipeline::run_route` reads it via
 `<M::Route as FoundationClosed>::arena_slice()` to populate the
-`` CompileUnit’s `root_term `` (D5). The foundation-sanctioned identity
+`CompileUnit`'s `root_term` (D5). The foundation-sanctioned identity
 route (`ConstrainedTypeInput`) implements the method returning `&[]` —
 the empty term tree, no transformation. The route-emitting macro emits
 an impl returning the parsed closure body’s term tree as a `const`
@@ -1968,16 +1985,16 @@ technically write `impl Sealed for …` but doing so is a non-conforming
 act flagged by the documentation and the naming convention. The
 architecture commits the `prism_model!` proc-macro as the only
 sanctioned emitter of these impls, in the same spirit as ADR-016’s
-commitment that \`prism’s pipeline is the only sanctioned caller of the
+commitment that `prism`'s pipeline is the only sanctioned caller of the
 mint primitives.
 
 **Rejected alternative (D1)**: Use `pub(crate)` Sealed in
 `prism::pipeline`. Rejected — the `prism_model!` proc-macro lives
-outside `` prism’s `pipeline `` module (typically in a sibling
-proc-macro crate `prism-macros` or a `prism::macros` module published as
-a separate compilation unit) and so cannot name a `pub(crate)`
-supertrait. The doc-hidden public module preserves the architectural
-commitment without violating Rust’s visibility rules.
+outside `prism`'s `pipeline` module (typically in a sibling proc-macro
+crate `prism-macros` or a `prism::macros` module published as a separate
+compilation unit) and so cannot name a `pub(crate)` supertrait. The
+doc-hidden public module preserves the architectural commitment without
+violating Rust’s visibility rules.
 
 **Rejected alternative (D3)**: Accept `Term::Application { … }`
 literal-arena syntax. Rejected — verbose to write, alien to Rust
@@ -2071,7 +2088,7 @@ big-endian as a `u64` content fingerprint. The result populates a
 transient
 `Binding { name_index: 0, type_index: 0, value_index: 0, surface: <M::Input as ConstrainedTypeShape>::IRI, content_address }`
 passed into `CompileUnitBuilder::bindings(&[transient_input])` before
-`validate()`. The transient binding lives in the \`CompileUnit’s
+`validate()`. The transient binding lives in the `CompileUnit`'s
 bindings slice alongside any static bindings the route declares.
 
 The foundation-fixed ceiling is the stable-Rust 1.83 equivalent of
@@ -2088,8 +2105,8 @@ foundation-parameter change rather than an application-side override.
 The foundation-sanctioned identity route (`ConstrainedTypeInput`)
 implements `IntoBindingValue` returning zero bytes (`MAX_BYTES = 0`);
 `into_binding_bytes` writes nothing and returns `Ok(0)`. The macro adds
-the trait bound to `` PrismModel’s `Input `` associated type when
-emitting impls (so author-declared inputs carry the bound).
+the trait bound to `PrismModel`'s `Input` associated type when emitting
+impls (so author-declared inputs carry the bound).
 
 **Consequences**: Routes that reference the `input` parameter resolve
 the `Term::Variable { name_index: 0 }` reference at runtime to the input
@@ -2111,17 +2128,16 @@ values flow through sanctioned constructors only.
 `serde::Serialize` impl. Rejected — `serde` is a heavyweight dependency
 for foundation; the canonical-byte-sequence requirement
 (content-addressing demands a single canonical serialization) is
-stricter than
-`` serde’s "any serializable form" contract; a `serde ``-driven path
-would invite the `bincode`/`postcard`/`json`-style debate that
-foundation’s compile-time-zero-cost discipline rules out. The dedicated
-trait surface is foundation-internal and has one canonical
+stricter than `serde`'s "any serializable form" contract; a
+`serde`-driven path would invite the `bincode`/`postcard`/`json`-style
+debate that foundation’s compile-time-zero-cost discipline rules out.
+The dedicated trait surface is foundation-internal and has one canonical
 implementation per shape.
 
 **Rejected alternative 2**: Make `pipeline::run_route` accept binding
 bytes directly (`run_route<…, M>(input_bytes: &[u8])`) rather than a
 typed `M::Input`. Rejected — pushes the serialization burden onto every
-caller, breaks the "developer writes \`model.forward(input)\`" surface
+caller, breaks the "developer writes `model.forward(input)`" surface
 ADR-020 commits to, and makes type-system enforcement of input-shape
 conformance impossible (the bytes are opaque to the type system).
 
@@ -2155,12 +2171,12 @@ rejected stable-Rust alternative.
 
 **Status**: Accepted.
 
-**Context**: ADR-013 commits `prism` to closure under
-`` uor-foundation’s vocabulary — every type `prism `` exposes derives
-from foundation’s type-declaration vocabulary, every operation composes
-`PrimitiveOp` discriminants. The closure is one-dimensional in ADR-013’s
-text: substrate vocabulary in, no extension. As the framework matures
-and applications declare structured routes (ADR-020), a second closure
+**Context**: ADR-013 commits `prism` to closure under `uor-foundation`'s
+vocabulary — every type `prism` exposes derives from foundation’s
+type-declaration vocabulary, every operation composes `PrimitiveOp`
+discriminants. The closure is one-dimensional in ADR-013’s text:
+substrate vocabulary in, no extension. As the framework matures and
+applications declare structured routes (ADR-020), a second closure
 surface appears at the `prism` layer — the operator set application
 authors compose to express routes — and a third at each implementation,
 where domain-specific verbs (named compositions of prism operators
@@ -2177,25 +2193,24 @@ closure**, each with its own carrier, its own operator set, and its own
 closure check. The three layers compose: each layer’s operators take
 operands from the layer below.
 
-Layer 1 — **Substrate closure**. Carrier:
-`` uor-foundation’s primitive vocabulary (the `Term `` enum’s variants,
-the `PrimitiveOp` discriminants, the `ConstraintRef` variants, the
-`WittLevel` ceiling). Operators: the algebra-level composers and
-endomorphisms that act on closures over the constraint vocabulary
-(specified in ADR-025). Closure check: every algebra reachable at
-substrate level decomposes under the substrate operator set into
-irreducibles drawn from foundation’s primitive vocabulary. ADR-013’s
-commitment is the type-and-operation half of substrate closure; ADR-025
-adds the operator-set half.
+Layer 1 — **Substrate closure**. Carrier: `uor-foundation`'s primitive
+vocabulary (the `Term` enum’s variants, the `PrimitiveOp` discriminants,
+the `ConstraintRef` variants, the `WittLevel` ceiling). Operators: the
+algebra-level composers and endomorphisms that act on closures over the
+constraint vocabulary (specified in ADR-025). Closure check: every
+algebra reachable at substrate level decomposes under the substrate
+operator set into irreducibles drawn from foundation’s primitive
+vocabulary. ADR-013’s commitment is the type-and-operation half of
+substrate closure; ADR-025 adds the operator-set half.
 
 Layer 2 — **Prism closure**. Carrier: routes over substrate-closed
-shapes — `ConstrainedTypeShape` impls bounded by
-`` prism’s declared bounds, composed into `forward `` bodies via the
-operator set. Operators: the prism operator set (specified in ADR-026).
-Closure check: every route reachable at prism level decomposes under the
-prism operator set into substrate-closed primitives. The macro’s
-`FoundationClosed` impl emission (ADR-020, ADR-022 D1) is the type-level
-expression of prism closure for whole-route declarations.
+shapes — `ConstrainedTypeShape` impls bounded by `prism`'s declared
+bounds, composed into `forward` bodies via the operator set. Operators:
+the prism operator set (specified in ADR-026). Closure check: every
+route reachable at prism level decomposes under the prism operator set
+into substrate-closed primitives. The macro’s `FoundationClosed` impl
+emission (ADR-020, ADR-022 D1) is the type-level expression of prism
+closure for whole-route declarations.
 
 Layer 3 — **Implementation closure**. Carrier: each implementation’s
 verb set — named, reusable compositions of prism operators applied to
@@ -2212,7 +2227,7 @@ operators is acyclic.
 
 **Verb declaration mechanism**: An implementation declares a verb via a
 `verb!` SDK macro (parallel to `prism_model!`, `output_shape!`, etc.).
-The macro takes a closure-bodied form analogous to \`prism_model!’s
+The macro takes a closure-bodied form analogous to `prism_model!`'s
 route declaration:
 
 ``` rust
@@ -2242,9 +2257,12 @@ substrate-extension axis via the `axis!` SDK macro per ADR-030,
 paralleling `verb!`. The macro emits the axis trait declaration, the
 sealed-trait marker, the kernel-identifier consts, and the dispatch glue
 the catamorphism uses. The closure check at the `axis!` invocation
-verifies the trait’s bounds satisfy
-`` AxisExtension’s contract (sealed, deterministic, #![no_std]-clean, output-bounded). Layer-3 implementations contribute both verbs (named compositions of operators) and axes (substrate-extension vocabularies); both go through SDK macros, both are sealed via __sdk_seal::Sealed, both participate in the closure check at the `prism_model! ``
-invocation site.
+verifies the trait’s bounds satisfy `AxisExtension`'s contract (sealed,
+deterministic, \#\![no_std\]-clean, output-bounded). Layer-3
+implementations contribute both verbs (named compositions of operators)
+and axes (substrate-extension vocabularies); both go through SDK macros,
+both are sealed via \_\_sdk_seal::Sealed, both participate in the
+closure check at the `prism_model!` invocation site.
 
 **Cross-implementation verb imports**: An implementation that wants to
 use verbs from another implementation declares them through a
@@ -2301,7 +2319,7 @@ implementation’s compile time.
 
 **Rejected alternative 1**: Treat all three closures as a single flat
 commitment under ADR-013. Rejected because ADR-013 is specifically about
-substrate’s relationship to \`uor-foundation’s type-and-operation
+substrate’s relationship to `uor-foundation`'s type-and-operation
 vocabulary; extending it to cover the operator-set surface and the
 implementation verb-pattern conflates three concerns with distinct
 change cadences (substrate vocabulary changes through foundation
@@ -2379,17 +2397,17 @@ primitive evaluates at the full Witt tower (W8 through
 `TERM_VALUE_MAX_BYTES`-bounded widths) with width =
 `max(operand widths)` for binary ops.
 
-- `after_op(src, n_bits)` for each `op ∈ Γ`: appends to
-  `` src’s witness set the constraints emitted by one application of `op ``
-  with a fresh LWE operand at width `n_bits`. The emission rule has a
-  **regime split**: a pre-triality rule applies for `n_bits < 4` (where
-  the address space cannot host the full T=3 cycle); a post-triality
-  rule applies for `n_bits ≥ 4` (where bits {0,1,2} close the triality
-  cycle and the bit-1 anchor establishes). The regime-split structure,
-  the constants T=3 (triality dimension) and O=8 (Hurwitz bound), and
-  the derived constant `pent = O − T = 5` are theorem-grounded — they
-  belong to the gauge-tower’s algebraic structure as
-  normed-division-algebra extensions, not to a chosen encoding.
+- `after_op(src, n_bits)` for each `op ∈ Γ`: appends to `src`'s witness
+  set the constraints emitted by one application of `op` with a fresh
+  LWE operand at width `n_bits`. The emission rule has a **regime
+  split**: a pre-triality rule applies for `n_bits < 4` (where the
+  address space cannot host the full T=3 cycle); a post-triality rule
+  applies for `n_bits ≥ 4` (where bits {0,1,2} close the triality cycle
+  and the bit-1 anchor establishes). The regime-split structure, the
+  constants T=3 (triality dimension) and O=8 (Hurwitz bound), and the
+  derived constant `pent = O − T = 5` are theorem-grounded — they belong
+  to the gauge-tower’s algebraic structure as normed-division-algebra
+  extensions, not to a chosen encoding.
 
 The disambiguator between `×` and structural coincidence is **PT_1**: an
 algebra whose witness is structurally site-disjoint with no tag-pinner
@@ -2550,30 +2568,30 @@ seven operators:
 
 - `compose(f, g)` — sequential function composition. Operands: two
   routes `f: A → B`, `g: B → C`. Result: route `A → C` whose term tree
-  is \`g’s tree with \`f’s tree substituted at \`g’s input variable
+  is `g`'s tree with `f`'s tree substituted at `g`'s input variable
   position. The macro lowers via sub-tree substitution at expansion
   time.
 
 - `parallel_compose(f, g)` — parallel composition at the morphism level.
   Operands: two routes `f: A → C`, `g: B → D`. Result: route
-  `A × B → C × D` whose term tree is the partition-product of
-  `` f’s and `g’s trees, with input components routed independently to each operand. Distinct from `partition_product ``
-  below: `partition_product` operates on shapes (type constructor);
-  `parallel_compose` operates on routes (morphism constructor). Both are
-  needed because a closed operator set is closed under both directions
-  of structural composition.
+  `A × B → C × D` whose term tree is the partition-product of `f`'s and
+  `g`'s trees, with input components routed independently to each
+  operand. Distinct from `partition_product` below: `partition_product`
+  operates on shapes (type constructor); `parallel_compose` operates on
+  routes (morphism constructor). Both are needed because a closed
+  operator set is closed under both directions of structural
+  composition.
 
 - `fold_n(n, init, |state, idx| step)` — bounded linear iteration.
   Operands: a compile-time-known iteration count `n` (a const literal, a
   substitution-axis-derived associated constant from `H`, `B`, or `A`,
   or a route-parameter), an initial state `init`, and a step closure
   binding `state` (the current accumulator) and `idx` (the iteration
-  index, ranging `0..n`). Result: route from
-  `` init’s type to the step’s accumulator type after `n `` iterations.
-  The macro lowers to either an unrolled `Term::Application` chain (when
-  `n` is a const literal at or below
-  `<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037, with `idx`
-  substituted as a `Term::Literal` at expansion time per unroll
+  index, ranging `0..n`). Result: route from `init`'s type to the step’s
+  accumulator type after `n` iterations. The macro lowers to either an
+  unrolled `Term::Application` chain (when `n` is a const literal at or
+  below `<B as HostBounds>::FOLD_UNROLL_THRESHOLD` per ADR-037, with
+  `idx` substituted as a `Term::Literal` at expansion time per unroll
   position) or `Term::Recurse { measure_index, base_index, step_index }`
   (when `n` exceeds the threshold or is parametric, with `state`
   resolved via `RECURSE_PLACEHOLDER_NAME_INDEX` and `idx` resolved via
@@ -2680,13 +2698,13 @@ remains available for **strategy** selection. The three-way split:
   reference evaluation would (the architecture’s structural-determinism
   commitment), differing only in wall-clock and resource profile.
 
-Foundation provides
-`` pipeline::run’s catamorphism as the default sequential evaluator for `Term::FirstAdmit ``
-(per ADR-029’s fold-rule). Implementations that override for parallelism
-or specialized hardware do so by intercepting the variant’s evaluation
-at the catamorphism’s entry; the architectural commitment is that the
-structural-determinism property holds across overrides — same (domain,
-predicate) pair → same first-admitting index regardless of strategy.
+Foundation provides `pipeline::run`'s catamorphism as the default
+sequential evaluator for `Term::FirstAdmit` (per ADR-029’s fold-rule).
+Implementations that override for parallelism or specialized hardware do
+so by intercepting the variant’s evaluation at the catamorphism’s entry;
+the architectural commitment is that the structural-determinism property
+holds across overrides — same (domain, predicate) pair → same
+first-admitting index regardless of strategy.
 
 The same three-way split applies to `fold_n` and `tree_fold`. For
 `fold_n`, foundation’s catamorphism evaluates `Term::Recurse` (with
@@ -2694,7 +2712,7 @@ iteration-counter binding per ADR-034) end-to-end; the
 implementation-runtime override is for strategy (e.g., loop unrolling
 beyond the macro’s static threshold, vectorized state updates), not
 load-bearing for structural correctness. For `tree_fold`, the macro
-lowers to a `fold_n` decomposition (G15), inheriting \`Term::Recurse’s
+lowers to a `fold_n` decomposition (G15), inheriting `Term::Recurse`'s
 evaluation semantics.
 
 **Consequences**: The prism operator set commits the architecture to
@@ -2801,7 +2819,7 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   `cartesian_product_shape!`**: the existing `cartesian_product_shape!`
   macro emits a Cartesian-pair `ConstrainedTypeShape` whose
   `SITE_COUNT = A::SITE_COUNT + B::SITE_COUNT` and whose `CONSTRAINTS`
-  are `` A’s and `B’s independently (a `Left × Right ``
+  are `A`'s and `B`'s independently (a `Left × Right`
   associated-type-pair structure for compositional pairing);
   `partition_product!` (G17) emits the same site count but with
   `CONSTRAINTS` combined per PT_3’s canonicalization rule (the
@@ -2894,24 +2912,24 @@ built from them that isn’t already a single Term variant.
 
 **Rejected alternative 3**: Make `first_admit` a substrate-layer
 operator (i.e., have foundation own the operator surface itself, not
-just structural primitives). Rejected —
-`` first_admit’s closure-body surface form (`first_admit(<domain>, |<idx>| <predicate>) ``)
-is a prism-level operator declaration that composes substrate primitives
-(the predicate body’s `Term` forms, the domain’s `<Domain>::CYCLE_SIZE`
-per ADR-032) under the operator’s typed-iso contract. Promoting the
-operator to substrate would conflate the prism layer’s role (operator
-declaration on substrate-closed shapes) with the substrate’s role
-(primitive type + operation vocabulary). The three-way responsibility
-split keeps the operator prism-level (G16) and the structural
-correctness foundation-level (`Term::FirstAdmit` per ADR-034 + the
-variant’s fold-rule per ADR-029); the implementation-runtime override
-per the split’s third position is for strategy (sequential, parallel,
+just structural primitives). Rejected — `first_admit`'s closure-body
+surface form (`first_admit(<domain>, |<idx>| <predicate>)`) is a
+prism-level operator declaration that composes substrate primitives (the
+predicate body’s `Term` forms, the domain’s `<Domain>::CYCLE_SIZE` per
+ADR-032) under the operator’s typed-iso contract. Promoting the operator
+to substrate would conflate the prism layer’s role (operator declaration
+on substrate-closed shapes) with the substrate’s role (primitive type +
+operation vocabulary). The three-way responsibility split keeps the
+operator prism-level (G16) and the structural correctness
+foundation-level (`Term::FirstAdmit` per ADR-034 + the variant’s
+fold-rule per ADR-029); the implementation-runtime override per the
+split’s third position is for strategy (sequential, parallel,
 GPU-accelerated, etc.), not for structural correctness — ADR-034
 reframed the runtime-strategy question so foundation’s catamorphism
 provides a default sequential evaluator while implementations may
 override for performance.
 
-## ADR-027 — Custom Output shape declaration: lifting \`GroundedShape’s seal through the SDK-macro path
+## ADR-027 — Custom Output shape declaration: lifting `GroundedShape`'s seal through the SDK-macro path
 
 **Status**: Accepted.
 
@@ -3153,9 +3171,10 @@ surface.
 
 **Rejected alternative 3**: Make Grounded generic in a value-carrier
 type (`Grounded<T, Value, Tag>`). Rejected — the bytes form is
-universal: every
-`` ConstrainedTypeShape’s value can be expressed as a fixed-capacity byte buffer. Generic value-carrier types proliferate without expressive gain; the Output shape’s `IRI ``
-already names the shape’s semantic interpretation.
+universal: every `ConstrainedTypeShape`'s value can be expressed as a
+fixed-capacity byte buffer. Generic value-carrier types proliferate
+without expressive gain; the Output shape’s `IRI` already names the
+shape’s semantic interpretation.
 
 **Rejected alternative 4**: Use a heap-allocated payload (`Vec<u8>`,
 `Box<[u8]>`, `Cow<[u8]>`). Rejected — foundation’s \#\![no_std\] posture
@@ -3172,8 +3191,7 @@ constants per ADR-037.
 **Status**: Accepted.
 
 **Context**: ADR-019 names `pipeline::run` as the catamorphism induced
-by
-`` Term’s initial-algebra structure: the unique morphism from `Term ``
+by `Term`'s initial-algebra structure: the unique morphism from `Term`
 to the host carrier `Result<Grounded<T>, PipelineFailure>`. The
 catamorphism’s defining property — turning Term-shaped input into
 carrier-shaped output by induction on Term structure — requires
@@ -3436,24 +3454,23 @@ payload (per ADR-028) before returning.
 
 **Catamorphism parameterization in (H, B, A, R, C)**: The fold-rules are
 parametric in the five substrate parameters per ADR-022 D5 + ADR-030 +
-ADR-036 + ADR-048.
-`` PrimitiveOp’s algebraic rules are determined by `H `` (HostTypes'
-value semantics); the Witt-level transitions (`Lift`, `Project`) are
-bounded by `B::WITT_LEVEL_MAX_BITS`; binding-table lookups consult the
-bindings populated through `IntoBindingValue` impls (whose serialization
-is the application’s canonical hash axis via ADR-023’s
-content-addressing); resolver-bound ψ-Term fold-rules per ADR-035
-consult
-`` R’s per-category accessors at evaluation time; the post-resolver typed-bandwidth admission per ADR-048 consults `C::evaluate(kappa_label) ``
-after ψ_9 emits the κ-label. The catamorphism’s identity as the
-**unique** morphism from `Term` to the carrier is preserved within each
-fixed `(H, B, A, R, C)` selection; different selections produce
-different output values from the same Term tree because the carrier
-itself differs (the H-indexed family of catamorphisms from ADR-019’s
-**Consequences**). The architectural commitment is that within any fixed
-`(H, B, A, R, C)`, the catamorphism is unique and deterministic — the
-structural-determinism property the framework’s "structural inference"
-claim depends on.
+ADR-036 + ADR-048. `PrimitiveOp`'s algebraic rules are determined by `H`
+(HostTypes' value semantics); the Witt-level transitions (`Lift`,
+`Project`) are bounded by `B::WITT_LEVEL_MAX_BITS`; binding-table
+lookups consult the bindings populated through `IntoBindingValue` impls
+(whose serialization is the application’s canonical hash axis via
+ADR-023’s content-addressing); resolver-bound ψ-Term fold-rules per
+ADR-035 consult `R`'s per-category accessors at evaluation time; the
+post-resolver typed-bandwidth admission per ADR-048 consults
+`C::evaluate(kappa_label)` after ψ_9 emits the κ-label. The
+catamorphism’s identity as the **unique** morphism from `Term` to the
+carrier is preserved within each fixed `(H, B, A, R, C)` selection;
+different selections produce different output values from the same Term
+tree because the carrier itself differs (the H-indexed family of
+catamorphisms from ADR-019’s **Consequences**). The architectural
+commitment is that within any fixed `(H, B, A, R, C)`, the catamorphism
+is unique and deterministic — the structural-determinism property the
+framework’s "structural inference" claim depends on.
 
 **Substitution-axis-realized verbs** (substrate context, not verb-body
 context per ADR-035): The
@@ -3581,7 +3598,7 @@ ZK-friendly compute; homomorphic operations on ciphertexts for FHE;
 specialized cryptographic primitives (pairings, commitments,
 signatures); approximate-arithmetic operations under specific rounding
 regimes. Each of these is structurally a substrate-extending vocabulary;
-each requires a typed contract distinct from \`Hasher’s
+each requires a typed contract distinct from `Hasher`'s
 bytes-in-bytes-out shape; each is application-domain-specific in a way
 that makes hardcoding the trait family at the substrate level
 antithetical to the framework’s parametric-in-axes commitment.
@@ -3716,15 +3733,17 @@ The fold-rule replaces the existing `Term::HasherProjection` fold-rule
 axis selection).
 
 **Closure check at `axis!` invocation**. The macro verifies that the
-trait’s bounds satisfy
-`` AxisExtension’s contract: sealed via __sdk_seal::Sealed; deterministic per fixed axis impl (no global state, no thread-local state); #![no_std]-clean (no heap allocation in kernel bodies); output-bounded (every kernel’s output fits within `MAX_OUTPUT_BYTES ``
-≤ `<B as HostBounds>::AXIS_OUTPUT_BYTES_MAX` per ADR-037); kernel count
-bounded (`MAX_KERNELS_PER_AXIS`, a foundation-vetted type-system
-impl-table-style cap); method signatures admissible (byte-slice inputs,
-byte-array output, no generic lifetimes other than 'static, no
-associated types beyond foundation-sanctioned ones). The trait is
-registered with a content-addressed `AXIS_ADDRESS` derived from the
-trait’s structural fingerprint.
+trait’s bounds satisfy `AxisExtension`'s contract: sealed via
+\_\_sdk_seal::Sealed; deterministic per fixed axis impl (no global
+state, no thread-local state); \#\![no_std\]-clean (no heap allocation
+in kernel bodies); output-bounded (every kernel’s output fits within
+`MAX_OUTPUT_BYTES` ≤ `<B as HostBounds>::AXIS_OUTPUT_BYTES_MAX` per
+ADR-037); kernel count bounded (`MAX_KERNELS_PER_AXIS`, a
+foundation-vetted type-system impl-table-style cap); method signatures
+admissible (byte-slice inputs, byte-array output, no generic lifetimes
+other than 'static, no associated types beyond foundation-sanctioned
+ones). The trait is registered with a content-addressed `AXIS_ADDRESS`
+derived from the trait’s structural fingerprint.
 
 **Closure check at `prism_model!` invocation**. The model’s `A`
 parameter is `(A1, A2, …​, An)` for some n ≤ MAX_AXIS_TUPLE_ARITY. Each
@@ -3905,8 +3924,8 @@ implementation (`uor-foundation`) in the same repository, and places the
 Prism runtime + replay surface in their own repository. ADR-015 names
 the split but does not yet specify what `prism` is **relative to**
 `uor-foundation` — whether it is an independent crate carrying its own
-concepts, or a façade re-exporting
-`` uor-foundation’s vocabulary, or a runtime layered atop `uor-foundation ``.
+concepts, or a façade re-exporting `uor-foundation`'s vocabulary, or a
+runtime layered atop `uor-foundation`.
 
 Without a structural commitment about that relationship, two
 ecosystem-organization gaps open. First, application authors cannot tell
@@ -3936,23 +3955,23 @@ maintenance and conformance rather than structural.
 `prism` carries the Prism runtime — the pipeline, the three
 Prism-mechanism sealed types (`Validated`, `Grounded`, `Certified`), the
 operation-declaration vocabulary, the standard type library, and the
-replay component — all closed under
-`` uor-foundation’s substrate vocabulary per ADR-013. Per this ADR, `prism ``
-additionally serves as a **standard-library façade** over
-`uor-foundation`: it re-exports the substrate’s vocabulary from
-`uor-foundation` (`Term`, `PrismModel`, the `AxisExtension`/`AxisTuple`
-machinery, the SDK proc-macro entry points exposed via
-`uor-foundation-sdk` per ADR-022, the four UOR-domain sealed types, the
-wire-format type definitions, the mint primitives, the substitution-axis
-trait surface) and re-exports the built-in types and built-in axes the
-standard-library Layer-3 sub-crates declare. The architectural
-commitment is **closure under `uor-foundation`** (per ADR-013): every
-type `prism` exposes derives from foundation’s substrate; the runtime
-mechanics, the standard type library, and the standard-library
-sub-crates' built-ins all close under it. `prism` introduces no new
-substrate concepts — its additions are runtime mechanism (per ADR-005),
-pre-declared types built from foundation’s vocabulary (per ADR-013’s
-standard-library commitment), and curated re-exports (per this ADR).
+replay component — all closed under `uor-foundation`'s substrate
+vocabulary per ADR-013. Per this ADR, `prism` additionally serves as a
+**standard-library façade** over `uor-foundation`: it re-exports the
+substrate’s vocabulary from `uor-foundation` (`Term`, `PrismModel`, the
+`AxisExtension`/`AxisTuple` machinery, the SDK proc-macro entry points
+exposed via `uor-foundation-sdk` per ADR-022, the four UOR-domain sealed
+types, the wire-format type definitions, the mint primitives, the
+substitution-axis trait surface) and re-exports the built-in types and
+built-in axes the standard-library Layer-3 sub-crates declare. The
+architectural commitment is **closure under `uor-foundation`** (per
+ADR-013): every type `prism` exposes derives from foundation’s
+substrate; the runtime mechanics, the standard type library, and the
+standard-library sub-crates' built-ins all close under it. `prism`
+introduces no new substrate concepts — its additions are runtime
+mechanism (per ADR-005), pre-declared types built from foundation’s
+vocabulary (per ADR-013’s standard-library commitment), and curated
+re-exports (per this ADR).
 
 **The repository allocation**. The `UOR-Framework` repository hosts the
 architecture: the wiki (this document, the normative specification) and
@@ -4241,14 +4260,16 @@ leaf level for the published canonical axis surface.
 
 **Consequences**: The architecture commits to a specific repository
 allocation (architecture in `UOR-Framework`; standard library in
-`Prism`) and to `prism` as a façade re-exporting
-`` uor-foundation’s architecture plus the standard-library sub-crates' built-in types and built-in axes. The closure discipline applies uniformly across standard-library and third-party Layer-3 crates. Application authors writing models against `prism ``
-consume foundation-vetted impls of the axes their model uses; switching
-impls within an axis (e.g., from Sha256Hasher to Blake3Hasher) is a
-substitution-axis selection that’s structurally well-defined. The
-dependency graph from `uor-foundation` through the standard-library
-sub-crates to applications is acyclic (per ADR-024’s verb-graph
-acyclicity, extended to the sub-crate layering).
+`Prism`) and to `prism` as a façade re-exporting `uor-foundation`'s
+architecture plus the standard-library sub-crates' built-in types and
+built-in axes. The closure discipline applies uniformly across
+standard-library and third-party Layer-3 crates. Application authors
+writing models against `prism` consume foundation-vetted impls of the
+axes their model uses; switching impls within an axis (e.g., from
+Sha256Hasher to Blake3Hasher) is a substitution-axis selection that’s
+structurally well-defined. The dependency graph from `uor-foundation`
+through the standard-library sub-crates to applications is acyclic (per
+ADR-024’s verb-graph acyclicity, extended to the sub-crate layering).
 
 The standard-library ecosystem realizes prism’s universal-model-compiler
 scope at the developer-facing surface: a developer writing a model
@@ -4257,14 +4278,13 @@ declaring their own axes), composes the model through the closure-body
 grammar, and compiles to a foundation-sealed Grounded carrying the
 typed-iso path attestation and the output value. The same
 developer-facing surface compiles a content-addressing search (using
-`` prism::crypto’s `HashAxis ``), a keyed-MAC computation (using
-`` prism::crypto’s HMAC verb composed over a `HashAxis `` selection), a
-tensor-compute inference (using `` prism::tensor’s `TensorAxis ``
-composed with the architecture-specific verbs an architecture-specific
-crate provides), or an FHE-encrypted computation (using
-`` prism::fhe’s `FheAxis `` composed with
-`` prism::tensor’s `TensorAxis `` under the FHE scheme’s homomorphic
-operations).
+`prism::crypto`'s `HashAxis`), a keyed-MAC computation (using
+`prism::crypto`'s HMAC verb composed over a `HashAxis` selection), a
+tensor-compute inference (using `prism::tensor`'s `TensorAxis` composed
+with the architecture-specific verbs an architecture-specific crate
+provides), or an FHE-encrypted computation (using `prism::fhe`'s
+`FheAxis` composed with `prism::tensor`'s `TensorAxis` under the FHE
+scheme’s homomorphic operations).
 
 ADR-036 introduces resolver baselines as a parallel category to the
 standard-library axis baselines. Per this ADR’s "prism is the standard
@@ -4392,7 +4412,7 @@ pub trait ConstrainedTypeShape: __sdk_seal::Sealed {
 - **Witt-level shape** (e.g., `W8`, `W16`, `W32`):
   `CYCLE_SIZE = 2^WITT_LEVEL_BITS`. For `W8`, `CYCLE_SIZE = 256`; for
   `W16`, `CYCLE_SIZE = 65536`; for `W32`, `CYCLE_SIZE = 4294967296`.
-  Foundation primitive declarations (and \`prism::std_types’s primitive
+  Foundation primitive declarations (and `prism::std_types`'s primitive
   types per AGENTS.md §11) emit the correct const directly.
 
 - **Product shape** (declared via `partition_product!` per ADR-026 G17):
@@ -4465,8 +4485,10 @@ etc.) rather than load-bearing for structural correctness.
 ADR-013’s substrate-amendment-via-foundation rule (TR-08) covers the
 trait extension. Foundation extends `ConstrainedTypeShape` with the new
 associated const; existing impls extend (the foundation primitives,
-`` prism::std_types’s primitive types, the SDK shape macros' emissions); applications consuming foundation update transparently because the const is foundation-emitted via the macros that already produce their `ConstrainedTypeShape ``
-impls.
+`prism::std_types`'s primitive types, the SDK shape macros' emissions);
+applications consuming foundation update transparently because the const
+is foundation-emitted via the macros that already produce their
+`ConstrainedTypeShape` impls.
 
 **Rejected alternative 1**: Have the proc-macro derive `CYCLE_SIZE` from
 `(SITE_COUNT, CONSTRAINTS)` at expansion time without a stored
@@ -4630,13 +4652,13 @@ the surface form is the application author’s choice.
 `Term::ProjectField` invocations: `input.outer` emits a `ProjectField`
 whose `source_index` references the `Term::Variable { name_index: 0 }`
 for the route input and whose `byte_offset` / `byte_length` are computed
-from `` input’s shape; the second `.inner `` emits another
-`ProjectField` whose `source_index` references the prior
-`` ProjectField’s arena position and whose `byte_offset `` /
-`byte_length` are computed from the receiver’s (Outer’s) shape per the
-same FIELDS-or-positional rules. Each `.field` access in the chain emits
-exactly one `Term::ProjectField`; the catamorphism evaluates them
-sequentially, with each fold-rule slicing from the prior result.
+from `input`'s shape; the second `.inner` emits another `ProjectField`
+whose `source_index` references the prior `ProjectField`'s arena
+position and whose `byte_offset` / `byte_length` are computed from the
+receiver’s (Outer’s) shape per the same FIELDS-or-positional rules. Each
+`.field` access in the chain emits exactly one `Term::ProjectField`; the
+catamorphism evaluates them sequentially, with each fold-rule slicing
+from the prior result.
 
 **Term variant `Term::ProjectField`**. The eleventh Term variant:
 
@@ -4701,12 +4723,12 @@ has multiple semantically-distinct components express the components'
 use directly in prism vocabulary. The implementation runtime no longer
 needs to carry wire-format knowledge for product-shape inputs — the
 foundation catamorphism evaluates the field-access projections through
-\`Term::ProjectField’s fold-rule.
+`Term::ProjectField`'s fold-rule.
 
 Combined with ADR-032’s CYCLE_SIZE introspection (so the SDK emits the
 appropriate domain-cardinality measure literal) and foundation 0.3.5+'s
 recursive Term::Recurse evaluator (per ADR-029), the entire
-bounded-search inference flows through \`pipeline::run_route’s
+bounded-search inference flows through `pipeline::run_route`'s
 catamorphism. Layer-3 implementations that previously carried
 out-of-band traversal helpers (e.g., a sequential or parallel
 candidate-iteration runtime) can retire those helpers — the typed-iso
@@ -4787,23 +4809,23 @@ per unroll position; the `Term::Recurse` case does not) emit Term arenas
 where the step body’s `idx` reference resolves to nothing.
 
 ADR-026 G16’s `first_admit` lowering compounds the gap: `first_admit`
-lowers to `Term::Recurse`, but
-`` Term::Recurse’s fold-rule is unconditional bounded recursion — iterate `measure ``
-times regardless of step-body results.
-`` first_admit’s semantics are bounded search with early termination on admission — return the first `idx ``
-for which the predicate evaluates true; return a not-found sentinel if
-no `idx` admits. These are structurally distinct: bounded recursion is a
-fold, search is a partial function. Conflating them at the Term variant
-level forces foundation’s evaluator into iterating the entire domain
-even when the predicate has admitted, which makes `first_admit`
-infeasible end-to-end at any nontrivial cardinality (e.g., a
-`WittLevel::W32` search domain at `2^32 = 4294967296` candidates would
-require iterating the full domain regardless of when the predicate first
-admits, taking many hours of wall-clock time per call under
-unconditional iteration). ADR-026 G16’s three-way responsibility split
-sanctions implementation-runtime overrides for strategy (sequential vs
-parallel, cancellation policy), but the search-vs-fold distinction is
-structural correctness, not strategy.
+lowers to `Term::Recurse`, but `Term::Recurse`'s fold-rule is
+**unconditional bounded recursion** — iterate `measure` times regardless
+of step-body results. `first_admit`'s semantics are **bounded search
+with early termination on admission** — return the first `idx` for which
+the predicate evaluates true; return a not-found sentinel if no `idx`
+admits. These are structurally distinct: bounded recursion is a fold,
+search is a partial function. Conflating them at the Term variant level
+forces foundation’s evaluator into iterating the entire domain even when
+the predicate has admitted, which makes `first_admit` infeasible
+end-to-end at any nontrivial cardinality (e.g., a `WittLevel::W32`
+search domain at `2^32 = 4294967296` candidates would require iterating
+the full domain regardless of when the predicate first admits, taking
+many hours of wall-clock time per call under unconditional iteration).
+ADR-026 G16’s three-way responsibility split sanctions
+implementation-runtime overrides for strategy (sequential vs parallel,
+cancellation policy), but the search-vs-fold distinction is structural
+correctness, not strategy.
 
 Without architectural commitments closing both gaps, foundation’s
 catamorphism cannot evaluate `fold_n` (large counts) or `first_admit`
@@ -4833,8 +4855,8 @@ foundation-reserved high range). The reservation pattern preserves
 wire-format compatibility with existing Term arenas: pre-ADR-034 arenas
 never emit Variables with these name-indices because foundation never
 assigned them, so the new bindings are reachable only through new
-emissions of \`Term::Recurse’s extended scope-rule (Mechanism 1) or
-\`Term::FirstAdmit’s scope-rule (Mechanism 2).
+emissions of `Term::Recurse`'s extended scope-rule (Mechanism 1) or
+`Term::FirstAdmit`'s scope-rule (Mechanism 2).
 
 **Mechanism 1: Iteration-counter binding for `Term::Recurse`.**
 Foundation defines a second foundation-fixed `RECURSE_IDX_NAME_INDEX`
@@ -4867,7 +4889,7 @@ recursive-call placeholder); the macro treats it as an alias for the
 foundation-fixed name during the step body’s lowering. Foundation’s
 catamorphism resolves
 `Term::Variable { name_index: RECURSE_IDX_NAME_INDEX }` references
-within the enclosing \`Term::Recurse’s step subtree to the current
+within the enclosing `Term::Recurse`'s step subtree to the current
 iteration counter per the variant’s fold-rule.
 
 **Mechanism 2: `Term::FirstAdmit` variant.** The `Term` enum extends
@@ -4884,19 +4906,20 @@ pub enum Term {
 }
 ```
 
-**Result-value convention**.
-`` Term::FirstAdmit’s evaluation result is a foundation-defined coproduct value at TermValue level: a single discriminator byte (0x00 for "not found", 0x01 for "found") followed by the candidate `idx ``
-packed at
-`` <Domain>’s WittLevel byte width. The discriminator encodes the architectural answer to "did any `idx ``
-admit?" without conflating with any in-range `idx` value (the
-discriminator-byte sentinel is structurally distinct from the `idx`
-payload). Models that consume the result destructure through the
-existing `Term::Match` per ADR-022 D3 G6 (the typed-iso surface admits
-coproduct destructuring through G6’s pattern-match form). The
-architectural commitment is that
-`` Term::FirstAdmit’s output shape is the coproduct shape `partition_coproduct!(NotFound, Found(<Domain>)) ``
-per ADR-026 G18 — foundation emits the coproduct-shape declaration
-alongside the variant’s fold-rule.
+**Result-value convention**. `Term::FirstAdmit`'s evaluation result is a
+foundation-defined coproduct value at TermValue level: a single
+discriminator byte (0x00 for "not found", 0x01 for "found") followed by
+the candidate `idx` packed at `<Domain>`'s WittLevel byte width. The
+discriminator encodes the architectural answer to "did any `idx` admit?"
+without conflating with any in-range `idx` value (the discriminator-byte
+sentinel is structurally distinct from the `idx` payload). Models that
+consume the result destructure through the existing `Term::Match` per
+ADR-022 D3 G6 (the typed-iso surface admits coproduct destructuring
+through G6’s pattern-match form). The architectural commitment is that
+`Term::FirstAdmit`'s output shape is the coproduct shape
+`partition_coproduct!(NotFound, Found(<Domain>))` per ADR-026 G18 —
+foundation emits the coproduct-shape declaration alongside the variant’s
+fold-rule.
 
 **Per-variant fold-rule (extending ADR-029)**:
 
@@ -4937,13 +4960,13 @@ search-domain semantic — `candidate`, `key`, `index`, etc.); the macro
 treats it as an alias for the foundation-fixed name during the predicate
 body’s lowering. Foundation’s catamorphism resolves
 `Term::Variable { name_index: FIRST_ADMIT_IDX_NAME_INDEX }` references
-within the enclosing
-`` Term::FirstAdmit’s predicate subtree to the candidate `idx `` per the
-variant’s fold-rule. Per the **Name-index reservation** paragraph above,
-applications cannot emit Variables with `FIRST_ADMIT_IDX_NAME_INDEX`
-outside of macro-recognized `first_admit` forms — the closure-body
-grammar’s fresh-index assignment per ADR-022 D3 G10 starts from 1 and
-never approaches the foundation-reserved high range.
+within the enclosing `Term::FirstAdmit`'s predicate subtree to the
+candidate `idx` per the variant’s fold-rule. Per the **Name-index
+reservation** paragraph above, applications cannot emit Variables with
+`FIRST_ADMIT_IDX_NAME_INDEX` outside of macro-recognized `first_admit`
+forms — the closure-body grammar’s fresh-index assignment per ADR-022 D3
+G10 starts from 1 and never approaches the foundation-reserved high
+range.
 
 ADR-026 G16’s structural-declaration commitment changes: the lowering
 target shifts from `Term::Recurse` to `Term::FirstAdmit`. The macro
@@ -4959,8 +4982,7 @@ whose `predicate_index` body invokes axis-trait methods (e.g., a
 content-addressing search predicate that calls `HashAxis::sha256` per
 ADR-031’s prism-crypto sub-crate) compose cleanly: the catamorphism’s
 per-variant fold-rules cover `Term::AxisInvocation` per ADR-029 +
-ADR-030, and
-`` Term::FirstAdmit’s fold-rule evaluates `predicate_index ``
+ADR-030, and `Term::FirstAdmit`'s fold-rule evaluates `predicate_index`
 recursively, so axis-trait calls inside the predicate body resolve
 through the AxisTuple dispatch surface as they would in any other
 predicate position. The `domain_size_index` is bounded by ADR-032’s
@@ -4969,12 +4991,12 @@ coproduct / output_shape! / identity) — the existing derivation paths
 cover every shape the typed-iso surface admits as a search domain.
 
 **TermValue capacity for FirstAdmit**. The carrier value’s byte length
-is one byte (the discriminator) plus
-`` <Domain>’s WittLevel byte width (the `idx `` payload, packed at the
-domain’s level). For a `WittLevel::W32` search domain, the result is 5
-bytes: 1 discriminator byte + 4 idx bytes. The value is bounded by the
-substrate’s existing TermValue ceiling (4096 bytes per ADR-028’s
-reconciliation); no new ceiling required.
+is one byte (the discriminator) plus `<Domain>`'s WittLevel byte width
+(the `idx` payload, packed at the domain’s level). For a
+`WittLevel::W32` search domain, the result is 5 bytes: 1 discriminator
+byte + 4 idx bytes. The value is bounded by the substrate’s existing
+TermValue ceiling (4096 bytes per ADR-028’s reconciliation); no new
+ceiling required.
 
 **Closure check at `prism_model!` / `verb!` invocation**.
 `Term::FirstAdmit` is emitted only by the macro’s recognition of ADR-026
@@ -5001,13 +5023,13 @@ body of the shape
 `first_admit(WittLevel::W32, |candidate| { hash(concat(input.left, candidate)) ⇐ input.threshold })`
 over
 `Input = partition_product!(MyInputShape, left: LeftShape, threshold: ThresholdShape)`
-flows through
-`` pipeline::run_route’s catamorphism, with foundation iterating `candidate ``
-ascending across the half-open range `[0, 2^32)` and short-circuiting at
-the first admitting candidate. ADR-026 G16’s three-way responsibility
-split’s implementation-runtime override remains available for strategy
-(parallel coset traversal, cancellation policy, cost-budget enforcement)
-but the typed-iso surface carries the structural commitment.
+flows through `pipeline::run_route`'s catamorphism, with foundation
+iterating `candidate` ascending across the half-open range `[0, 2^32)`
+and short-circuiting at the first admitting candidate. ADR-026 G16’s
+three-way responsibility split’s implementation-runtime override remains
+available for strategy (parallel coset traversal, cancellation policy,
+cost-budget enforcement) but the typed-iso surface carries the
+structural commitment.
 
 Foundation’s catamorphism evaluates `fold_n` end-to-end for both
 unrolled and `Term::Recurse`-lowered cases: the iteration-counter
@@ -5033,28 +5055,27 @@ Each Term variant should have one clear semantic; primitive recursion
 (fold) and bounded search (find) are categorically distinct
 (catamorphism vs partial function).
 
-**Rejected alternative 2**: Keep
-`` first_admit’s lowering as `Term::Recurse `` and rely on the
-implementation-runtime override per ADR-026 G16 indefinitely. Rejected —
-the typed-iso surface cannot carry the inference end-to-end;
-foundation’s catamorphism iterates 2^32 times unconditionally for
-`WittLevel::W32` (many hours of wall-clock per call). The
-implementation-runtime override is sanctioned for strategy selection,
-not for structural correctness gaps that make foundation’s catamorphism
-infeasible. Layer-3 implementations' bounded-search runtime helpers
-cannot retire under this alternative.
+**Rejected alternative 2**: Keep `first_admit`'s lowering as
+`Term::Recurse` and rely on the implementation-runtime override per
+ADR-026 G16 indefinitely. Rejected — the typed-iso surface cannot carry
+the inference end-to-end; foundation’s catamorphism iterates 2^32 times
+unconditionally for `WittLevel::W32` (many hours of wall-clock per
+call). The implementation-runtime override is sanctioned for strategy
+selection, not for structural correctness gaps that make foundation’s
+catamorphism infeasible. Layer-3 implementations' bounded-search runtime
+helpers cannot retire under this alternative.
 
 **Rejected alternative 3**: Add `Term::FoldIter` as a separate variant
 for `fold_n` (with iteration-counter binding) AND `Term::FirstAdmit` for
 search (with iteration-counter binding plus short-circuit), so
 `Term::Recurse` stays single-purpose for raw primitive recursion.
 Rejected — adds two variants to the Term enum where one variant addition
-(`FirstAdmit`) plus a fold-rule extension (\`Term::Recurse’s scope)
+(`FirstAdmit`) plus a fold-rule extension (`Term::Recurse`'s scope)
 suffices. The iteration-counter binding is a small generalization of
-\`Term::Recurse’s existing scope-extension mechanism (the
+`Term::Recurse`'s existing scope-extension mechanism (the
 dependent-types primitive-recursion eliminator binds both predecessor’s
 result AND iteration counter — the canonical mathematical shape); making
-it implicit via foundation-fixed name indices keeps \`Term::Recurse’s
+it implicit via foundation-fixed name indices keeps `Term::Recurse`'s
 data structure stable.
 
 **Rejected alternative 4**: Replace `Term::Recurse` entirely with
@@ -5478,7 +5499,7 @@ per-variant fold-rules cover them per the above semantics, the wire
 format bumps the format-version constant for the substrate amendment,
 the SDK’s `verb!` and `prism_model!` macros enforce the ψ-residuals
 discipline at proc-macro expansion. Foundation also extends
-\`pipeline::run_route’s evaluation environment with the ResolverTuple
+`pipeline::run_route`'s evaluation environment with the ResolverTuple
 per ADR-036 (the architectural co-commitment); this ADR depends on
 ADR-036’s mechanism for the resolver-bound variants' fold-rules.
 
@@ -5515,10 +5536,10 @@ admission relations are inhabitance questions: a successful
 `Grounded<Output>` IS a `cert:InhabitanceCertificate` envelope, carrying
 the κ-label (the `Term::KInvariants` emission at ψ_9) as
 homotopy-classification structural witness, a concrete `cert:witness`
-ValueTuple derivable from
-`` Term::Nerve’s 0-simplices at ψ_1, and `cert:searchTrace `` realized
-as `Grounded::derivation().replay()`; an `Err(PipelineFailure)` realizes
-a `cert:InhabitanceImpossibilityCertificate` envelope, carrying
+ValueTuple derivable from `Term::Nerve`'s 0-simplices at ψ_1, and
+`cert:searchTrace` realized as `Grounded::derivation().replay()`; an
+`Err(PipelineFailure)` realizes a
+`cert:InhabitanceImpossibilityCertificate` envelope, carrying
 `proof:InhabitanceImpossibilityWitness` as proof payload with
 `proof:contradictionProof` as the canonical-form encoding of the failure
 trace. The κ-label and `cert:witness` are different witness
@@ -5869,9 +5890,9 @@ impls through a new SDK macro paralleling `axis!` per ADR-030. The macro
 recognizes a fixed field-name-to-category mapping — foundation defines
 the eight canonical field names; applications must use these names; the
 macro emits all eight `Has<Category>Resolver<H>` impls so the resulting
-struct satisfies \`run_route’s where-clause unconditionally (declared
+struct satisfies `run_route`'s where-clause unconditionally (declared
 fields delegate to the user’s resolver; undeclared categories delegate
-to \`NullResolverTuple’s Null\* impls):
+to `NullResolverTuple`'s Null\* impls):
 
 ``` rust
 // Foundation-canonical field-name-to-category mapping:
@@ -5906,7 +5927,7 @@ The macro emits: the struct definition with the declared fields; the
 `CATEGORIES` = declared-field-category array; for each of the eight
 resolver categories an impl block satisfying the corresponding
 `Has<Category>Resolver<H>` marker trait — the accessor delegates to the
-user’s declared field when present, and to \`NullResolverTuple’s Null\*
+user’s declared field when present, and to `NullResolverTuple`'s Null\*
 impl when the category is undeclared; the SDK seal satisfactions per
 ADR-022 D1.
 
@@ -5914,7 +5935,7 @@ Field-name validation is at proc-macro expansion: unrecognized field
 names fail with a closure-violation error citing the recognized
 field-name set. The `resolver!` macro’s "emit all eight impls" pattern
 is what makes the model declaration’s `prism_model!` invocation compose
-with `` run_route’s where-clause: `run_route `` requires all eight
+with `run_route`'s where-clause: `run_route` requires all eight
 `Has<Category>Resolver<A>` bounds unconditionally on the resolver tuple,
 regardless of which ψ-Term variants the model’s verb body emits; the
 runtime check for resolver-absence fires through the `RESOLVER_ABSENT`
@@ -5995,7 +6016,7 @@ distinction.
 `MAX_RESOLVER_TUPLE_ARITY`, a foundation-vetted type-system impl-table
 cap per ADR-037’s clause (2). The architectural lower bound is
 `card(ResolverCategory)` — the cardinality of the resolver-category
-enumeration (currently 8 per `` ResolverCategory’s variants: `Nerve ``,
+enumeration (currently 8 per `ResolverCategory`'s variants: `Nerve`,
 `ChainComplex`, `HomologyGroup`, `CochainComplex`, `CohomologyGroup`,
 `Postnikov`, `HomotopyGroup`, `KInvariant`) — plus headroom for future
 ADR-013/TR-08 substrate amendments. As `ResolverCategory` grows through
@@ -6094,9 +6115,9 @@ set of sub-crates with no foundation-special status).
 principal data path, and that the architectural surface admits no
 capacity bound outside `HostBounds`. The decision treats
 foundation-fixed caps "as a defect, not a tradeoff." The closing
-sentence — "every signature in \`prism’s and \`uor-foundation’s public
+sentence — "every signature in `prism`'s and `uor-foundation`'s public
 API that admits a value with a capacity-bounded width parameterizes that
-width through the application’s selected \`HostBounds\`" — is the
+width through the application’s selected `HostBounds`" — is the
 architectural surface commitment.
 
 At the foundation’s current snapshot, `HostBounds` carries four
@@ -6246,12 +6267,13 @@ signatures parameterize on `B: HostBounds` and consume
 The migration shapes the variant data structures parametrically.
 `ConstraintRef::Conjunction.conjuncts` becomes
 `[LeafConstraintRef; <B as HostBounds>::CONJUNCTION_TERMS_MAX]`;
-`` ConstraintRef::Affine’s coefficient array becomes parameterized by `<B as HostBounds>::AFFINE_COEFFS_MAX ``;
-ψ-stage resolver impls write into byte buffers sized by the
-corresponding `<B as HostBounds>::*_OUTPUT_BYTES_MAX`; route
-input/output buffers, recursion trace depth, op chain depth, Unfold
-iteration ceiling, Jacobian site count, and Nerve constraint/site data
-shapes all parameterize on `B: HostBounds`.
+`ConstraintRef::Affine`'s coefficient array becomes parameterized by
+`<B as HostBounds>::AFFINE_COEFFS_MAX`; ψ-stage resolver impls write
+into byte buffers sized by the corresponding
+`<B as HostBounds>::*_OUTPUT_BYTES_MAX`; route input/output buffers,
+recursion trace depth, op chain depth, Unfold iteration ceiling,
+Jacobian site count, and Nerve constraint/site data shapes all
+parameterize on `B: HostBounds`.
 
 The discipline is testable architecturally: the conformance corpus
 enumerates, for each capacity-bounded width in the substrate API
@@ -6278,7 +6300,7 @@ architectural commitment per ADR-037:
 - **`MAX_RESOLVER_TUPLE_ARITY`**. Foundation-vetted. **Structurally
   bounded below by `card(ResolverCategory)`** — the count of
   resolver-bound substrate operations per ADR-035 (currently 8 per
-  `` ResolverCategory’s variants: `Nerve ``, `ChainComplex`,
+  `ResolverCategory`'s variants: `Nerve`, `ChainComplex`,
   `HomologyGroup`, `CochainComplex`, `CohomologyGroup`, `Postnikov`,
   `HomotopyGroup`, `KInvariant`) plus headroom for future ADR-013/TR-08
   substrate amendments that grow the enumeration. The cap is
@@ -6398,10 +6420,9 @@ categories (`StratumObservable`, `MetricObservable`, `PathObservable`,
 derive from the framework’s internal algebraic/topological structure.
 The closed `BoundShape` catalogue carries 6 individuals (`EqualBound`,
 `LessEqBound`, `GreaterEqBound`, `RangeContainBound`,
-`ResidueClassBound`, `AffineEqualBound`).
-`` type:LessEqBound’s predicate form is `observable(datum) ⇐ bound ``,
-used by integer-valued observables (hamming, depth, carry, site-rank)
-under the existing catalog.
+`ResidueClassBound`, `AffineEqualBound`). `type:LessEqBound`'s predicate
+form is `observable(datum) ⇐ bound`, used by integer-valued observables
+(hamming, depth, carry, site-rank) under the existing catalog.
 
 One structurally distinct admission-relation pattern lacks
 closed-catalog representation: **axis-realized projections**. The
@@ -6427,7 +6448,7 @@ without the catalog extension, applications with this admission-relation
 pattern have no architectural lowering target.
 
 A coupled concern: byte-sequence-valued observables (e.g., the output of
-a hash axis kernel) admit ordering predicates, but \`type:LessEqBound’s
+a hash axis kernel) admit ordering predicates, but `type:LessEqBound`'s
 current comment specializes to integer-valued observables. For
 byte-sequence values, the predicate form is well-defined under a
 canonical convention but the convention is not normatively documented in
@@ -6648,7 +6669,7 @@ foundation’s `cert` and `proof` namespaces:
 
 Plus the resolution and trace primitives: `resolver:InhabitanceResolver`
 ("A Resolver whose dispatch is governed by
-`` predicate:InhabitanceDispatchTable`"); `trace:InhabitanceSearchTrace ``
+`predicate:InhabitanceDispatchTable`"); `trace:InhabitanceSearchTrace`
 ("A subclass of `trace:ComputationTrace` specialised to
 inhabitance-search execution"); `predicate:InhabitanceDispatchTable` (a
 three-rule dispatch table routing inhabitance questions to specific
@@ -6739,18 +6760,18 @@ output realizes the ontology’s three-primitive verdict structure:
     sharing the same homotopy type.
 
   - The concrete `cert:witness` ValueTuple IS derivable at the ψ_1
-    stage: a 0-simplex of
-    `` Term::Nerve’s SimplicialComplex emission IS a concrete satisfying value tuple in the carrier. Applications consuming `Grounded<Output> ``
-    as `cert:InhabitanceCertificate` materialize the concrete ValueTuple
-    from the ψ_1 stage’s 0-simplices through their NerveResolver impl’s
-    exposed witness selector.
+    stage: a 0-simplex of `Term::Nerve`'s SimplicialComplex emission IS
+    a concrete satisfying value tuple in the carrier. Applications
+    consuming `Grounded<Output>` as `cert:InhabitanceCertificate`
+    materialize the concrete ValueTuple from the ψ_1 stage’s 0-simplices
+    through their NerveResolver impl’s exposed witness selector.
 
   - `cert:searchTrace` IS `Grounded::derivation().replay()` (the trace
     recoverable from the catamorphism’s output per ADR-019’s anamorphism
-    dual). The trace populates the
-    `` trace:InhabitanceSearchTrace’s `derivation:InhabitanceStep ``
-    sequence with the catamorphism’s per-variant fold-rule traversal
-    across the canonical k-invariants branch.
+    dual). The trace populates the `trace:InhabitanceSearchTrace`'s
+    `derivation:InhabitanceStep` sequence with the catamorphism’s
+    per-variant fold-rule traversal across the canonical k-invariants
+    branch.
 
 - **Negative verdict.** A catamorphism failure `Err(PipelineFailure)`
   whose structural cause is "the constraint nerve has empty Kan
@@ -6963,8 +6984,10 @@ integer `⇐` gets its own catalog primitive.
 **Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
 Foundation declares the new `BoundShape` individual
 (`LexicographicLessEqBound`) in `spec/src/namespaces/type_.rs`.
-Foundation revises
-`` type:LessEqBound’s comment to restrict it to integer-valued observables (removing the byte-sequence semantic-extension language per ADR-038 clause (2)). The wire-format version constant bumps for the schema amendment. The closed `BoundShape ``
+Foundation revises `type:LessEqBound`'s comment to restrict it to
+integer-valued observables (removing the byte-sequence
+semantic-extension language per ADR-038 clause (2)). The wire-format
+version constant bumps for the schema amendment. The closed `BoundShape`
 catalogue is now 7 individuals.
 
 **Consequences**: Typed feature hierarchies whose admission relations
@@ -7034,22 +7057,23 @@ with zero allocation.
 
 The byte-buffer surface is correct on the allocation dimension but
 incomplete on the type-system dimension. As ψ-stage outputs flow between
-resolvers —
-`` Term::Nerve’s output flows to `Term::PostnikovTower’s input; `Term::ChainComplex’s output flows to `Term::HomologyGroups’s input — the type system has no way to distinguish `SimplicialComplex ``
+resolvers — `Term::Nerve`'s output flows to `Term::PostnikovTower`'s
+input; `Term::ChainComplex`'s output flows to `Term::HomologyGroups`'s
+input — the type system has no way to distinguish `SimplicialComplex`
 bytes from `ChainComplex` bytes from `HomologyGroups` bytes. All are
 `&[u8]`. The catamorphism’s per-variant fold-rules can pass arbitrary
 bytes from any prior stage as input to any subsequent stage; mismatches
-would only surface as \`ShapeViolation\`s at evaluation time, not at
+would only surface as `ShapeViolation`s at evaluation time, not at
 compile time.
 
 Without typed carriers, ψ-stage outputs lose typing under a byte-flat
 carrier; resolvers cannot distinguish their expected input shape from
-arbitrary bytes; the type system cannot enforce that
-`` NerveResolver’s output flows only to `PostnikovResolver ``/\`ChainComplexResolver’s
-input (and not to \`KInvariantResolver’s input by mistake). The
-application must trust the catamorphism to thread the right bytes
-between the right stages — a runtime invariant the type system should
-enforce statically.
+arbitrary bytes; the type system cannot enforce that `NerveResolver`'s
+output flows only to
+`PostnikovResolver`/`` ChainComplexResolver’s input (and not to `KInvariantResolver ``'s
+input by mistake). The application must trust the catamorphism to thread
+the right bytes between the right stages — a runtime invariant the type
+system should enforce statically.
 
 A middle ground exists between byte-flat &\[u8\] and allocation-forcing
 \*Record\<H\>: newtype wrappers around byte slices that carry no runtime
@@ -7279,9 +7303,9 @@ purely additive at the type-system level.
 mapping: a successful `Grounded<Output>` IS a
 `cert:InhabitanceCertificate` envelope (carrying the κ-label as
 homotopy-classification structural witness at ψ_9; the concrete
-`cert:witness` ValueTuple derivable from
-`` Term::Nerve’s 0-simplices at ψ_1; `cert:searchTrace `` as
-`Grounded::derivation().replay()`); an `Err(PipelineFailure)` realizes a
+`cert:witness` ValueTuple derivable from `Term::Nerve`'s 0-simplices at
+ψ_1; `cert:searchTrace` as `Grounded::derivation().replay()`); an
+`Err(PipelineFailure)` realizes a
 `cert:InhabitanceImpossibilityCertificate` envelope (carrying
 `proof:InhabitanceImpossibilityWitness` as proof payload).
 
@@ -7297,9 +7321,10 @@ every typed feature hierarchy.
 Without a foundation-declared typed surface, applications consuming the
 framework as a verdict producer must re-derive the verdict-envelope
 mapping per-application — extracting the κ-label byte slice from the
-`` Grounded’s output payload, locating the 0-simplices within the `Term::Nerve ``
-emission, exposing the trace through `derivation().replay()` — and each
-application re-implements the verdict envelope.
+`Grounded`'s output payload, locating the 0-simplices within the
+`Term::Nerve` emission, exposing the trace through
+`derivation().replay()` — and each application re-implements the verdict
+envelope.
 
 Two coupled needs frame the typed surface: a typed
 `InhabitanceCertificate<T>` surface that wraps `Grounded<T>` and exposes
@@ -7910,8 +7935,8 @@ amends ADR-033’s emission shape for the `partition_product!` macro and
 declares the `PartitionProductFields` trait as a foundation-declared
 metadata surface. Foundation declares the trait; the macro’s emission
 shifts from one const-of-triples to two parallel consts on the trait.
-The wire format is unchanged (`` Term::ProjectField’s `byte_offset ``
-and `byte_length` fields are unaffected); the catamorphism’s
+The wire format is unchanged (`Term::ProjectField`'s `byte_offset` and
+`byte_length` fields are unaffected); the catamorphism’s
 `Term::ProjectField` fold-rule per ADR-029 is unchanged; the macro’s
 lowering rules per ADR-033 are unchanged. The
 substrate-amendment-via-foundation rule covers the new trait
@@ -7981,8 +8006,8 @@ an application declaring multiple `PrismModel` impls — one per typed
 feature hierarchy — receives multiple `Grounded<Output, Tag>` types
 parameterized by the application’s domain-distinct Tag markers.
 
-At the catamorphism’s emission point
-(`` pipeline::run_route’s `Ok(grounded) `` arm), foundation produces a
+At the catamorphism’s emission point (`pipeline::run_route`'s
+`Ok(grounded)` arm), foundation produces a
 `Grounded<Output, DefaultTag>` whose Tag parameter is foundation’s
 default Tag witness. The application binds its own Tag marker through a
 re-tagging step: `grounded.tag::<MyAppTag>()` produces a
@@ -8260,7 +8285,7 @@ ADR-036, with concrete impls provided by the prism-crypto
 standard-library sub-crate per ADR-031. The trait carries the
 substitution-axis-realized content-addressing function:
 `<A as Hasher>::initial().fold_bytes(…​).finalize()`. The architectural
-commitment is to the trait surface — any impl satisfying \`Hasher’s
+commitment is to the trait surface — any impl satisfying `Hasher`'s
 contract (sealed, deterministic, fixed-width output, idempotent) is
 admissible as a canonical hash axis selection at the model declaration
 site.
@@ -8419,7 +8444,7 @@ semantically, a conjunction of independent typed predicates.
 \(2\) Apply the additional predicates **outside** the catamorphism, in
 an application-side wrapper that calls `forward(input)` and then
 evaluates the application-declared predicates on the returned
-`` Grounded<Output>’s `output_bytes() ``. This works but moves the
+`Grounded<Output>`'s `output_bytes()`. This works but moves the
 admission decision outside the typed-iso surface; the catamorphism’s
 success-envelope `Grounded<Output>` is no longer the application’s final
 admission verdict.
@@ -8576,14 +8601,13 @@ is the application’s **complete** admission verdict, not a partial one
 that requires host-side post-processing. Applications composing K
 independent typed predicates onto the base admission relation pay zero
 runtime cost at the typed-iso surface (the conjunction structure is
-compile-time-known via
-`` AndCommitment<A, B>’s type parameters; `C::evaluate `` monomorphizes
-to inlined predicate evaluations the compiler can unroll); the bandwidth
-scaling `2^K × α^-1` per Hardening Principle U6 (ADR-047) holds
-end-to-end without out-of-band machinery. The framework’s verifiability
-commitment per ADR-001 + ADR-019 reads as: structural inference inside
-the catamorphism produces the complete typed verdict —
-`Grounded<Output>` IS the typed-bandwidth-attested admission
+compile-time-known via `AndCommitment<A, B>`'s type parameters;
+`C::evaluate` monomorphizes to inlined predicate evaluations the
+compiler can unroll); the bandwidth scaling `2^K × α^-1` per Hardening
+Principle U6 (ADR-047) holds end-to-end without out-of-band machinery.
+The framework’s verifiability commitment per ADR-001 + ADR-019 reads as:
+structural inference inside the catamorphism produces the complete typed
+verdict — `Grounded<Output>` IS the typed-bandwidth-attested admission
 certificate.
 
 **Rejected alternative 1**: Treat typed-bandwidth admission as
@@ -8612,9 +8636,9 @@ admission verdicts violate this commitment.
 
 **Rejected alternative 4**: Make `C` a fourth-parameter extension to
 `AxisTuple` rather than a fifth-position model-declaration parameter.
-Rejected —
-`` AxisTuple’s third-position role is per-domain substitution-axis selection per ADR-030; `TypedCommitment ``
-is per-application predicate composition over the catamorphism’s output,
+Rejected — `AxisTuple`'s third-position role is per-domain
+substitution-axis selection per ADR-030; `TypedCommitment` is
+per-application predicate composition over the catamorphism’s output,
 structurally distinct. Conflating them obscures the architectural
 separation between substitution axes (per-domain operation kernels) and
 typed admission predicates (per-application output composition).
@@ -9632,12 +9656,11 @@ primitives on `Z/(2^n)Z`. The hypercube-axis operations
 
 - `Mod(a, b) → r`. Euclidean remainder, dual to `Div`: returns the `r`
   companion of `divmod(a, b)`. Same `b = 0` discipline. Fold-rule shares
-  structure with
-  `` Div’s fold-rule — implementations may evaluate `Div `` and `Mod`
-  jointly and emit one of the components, or run independent fold
-  passes; the architectural commitment is the byte-output equivalence
-  `Add(Mul(Div(a, b), b), Mod(a, b)) == a` for `b > 0`. Geometric
-  character: `op:Remainder`, also `MetricAxis::Vertical`.
+  structure with `Div`'s fold-rule — implementations may evaluate `Div`
+  and `Mod` jointly and emit one of the components, or run independent
+  fold passes; the architectural commitment is the byte-output
+  equivalence `Add(Mul(Div(a, b), b), Mod(a, b)) == a` for `b > 0`.
+  Geometric character: `op:Remainder`, also `MetricAxis::Vertical`.
 
 - `Pow(base, exp) → base^exp mod 2^n`. Modular exponentiation at the
   operand width. Fold-rule realization: square-and-multiply — `fold`

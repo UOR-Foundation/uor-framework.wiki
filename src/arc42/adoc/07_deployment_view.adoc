@@ -18,7 +18,7 @@ Three deployment environments exist in Prism's deployment view, corresponding to
 
 | Application user's execution environment
 | The application user
-| The author's compiled executable (which includes `prism`'s pipeline runtime as compiled code, plus `uor-foundation`'s mint primitives and type definitions); runtime input data the user provides; runtime outputs the executable produces (sealed values, traces, certificates).
+| The author's compiled executable (which includes `prism`{empty}'s pipeline runtime as compiled code, plus `uor-foundation`{empty}'s mint primitives and type definitions); runtime input data the user provides; runtime outputs the executable produces (sealed values, traces, certificates).
 
 | Application user's verification environment
 | The application user (may coincide with the execution environment, or be distinct)
@@ -79,10 +79,10 @@ Each Infrastructure Level 1 environment decomposes into the artifacts and proces
 | Rust source files (`*.rs`) and `Cargo.toml`. Includes the author's `ConstrainedTypeShape` impls, `Grounding` impls, substitution-axis selections, domain logic, and any application-specific entry point.
 
 | `uor-foundation` (compiled)
-| The foundation crate as compiled by `rustc`. Either compiled fresh during the build, or retrieved from `cargo`'s build cache.
+| The foundation crate as compiled by `rustc`. Either compiled fresh during the build, or retrieved from `cargo`{empty}'s build cache.
 
 | `prism` (compiled)
-| The `prism` crate as compiled by `rustc`. Either compiled fresh, or cached. Contains the pipeline runtime, the seal regime, the replay machinery, the operation-declaration vocabulary, the standard type library, and the vocabulary re-exports of `uor-foundation`. (The shape proc-macros live in `uor-foundation`'s internal proc-macro sub-crate, reached through `prism`'s vocabulary re-exports — a Cargo packaging detail not exposed in the wiki.)
+| The `prism` crate as compiled by `rustc`. Either compiled fresh, or cached. Contains the pipeline runtime, the seal regime, the replay machinery, the operation-declaration vocabulary, the standard type library, and the vocabulary re-exports of `uor-foundation`. (The shape proc-macros live in `uor-foundation`{empty}'s internal proc-macro sub-crate, reached through `prism`{empty}'s vocabulary re-exports — a Cargo packaging detail not exposed in the wiki.)
 
 | Rust toolchain
 | `cargo`, `rustc`, the linker, and supporting tools. Provided by the toolchain distribution the author has installed.
@@ -130,7 +130,7 @@ The user runs the author's executable directly. No Prism-specific deployment pro
 
 The verification environment MAY be the same machine and process as the execution environment, in which case the verification executable and the application's executable could be the same binary (with the application performing self-verification immediately after producing each output). The architecture admits this co-location; it does not require it.
 
-`prism-verify` is fetched from crates.io (published from the `UOR-Foundation/Prism` repository), with `prism` and `uor-foundation` as transitive dependencies (since `prism-verify` re-exports `prism`'s `certify_from_trace` and `uor-foundation`'s wire-format types). Repo locality is invisible at build time (ADR-015).
+`prism-verify` is fetched from crates.io (published from the `UOR-Foundation/Prism` repository), with `prism` and `uor-foundation` as transitive dependencies (since `prism-verify` re-exports `prism`{empty}'s `certify_from_trace` and `uor-foundation`{empty}'s wire-format types). Repo locality is invisible at build time (ADR-015).
 
 === Mapping of Containers to Infrastructure
 
@@ -147,7 +147,7 @@ The mapping of Prism's three containers to the three deployment environments:
 | `prism`
 | Present (as compiled dependency of author's crate; participates at both compile time and runtime)
 | Present (linked into author's executable: the pipeline runtime IS in the executable; this is what produces sealed values at runtime)
-| Present (linked into verification executable; `prism`'s replay machinery is what `prism-verify` re-exports as `certify_from_trace`)
+| Present (linked into verification executable; `prism`{empty}'s replay machinery is what `prism-verify` re-exports as `certify_from_trace`)
 
 | `prism-verify`
 | Absent (the author does not import the verifier; the author produces traces, does not verify them)
