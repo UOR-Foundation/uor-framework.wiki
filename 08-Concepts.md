@@ -770,21 +770,26 @@ exception-handling operator, a substitution-axis-invocation operator, a
 field-access projection, a bounded-search operator with structural
 short-circuit, and the nine ψ-chain operators paralleling the
 ontology-defined ψ_1..ψ_9 maps. Each `PrimitiveOp` discriminant — the
-canonical catalog at any committed snapshot (foundation 0.3.6: `Neg`,
-`Bnot`, `Succ`, `Pred`, `Add`, `Sub`, `Mul`, `Xor`, `And`, `Or`, `Le`,
-`Lt`, `Ge`, `Gt`, `Concat`) — contributes a first-order algebraic
-constructor. The `Term` variants `Literal`, `Application`, `Lift`,
-`Project` are first-order algebraic node shapes. The remaining variants
-are non-first-order and require corresponding structure on any carrier:
-`Variable` requires an environment-indexed carrier (so binding
-occurrences can be resolved); `Match` requires a carrier with sum
-decomposition (so case analysis is interpretable); `Recurse` requires a
-carrier that supports well-founded recursion guarded by an explicit
-descent measure (the variant carries `measure_index`, `base_index`,
-`step_index`); `Unfold` requires a coalgebraic carrier (the dual unfold
-operation `` Term’s anamorphism walks at the term level); `Try ``
-requires a carrier with a distinguished failure value and propagation
-rule; `AxisInvocation` requires an axis-dispatch carrier consulting the
+canonical catalog at any committed snapshot (post-ADR-053: `Neg`,
+`Bnot`, `Succ`, `Pred`, `Add`, `Sub`, `Mul`, `Div`, `Mod`, `Pow`, `Xor`,
+`And`, `Or`, `Le`, `Lt`, `Ge`, `Gt`, `Concat`; 18 variants — the six
+ring-axis primitives `Γ = {Add, Sub, Mul, Div, Mod, Pow}` per ADR-053,
+the four hypercube-axis operations `{Xor, And, Or, Bnot}`, the four
+unary `{Neg, Succ, Pred}` augmented with hypercube `Bnot`, the four
+byte-level comparisons `{Le, Lt, Ge, Gt}`, and byte-sequence `Concat`) —
+contributes a first-order algebraic constructor. The `Term` variants
+`Literal`, `Application`, `Lift`, `Project` are first-order algebraic
+node shapes. The remaining variants are non-first-order and require
+corresponding structure on any carrier: `Variable` requires an
+environment-indexed carrier (so binding occurrences can be resolved);
+`Match` requires a carrier with sum decomposition (so case analysis is
+interpretable); `Recurse` requires a carrier that supports well-founded
+recursion guarded by an explicit descent measure (the variant carries
+`measure_index`, `base_index`, `step_index`); `Unfold` requires a
+coalgebraic carrier (the dual unfold operation
+`` Term’s anamorphism walks at the term level); `Try `` requires a
+carrier with a distinguished failure value and propagation rule;
+`AxisInvocation` requires an axis-dispatch carrier consulting the
 model’s `A: AxisTuple + Hasher` substrate parameter per ADR-030 +
 ADR-036; `ProjectField` requires byte-slicing over product-shape
 carriers per ADR-033; `FirstAdmit` requires a

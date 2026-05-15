@@ -2704,25 +2704,26 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   identifier reserved; nesting is the canonical Rust syntax for
   compose.) **Disambiguation from G3**: G3a recognizes the lowercase
   `PrimitiveOp` identifiers from foundation’s canonical `PrimitiveOp`
-  enum at any committed snapshot (foundation 0.3.6: `add`, `sub`, `mul`,
-  `xor`, `and`, `or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`,
-  `gt`, `concat`); G12 recognizes any other identifier as a verb call
-  (resolved against the implementation’s declared verb set per ADR-024’s
-  `verb!` macro). The macro’s identifier-resolution order is: (1)
-  reserved macro-vocabulary identifiers — G13–G19’s `parallel`,
-  `fold_n`, `tree_fold`, `first_admit`, `partition_product`,
-  `partition_coproduct`, `hash`, plus the named grammar forms whose
-  identifiers are reserved per ADR-022 D3 (`recurse` for G7, `unfold`
-  for G8, `lift` for G4, `project` for G5), plus the ψ-chain Term
-  grammar forms per ADR-035 (`nerve` for G21, `chain_complex` for G22,
-  `homology_groups` for G23, `betti` for G24, `cochain_complex` for G25,
-  `cohomology_groups` for G26, `postnikov_tower` for G27,
-  `homotopy_groups` for G28, `k_invariants` for G29); (2) `PrimitiveOp`
-  identifiers per G3a (from the canonical catalog at the snapshot); (3)
-  axis-trait method identifiers from the model’s declared AxisTuple per
-  ADR-030 (resolved against the trait methods declared by each axis in
-  the tuple, with `(axis_index, kernel_id)` determined by tuple position
-  and `KERNEL_<NAME>` const respectively); (4) verbs from the declaring
+  enum at any committed snapshot (post-ADR-053: `add`, `sub`, `mul`,
+  `div`, `mod`, `pow`, `xor`, `and`, `or`, `neg`, `bnot`, `succ`,
+  `pred`, `le`, `lt`, `ge`, `gt`, `concat` — 18 variants); G12
+  recognizes any other identifier as a verb call (resolved against the
+  implementation’s declared verb set per ADR-024’s `verb!` macro). The
+  macro’s identifier-resolution order is: (1) reserved macro-vocabulary
+  identifiers — G13–G19’s `parallel`, `fold_n`, `tree_fold`,
+  `first_admit`, `partition_product`, `partition_coproduct`, `hash`,
+  plus the named grammar forms whose identifiers are reserved per
+  ADR-022 D3 (`recurse` for G7, `unfold` for G8, `lift` for G4,
+  `project` for G5), plus the ψ-chain Term grammar forms per ADR-035
+  (`nerve` for G21, `chain_complex` for G22, `homology_groups` for G23,
+  `betti` for G24, `cochain_complex` for G25, `cohomology_groups` for
+  G26, `postnikov_tower` for G27, `homotopy_groups` for G28,
+  `k_invariants` for G29); (2) `PrimitiveOp` identifiers per G3a (from
+  the canonical catalog at the snapshot); (3) axis-trait method
+  identifiers from the model’s declared AxisTuple per ADR-030 (resolved
+  against the trait methods declared by each axis in the tuple, with
+  `(axis_index, kernel_id)` determined by tuple position and
+  `KERNEL_<NAME>` const respectively); (4) verbs from the declaring
   implementation’s `verb!`-emitted set; (5) verbs imported via
   `use_verbs!` (per ADR-024). An identifier matching none of these is a
   closure violation. Binary-operator forms per G3b are recognized at

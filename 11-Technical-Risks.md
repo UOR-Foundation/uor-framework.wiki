@@ -370,14 +370,14 @@ identifier-resolution order: (1) reserved macro-vocabulary identifiers
 `cohomology_groups`, `postnikov_tower`, `homotopy_groups`,
 `k_invariants`); (2) lowercase `PrimitiveOp` identifiers from
 foundation’s canonical `PrimitiveOp` enum at any committed snapshot per
-ADR-022 D3 G3a (foundation 0.3.6: `add`, `sub`, `mul`, `xor`, `and`,
-`or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`, `gt`, `concat`);
-(3) axis-trait method identifiers from the model’s declared `AxisTuple`
-per ADR-030; (4) own-implementation verbs from `verb!`-emitted set; (5)
-imported verbs via `use_verbs!`. An identifier matching none is a
-closure violation. Binary-operator forms per ADR-022 D3 G3b (`+`, `-`,
-`*`, `^`, `&`, `|`, `⇐`, `<`, `>=`, `>`) are recognized at expression
-syntax level before identifier resolution.
+ADR-022 D3 G3a (post-ADR-053: `add`, `sub`, `mul`, `div`, `mod`, `pow`,
+`xor`, `and`, `or`, `neg`, `bnot`, `succ`, `pred`, `le`, `lt`, `ge`,
+`gt`, `concat` — 18 variants); (3) axis-trait method identifiers from
+the model’s declared `AxisTuple` per ADR-030; (4) own-implementation
+verbs from `verb!`-emitted set; (5) imported verbs via `use_verbs!`. An
+identifier matching none is a closure violation. Binary-operator forms
+per ADR-022 D3 G3b (`+`, `-`, `*`, `^`, `&`, `|`, `⇐`, `<`, `>=`, `>`)
+are recognized at expression syntax level before identifier resolution.
 
 **Architectural impact**: An implementation that declares a `verb!`
 named `add` (the same identifier as the binary `PrimitiveOp::Add`)
@@ -611,3 +611,83 @@ cost identity holds regardless of K — `2^K × α^-1` expected trial count
 per κ-label, with no degradation as K grows. The compile-time cost is a
 known trade-off authors manage through their architectural
 decomposition.
+
+## TR-18 — Width-parametric arithmetic fold-rules cold path may surprise authors at wide Witt levels
+
+**Description**: ADR-050 commits the ring-axis and hypercube-axis
+arithmetic `PrimitiveOp` s — `Add`, `Sub`, `Mul`, `Div`, `Mod`, `Pow`,
+`Neg`, `Bnot`, `Succ`, `Pred`, `Xor`, `And`, `Or` — to evaluate at the
+full Witt tower up to `TERM_VALUE_MAX_BYTES`. The fold-rules' u64 fast
+path applies at `result_width ⇐ 8`; widths 9..=`TERM_VALUE_MAX_BYTES`
+use byte-wise carry-based evaluation (ripple-carry add; schoolbook
+multiply; binary long division; square-and-multiply pow). The per-op
+cost at wide widths is bounded above by `O(width)` for additive ops,
+`O(width^2)` for `Mul`, `O(width^2)` for `Div`/`Mod`, and
+`O(width^2 · log(exp))` for `Pow`. Authors composing arithmetic at wide
+widths (256-bit, 512-bit, etc.) may not anticipate the quadratic cost of
+`Mul`/`Div`/`Mod` relative to the linear cost of `Add`/`Sub`.
+
+**Architectural impact**: The cost is structural — every conformant
+implementation realizes the fold-rule at the operand width per ADR-050’s
+strategy-independent semantics; the byte-output is identical across
+implementations regardless of algorithm choice. But the wall-clock cost
+at e.g. `result_width = 256` is empirically ~32x linear for `Mul` over
+the u64 fast path. Authors writing verbs that compose `Mul`/`Div`/`Pow`
+at wide widths may produce binaries whose per-invocation cost exceeds
+the cost-model’s `2^K × α^-1` baseline per ADR-047 U6 — the baseline
+assumes per-invocation cost is `O(1)` plus the `K · t_eval` predicate
+evaluations, not `O(width^2)`. At sufficiently wide widths the
+per-invocation cost dominates the bandwidth scaling.
+
+**Mitigation posture**: Authors targeting wide arithmetic widths SHOULD
+profile representative verb-body compositions at the application’s
+selected `HostBounds::TERM_VALUE_MAX_BYTES` and confirm the
+per-invocation cost remains within their performance budget. The
+architectural commitment is to byte-output correctness at every admitted
+Witt level; performance characterization is application-specific.
+Implementations MAY apply algorithmic optimizations within the
+strategy-selection lane per ADR-026 (e.g., Karatsuba multiplication for
+wide `Mul`, Barrett reduction for repeated modular operations,
+sliding-window for `Pow`) — these are byte-output-equivalent to the
+reference impl and admissible. Foundation’s
+`DefaultHostBounds::TERM_VALUE_MAX_BYTES` is calibrated for typical
+applications; authors selecting larger ceilings accept the proportional
+cost.
+
+## TR-19 — `Div`/`Mod` zero-divisor runtime path surfaces only at evaluation time
+
+**Description**: ADR-053 commits `Div(a, 0)` and `Mod(a, 0)` to emit a
+`ShapeViolation::ValueCheck` carrying the constraint IRI
+`https://uor.foundation/op/Div/nonZeroDivisor` (or the corresponding
+`op:Mod` IRI). The check is runtime per the catamorphism’s per-variant
+fold-rule evaluation; the `b = 0` case is not detectable at proc-macro
+expansion because the operand value is determined at evaluation time.
+The `ShapeViolation` propagates through `Term::Try` per ADR-022 D3 G9 to
+`` pipeline::run_route’s `Result<Grounded<Output>, PipelineFailure> ``
+as `Err(PipelineFailure::ShapeViolation)`.
+
+**Architectural impact**: Authors composing arithmetic involving
+division — `field_inv<P>(a) = Div(1, a)` where `a` might be the additive
+identity in `Z/PZ`; `modexp_p(a, b, p) = Mod(Pow(a, b), p)` where `p`
+might be zero through a malformed input — find their verb compiles
+successfully but fails at evaluation time on inputs that present zero
+divisors. The failure path is correct (the `ShapeViolation` carries the
+operation IRI and the offending Term arena position), but authors may
+not anticipate that division semantics surface as a runtime envelope
+rather than a compile-time bound check.
+
+**Mitigation posture**: Authors writing arithmetic verbs SHOULD compose
+the `b > 0` precondition explicitly through the closure-body grammar —
+for example, wrapping `Div(a, b)` inside a `Term::Match` per ADR-022 D3
+G6 that dispatches on `b`, or using `first_admit` over the input’s
+structural metadata to filter zero-divisor inputs before the division.
+The architectural commitment per ADR-053 is to the runtime
+`ShapeViolation` as the load-bearing signal; the proc-macro-time check
+is admissible only when
+`` b’s value is constant-foldable at the typed-iso surface (e.g., `Div(a, 7) ``
+where `7` is a `Term::Literal { value: 7, …​ }` — the proc-macro MAY emit
+a warning or compile error for `Div(a, 0)` with literal-zero divisor,
+but the architectural commitment is to runtime detection). Foundation’s
+reference impl’s `Div`/`Mod` fold-rule check is unconditional at
+evaluation time; implementations MAY add proc-macro-time checks as
+additional diagnostic surface.
