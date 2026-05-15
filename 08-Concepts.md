@@ -728,17 +728,27 @@ compose universally; the initial-algebra property guarantees there is no
 choice about how to fuse them. (iii) **Monomorphization fusion** — the
 per-substitution-axis-selection Rust routine has no dynamic dispatch and
 no allocation per TC-01; LLVM inlining collapses per-variant dispatch
-with fold-rule bodies into straight-line code. Per ADR-054 + ADR-031’s
-**canonical axis impl body discipline**, every published canonical axis
-impl in the standard-library Layer-3 sub-crates carries a substrate-Term
-verb body, so the catamorphism’s structural reach extends to the leaf
-level across the published canonical axis surface with no opaque
-axis-kernel boundary. Application-author custom axis impls retain
-ADR-010’s arbitrary-Rust permission; the discipline applies to
-standard-library canonical impls only. Fold-fusion is the structural
-mechanism upholding the Conceptual Model’s C2 (zero runtime movement)
-commitment — the "one Rust function per `forward` invocation" claim is
-structurally enforceable, not aspirational.
+with fold-rule bodies into straight-line code. Per ADR-055’s **universal
+substrate-Term verb body discipline**, every `AxisExtension` impl
+(standard-library AND application-author custom) MUST carry a
+substrate-Term verb body — enforced at compile time via the
+foundation-declared `SubstrateTermBody` sealed supertrait bound on
+`AxisExtension`. The catamorphism’s `Term::AxisInvocation` fold-rule per
+ADR-029 recursively folds the axis impl’s `body_arena()` static Term
+slice rather than calling an opaque kernel function; the `axis!` SDK
+macro per ADR-030 + ADR-052 emits both `AxisExtension` and
+`SubstrateTermBody` impls together with a normative `body` clause.
+ADR-054 RA2’s standard-library-only scope is superseded; ADR-010’s
+arbitrary-Rust Hasher carve-out is amended; there is no carve-out
+remaining. Fold-fusion’s structural reach extends to the leaf level
+across every axis surface for every axis impl in every conforming
+implementation. Operations that genuinely cannot be expressed in
+substrate Terms are not prism operations per ADR-019’s initial-algebra
+commitment — they must be hosted at the host boundary outside the
+catamorphism’s reach. Fold-fusion is the structural mechanism upholding
+the Conceptual Model’s C2 (zero runtime movement) commitment — the "one
+Rust function per `forward` invocation" claim is structurally guaranteed
+by the type system, not aspirational.
 
 ## Cross-Crate Construction Surface
 

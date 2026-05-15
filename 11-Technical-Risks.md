@@ -695,57 +695,61 @@ reference impl’s `Div`/`Mod` fold-rule check is unconditional at
 evaluation time; implementations MAY add proc-macro-time checks as
 additional diagnostic surface.
 
-## TR-20 — Canonical axis impl body discipline regression breaks fold-fusion at the leaf level
+## TR-20 — Axis impl body discipline regression detected at compile time, not runtime
 
-**Description**: ADR-054 + ADR-031 commit the **canonical axis impl body
-discipline**: every canonical axis implementation published in the
-standard-library Layer-3 sub-crates carries a substrate-Term verb body
-(a `verb!`-emitted Term composition over `PrimitiveOp` s and prism
-operators per ADR-024), not an arbitrary-Rust function body. The
-discipline is the structural mechanism that extends the Fold-Fusion
-Principle (ADR-054) through the axis surface to the leaf level — the
-catamorphism’s structural reach has no opaque axis-kernel boundary
-inside the published canonical surface. A canonical axis impl that
-regresses to an arbitrary-Rust body (a hand-written compression
-function, an inlined-via-FFI native primitive, a vendor-specific
-intrinsic call) breaks the Fold-Fusion Principle’s reach at that impl’s
-surface — the catamorphism’s structural reach stops at the axis
-dispatch, with the kernel body opaque to fold-fusion thereafter.
-Applications consuming the regressed impl lose the structural-inference
-guarantee per ADR-001 + ADR-019 at the regressed surface.
+**Description**: ADR-054 originally committed the canonical axis impl
+body discipline as a **standard-library-only inclusion criterion** per
+ADR-031 — application-author custom axes retained ADR-010’s permission
+for arbitrary-Rust bodies and were not bound by the discipline. ADR-055
+supersedes this scope: the discipline is now **universal** and
+**type-system-enforced** via the foundation-declared `SubstrateTermBody`
+sealed supertrait on `AxisExtension`. Every axis impl (standard-library
+AND application-author custom) MUST provide a `body_arena()` static Term
+slice the catamorphism walks; impls that do not satisfy the trait bound
+fail to compile. Fold-fusion’s structural reach through the axis surface
+to the leaf level is therefore architecturally guaranteed for every axis
+impl, not provisional.
 
-**Architectural impact**: The discipline is committed at the
-standard-library inclusion-criterion layer (ADR-031), not at the
-substrate’s compile-time enforcement layer — the substrate admits
-arbitrary-Rust axis impl bodies per ADR-010’s deliberate carve-out for
-application-author custom axes. A regression in a standard-library
-canonical impl compiles successfully (the trait surface is satisfied)
-but invalidates the architectural commitment that the catamorphism
-reaches through the published canonical surface to the leaf level.
-Downstream applications cannot detect the regression from the trait
-surface alone — the substrate-Term verb body’s presence is an
-inclusion-criterion property, not a runtime-observable property. The
-cost-model commitments per the Conceptual Model’s C2 (zero runtime
-movement) hold byte-output-equivalently at the regressed impl, but the
-structural-inference reading per C3 (structural inference, not search)
-loses its leaf-level grounding inside the regressed kernel body.
+**Architectural impact** (post-ADR-055): Discipline regression is no
+longer a runtime / inclusion-criterion concern but a **compile-time
+error**. An axis impl that attempts to declare an arbitrary-Rust kernel
+body without a `SubstrateTermBody` impl fails to satisfy the
+`AxisExtension` supertrait bound; the application crate fails to
+compile. The risk is shifted from "runtime structural-reach failure
+undetectable from the trait surface" (the pre-ADR-055 framing) to
+"compile-time error with a clear diagnostic." Application authors
+targeting domains for which substrate-Term decomposition is unknown
+discover this at the `axis!` invocation site, not at evaluation time.
 
-**Mitigation posture**: Foundation’s standard-library sub-crate
-maintenance process treats the canonical axis impl body discipline as a
-normative inclusion criterion per ADR-031. Code review on every
-amendment to a standard-library canonical axis impl includes an
-ADR-054 + ADR-031 conformance audit: the impl’s body MUST be a
-`verb!`-emitted Term composition; deviation from substrate-Term form is
-flagged as an architectural violation rather than a stylistic choice.
-Foundation’s CI runs the conformance suite per ADR-031 against every
-standard-library canonical impl on every release; the suite includes
+**Migration risk for pre-ADR-055 axes**: Application authors with
+pre-ADR-055 axis impls whose kernels were arbitrary-Rust bodies face a
+migration choice per ADR-055’s two-option path: (1) decompose the kernel
+to a substrate-Term composition via the closure-body grammar (the
+universal path; per ADR-019’s initial-algebra commitment, every prism
+operation is substrate-Term decomposable); (2) move the off-substrate
+kernel out of the axis surface and into a host-boundary wrapper around
+`forward(input)`. Option 2 places the operation outside the
+catamorphism’s reach where it always conceptually was; the framework’s
+verifiability commitment does not extend to it. Pre-ADR-055 authors who
+attempt to compile their existing axis impls against post-ADR-055
+foundation see a clear diagnostic naming the missing `SubstrateTermBody`
+impl with a pointer to the SDK macro’s `body` clause.
+
+**Mitigation posture**: Foundation declares the `SubstrateTermBody`
+trait per ADR-055 with bounded compile-time diagnostics: the trait
+surface is documented; the `axis!` SDK macro emits both `AxisExtension`
+and `SubstrateTermBody` impls together when the `body` clause is
+provided; absent the `body` clause, the macro emits a compile error with
+explicit guidance ("axis impls MUST provide a `body` clause per ADR-055;
+refer to closure-body grammar G1–G29 for the substrate-Term
+vocabulary"). The conformance suite per ADR-031 includes
 byte-equivalence checks between the substrate-Term verb body and the
 canonical reference vectors per ADR-054’s conformance commitment
 (FIPS-180-4 for SHA-2, FIPS-202 for SHA-3, the BLAKE3 spec for BLAKE3,
 the secp256k1 SEC 2 §2.4.1 vectors for prime-field, BLAS reference
 outputs at integer precision for tensor, the FHE-scheme correctness
-predicates for prism-fhe). Third-party Layer-3 crates that publish their
-axes as "canonical" by convention SHOULD declare ADR-054 + ADR-031
-conformance in their crate-level documentation with a reproducible
-witness; the architectural commitment per ADR-054 is enforceable only
-where authors apply the discipline.
+predicates for prism-fhe). Foundation’s CI runs the conformance suite on
+every release; third-party Layer-3 crates inherit the type-system
+enforcement automatically — no operational discipline-audit is required
+because the `SubstrateTermBody` bound rejects non-conforming impls at
+compile time.
