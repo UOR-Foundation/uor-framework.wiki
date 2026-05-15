@@ -12,6 +12,17 @@ set -uo pipefail        # NOT -e: keep going across validators
 readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 cd "$REPO_ROOT"
+
+# Force a clean validation: clear transient build caches so V2 / V4 / V5
+# can never validate against stale outputs from a prior run. The
+# arc42-generator's gradle/docker pipeline (V2) caches per-chapter MD
+# outputs in vendor/arc42-generator/build/, and historically retained
+# stale outputs when source AsciiDoc changed in ways the incremental-build
+# cache didn't recognize. Clearing both build/ (stage outputs consumed by
+# V4/V5) and vendor/arc42-generator/build/ (V2's gradle outputs) at the
+# start of every validation run is the architectural guarantee that the
+# validators always operate on the current source tree.
+rm -rf build vendor/arc42-generator/build
 mkdir -p build
 
 # Status values: pass, fail, skip-gap, skip-upstream

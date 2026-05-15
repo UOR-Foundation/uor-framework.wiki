@@ -12,6 +12,19 @@ err()  { printf 'build: ERROR: %s\n' "$*" >&2; }
 info() { printf 'build: %s\n' "$*"; }
 
 cd "$REPO_ROOT"
+
+# ============================================================================
+# Stage 0 — Clear transient build caches
+# ============================================================================
+# Force a clean rebuild on every invocation. The arc42-generator's gradle/
+# docker pipeline caches per-chapter MD outputs in vendor/arc42-generator/
+# build/; the top-level build/ dir caches stage outputs (wiki-frame, 15288,
+# OPM, scientific). Both have historically retained stale outputs when the
+# source AsciiDoc changed in ways the incremental-build cache didn't
+# recognize. Nuking both at Stage 0 guarantees every run reflects the
+# current source tree.
+info "Stage 0: clear transient build caches"
+rm -rf build vendor/arc42-generator/build
 mkdir -p build
 
 # ============================================================================
