@@ -476,15 +476,23 @@ not relax the discipline for application convenience; the architectural
 commitment is calibrated against the verifiability commitment per
 ADR-001 + ADR-019.
 
-**Post-ADR-055 cross-reference**: ψ-residuals discipline rejection at
-proc-macro expansion is the verb-body counterpart to ADR-055’s universal
-substrate-Term verb body discipline on axis bodies (TR-20). Both move
-structural-correctness violations from runtime to compile time. Authors
-restructuring around `first_admit` outside the verb-body lane should
-consult ADR-046’s verb-body / resolver-body scope boundary: closure-body
-grammar restrictions per ADR-035 apply to verb bodies; resolver bodies
-admit the iterative-resolution discipline per ADR-043 without the
-ψ-residuals restriction.
+**Post-ADR-055 + ADR-056 cross-reference**: ψ-residuals discipline
+rejection at proc-macro expansion is the
+**route-body-syntactic-surface** counterpart to ADR-055’s universal
+substrate-Term verb body discipline on axis bodies (TR-20). ADR-056
+refines the discipline’s scope: only the `prism_model!`-declared route
+closure body is subject to the ψ-residuals walk; compound verbs declared
+via `verb!` per ADR-024, axis impl bodies per ADR-055, and resolver
+bodies per ADR-046 are unrestricted. Authors whose route logic feels
+naturally search-shaped restructure by introducing compound verbs that
+internally use the byte-comparison / byte-concat operations the route’s
+syntactic surface cannot directly emit; the verb-call site in the route
+body is a Layer-3 identifier per ADR-024, not a ψ-residual syntactic
+form. Canonical compound operations (SHA padding, HMAC, Merkle, tensor
+saturation) are substrate-Term-decomposable under ADR-055 + ADR-056 —
+the discipline blocks their direct emission at the route-body syntactic
+surface, not their composition within verb / axis-impl bodies the route
+calls.
 
 ## TR-15 — RESOLVER_ABSENT runtime path is the only mechanism reporting resolver-absent at evaluation time
 

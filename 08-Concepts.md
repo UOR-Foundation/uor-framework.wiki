@@ -743,6 +743,24 @@ mechanism upholding the Conceptual Model’s C2 (zero runtime movement)
 commitment — the "one Rust function per `forward` invocation" claim is
 structurally guaranteed by the type system, not aspirational.
 
+Per ADR-056’s **ψ-residuals discipline scope refinement**, the
+ψ-residuals discipline applies to the route body’s syntactic surface
+(the `prism_model!`-declared `route` closure body), not to compound
+verbs declared via `verb!` per ADR-024 or axis impl bodies per ADR-055
+or resolver bodies per ADR-046. Canonical compound operations — SHA
+padding (uses `Concat`), HMAC (uses `Concat`), Merkle tree construction
+(uses `Concat`), tensor saturation (uses `Le` / `Ge`) — have
+substrate-Term decompositions composing the full substrate vocabulary in
+their verb / axis-impl bodies. The catamorphism’s fold-fusion mechanism
+per ADR-054 inlines these bodies into the route’s evaluation; the
+route’s typed-iso surface stays structurally shaped (no ψ-residual
+syntactic forms emitted directly in the route closure body) while the
+structural-fold realization uses the full substrate primitives
+internally. The discipline’s purpose — keeping admission structurally
+determined at the typed-iso surface — is preserved at the route-body
+layer where it matters; the vocabulary restriction at the substrate
+layer is lifted per ADR-056.
+
 ## Cross-Crate Construction Surface
 
 `uor-foundation` exposes a set of `pub` mint primitives — `mint_datum`,
