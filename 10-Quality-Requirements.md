@@ -240,7 +240,12 @@ U6).
 
 **Source**: Constraint TC-01 (zero-cost monomorphization) + ADR-048
 (`TypedCommitment` substrate surface) + ADR-047 (Hardening Principle U6
-bandwidth-additivity).
+bandwidth-additivity) + ADR-054 (Fold-Fusion Principle) + ADR-055
+(universal substrate-Term verb body discipline via the
+`SubstrateTermBody` supertrait bound — guarantees fold-fusion’s
+structural reach through every axis surface at compile time, making the
+zero-cost commitment structurally enforceable rather than
+implementation-heuristic-dependent).
 
 **Scenario**: An application author declares a
 `PrismModel<H, B, A, R, C>` with `C` carrying a K-fold typed-bandwidth

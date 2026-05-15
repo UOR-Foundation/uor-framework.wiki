@@ -4243,17 +4243,18 @@ the FHE scheme’s published correctness predicates. The conformance suite
 is the structural-reference for the sub-crate’s impls; impls that fail
 the conformance check are non-conformant.
 
-**Canonical axis impl body discipline (per ADR-054)**. Every canonical
-axis implementation the standard-library Layer-3 sub-crates publish
-carries a **substrate-Term verb body**. The axis surface (declaration
-via `axis!` per ADR-030) remains as the typed-extension contract; the
-body is realized as a `verb!`-emitted Term composition over substrate
-`PrimitiveOp` s and prism operators per ADR-024. This applies uniformly:
-prism-crypto’s `HashAxis` canonical impls (`Sha256Hasher`,
-`Sha512Hasher`, `Sha3_256Hasher`, `KeccakHasher`, `Blake3Hasher`)
-realize their compression functions as substrate-Term verbs composing
-W32 / W64 `PrimitiveOp::{Add, Xor, And, Or, Bnot, Div, Mul}` plus
-rotate; prism-numerics' `FieldAxis` canonical impl
+**Canonical axis impl body discipline (per ADR-054 + ADR-055 universal
+enforcement)**. Every canonical axis implementation the standard-library
+Layer-3 sub-crates publish carries a **substrate-Term verb body**. The
+axis surface (declaration via `axis!` per ADR-030) remains as the
+typed-extension contract; the body is realized as a `verb!`-emitted Term
+composition over substrate `PrimitiveOp` s and prism operators per
+ADR-024. This applies uniformly: prism-crypto’s `HashAxis` canonical
+impls (`Sha256Hasher`, `Sha512Hasher`, `Sha3_256Hasher`, `KeccakHasher`,
+`Blake3Hasher`) realize their compression functions as substrate-Term
+verbs composing W32 / W64
+`PrimitiveOp::{Add, Xor, And, Or, Bnot, Div, Mul}` plus rotate;
+prism-numerics' `FieldAxis` canonical impl
 (`PrimeFieldNumericSecp256k1`) realizes its kernel methods as
 substrate-Term verbs composing the substrate’s six ring primitives at
 W256 plus mod-P reduction; prism-tensor’s `TensorAxis` /
@@ -4261,11 +4262,16 @@ W256 plus mod-P reduction; prism-tensor’s `TensorAxis` /
 substrate-Term verbs composing W8 / W16 / W32 substrate primitives plus
 sign-extension verbs; prism-fhe’s `FheAxis` canonical impl
 (`OneTimePadFhe`) realizes encrypt/decrypt as substrate-Term `Xor`
-composition. Application-author custom axis impls retain the
-arbitrary-Rust body permission per ADR-010; the discipline applies to
-standard-library canonical impls only — it is the architectural
-mechanism that makes the catamorphism’s structural reach extend to the
-leaf level for the published canonical axis surface.
+composition. Per ADR-055’s universal substrate-Term verb body
+discipline, the body discipline extends to **every** `AxisExtension`
+impl (standard-library AND application-author custom) via the
+foundation-declared `SubstrateTermBody` sealed supertrait bound on
+`AxisExtension` — axis impls that fail to provide a `body_arena()`
+decomposition fail to satisfy the supertrait bound and fail to compile.
+The discipline is the architectural mechanism that makes the
+catamorphism’s structural reach extend to the leaf level across every
+axis surface for every axis impl; there is no opaque axis-kernel
+boundary anywhere in any conforming implementation.
 
 **Consequences**: The architecture commits to a specific repository
 allocation (architecture in `UOR-Framework`; standard library in

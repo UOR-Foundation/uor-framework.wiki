@@ -106,10 +106,14 @@ alt="Scenario 1: Principal Data Path Execution" />
     ADR-034; `Term::Unfold` performs the coalgebraic step; `Term::Try`
     propagates failures through the outer Result or routes them through
     a handler; `Term::AxisInvocation` (the substitution-axis-realized
-    verb form per ADR-026 G19, generalized per ADR-030) dispatches
-    through the application’s `AxisTuple` selection to the right axis
-    impl’s kernel (for `HashAxis`, the prism-crypto-declared axis per
-    ADR-031, this delegates to the application’s selected hash impl);
+    verb form per ADR-026 G19, generalized per ADR-030) routes through
+    the application’s `AxisTuple` selection to the right axis impl; per
+    ADR-055’s universal substrate-Term verb body discipline, the
+    fold-rule then **recursively folds** the axis impl’s
+    `SubstrateTermBody::body_arena()` static Term slice rather than
+    calling an opaque kernel function, extending fold-fusion’s
+    structural reach to the leaf level across every axis surface for
+    every axis impl (standard-library AND application-author custom);
     `Term::ProjectField` (per ADR-033) slices a byte range from a
     recursively-folded source value to extract a product-shape field;
     `Term::FirstAdmit` (per ADR-034) iterates `idx` ascending across
