@@ -618,101 +618,33 @@ tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
 Rust-language carve-out per ADR-037. The
 substrate-amendment-via-foundation rule covers the catalog vocabulary;
 the application-side data-shape capacity surface lives on `HostBounds`.
-ADR-038’s closed-catalog extension IS a substrate amendment under this
-ADR’s rule — it adds `observable:AxisProjectionObservable` as a new
-top-level Observable subclass. ADR-040 commits a 7-individual
-`BoundShape` catalogue with `type:LexicographicLessEqBound` as the
-byte-sequence-comparison primitive and `type:LessEqBound` for
-integer-valued observables. The wire-format version constant bumps for
-each schema amendment per this ADR’s rule. ADR-039’s verdict realization
-mapping is **not** a substrate amendment — it commits the architectural
-shape of how `Grounded<Output>` and `Err(PipelineFailure)` realize the
-ontology’s three-primitive inhabitance verdict structure without
-introducing new substrate primitives. ADR-041’s typed-coordinate
-carriers and ADR-042’s typed verdict-envelope surfaces are **not**
-substrate amendments either — they add type-system surface (newtype
-views, accessor methods, dispatch helpers) over the existing substrate
-without changing the catamorphism’s wire format or the substrate’s
-primitive vocabulary. ADR-043’s iterative-resolution discipline is
-**not** a substrate amendment — it canonicalizes the resolver-internal
-computational pattern (FreeRank protocol, bounded-domain enumeration,
-convergence/exhaustion termination, impossibility-witness emission) over
-existing substrate constructs (resolver traits per ADR-036, typed
-carriers per ADR-041, `ConstrainedTypeShape::CYCLE_SIZE` per ADR-032,
-`ConstraintRef::Bound` per ADR-040,
-`proof:InhabitanceImpossibilityWitness` per ADR-039). ADR-044 amends
-ADR-033’s `partition_product!` emission shape to the split-const form on
-a foundation-declared `PartitionProductFields` trait; the wire format is
-unchanged. ADR-045 adds the `Grounded::tag::<NewTag>()` consuming method
-for zero-cost application-domain Tag rebinding; the wire format is
-unchanged. ADR-046 records the discipline-scope boundary between
-ADR-035’s verb-body ψ-residuals discipline and ADR-043’s resolver-body
-iterative-resolution discipline; the boundary is structural, not a new
-substrate construct. ADR-047 commits the σ-Projection Hardening
-Principle (U1–U6) as axioms qualifying `Hasher` impls per ADR-030; the
-principle constrains qualification without altering the trait surface,
-so it is **not** a substrate amendment. ADR-048 IS a substrate amendment
-under this ADR’s rule — it adds the foundation-declared
-`TypedCommitment` trait, the three built-in impls (`EmptyCommitment`,
-`SingletonCommitment<P>`, `AndCommitment<A, B>`), and the fifth
-`C: TypedCommitment` model-declaration parameter on `PrismModel`
-extending the substrate parameter shape from `<H, B, A, R>` to
-`<H, B, A, R, C>`. The wire format extends with the
-`CommitmentEvaluated` trace event variant; version constant bumps per
-this ADR’s rule. ADR-049 IS a substrate amendment — it adds the
-foundation-declared typed UOR observable primitives (`Stratum<P>`,
-`WalshHadamardParity`, `UltrametricCloseTo<P>`, `AffineParity`), the
-`ObservablePredicate` trait, the
-`axis::cryptanalyze::<H: Hasher>(samples) → CryptanalysisReport`
-substrate test primitive, and the Observable IRIs for the four
-primitives under the existing ADR-038 taxonomy (Stratum + AffineParity
-under `StratumObservable`; WalshHadamardParity under a new
-`SpectralObservable` subclass; UltrametricCloseTo under
-`MetricObservable`). Wire-format version constant bumps per this ADR’s
-rule for the new Observable subclasses. ADR-050 is **not** a substrate
-amendment in the variant-extension sense — it commits the
-width-parametric evaluation discipline for the ring-axis and
-hypercube-axis arithmetic fold-rules at the full Witt tower (no new Term
-variants, no new `PrimitiveOp` discriminants; the existing fold-rules'
-semantics are corrected). The wire-format version constant bumps for the
-discipline change because traces emitted prior to ADR-050 carry
-width-truncated arithmetic results, which differ structurally from
-post-ADR-050 emissions. ADR-051 IS a substrate amendment — it widens
-`Term::Literal`'s value carrier from `u64` to `TermValue` (byte sequence
-sized to `level.witt_length() / 8`); the wire-format version constant
-bumps for the literal-record discipline. ADR-052 is **not** a substrate
-amendment — it amends the `axis!` SDK macro’s emission discipline to
-admit parametric impl types via a generic-form companion macro; the
-substrate’s `AxisExtension` trait and the catamorphism’s
-`Term::AxisInvocation` fold-rule are unchanged. ADR-053 IS a substrate
-amendment — it extends the `PrimitiveOp` catalog with `Div`, `Mod`,
-`Pow` (catalog now 18 variants); foundation declares the three new
-discriminants, the per-variant fold-rules per ADR-050’s width-parametric
-discipline, the `b = 0` shape-violation IRIs for `Div`/`Mod`, and the
-three new `GeometricCharacter` individuals (`Quotient`, `Remainder`,
-`IteratedScaling`); wire-format version constant bumps. The Lean corpus
-extends with identity individuals DV_1..DV_4 (Euclidean division
-identities) and PW_1..PW_3 (exponentiation identities) supporting the
-fold-rule correctness arguments. ADR-054 is **not** a substrate
-amendment — it commits the **Fold-Fusion Principle** as a normative
-architectural reading over existing constructs (ADR-019’s catamorphism
-universal property + ADR-024’s three-layer closure + ADR-029’s
-per-variant fold-rules + ADR-031’s standard-library Layer-3 sub-crates +
-ADR-053’s folding-transformation criterion). The principle names a
-property the architecture already realizes; ADR-054’s RA2 (the
-standard-library-only scope of the canonical axis impl body discipline)
-is superseded by ADR-055. ADR-055 IS a substrate amendment — it
-universalizes the substrate-Term verb body discipline across every
-`AxisExtension` impl (standard-library AND application-author custom)
-via the foundation-declared `SubstrateTermBody` supertrait bound on
-`AxisExtension`. The catamorphism’s `Term::AxisInvocation` fold-rule per
-ADR-029 extends to recursively fold the axis impl’s `body_arena()`
-static Term slice rather than calling an opaque kernel function; the
-`axis!` SDK macro per ADR-030 + ADR-052 extends with a normative `body`
-clause; ADR-010’s arbitrary-Rust Hasher carve-out is amended
-accordingly. The wire format is unchanged (`Term::AxisInvocation`'s
-on-wire shape is preserved); the version constant bumps for the new
-trait declaration.
+
+**Substrate-amendment audit trail (ADR-038 through ADR-055)**. Each
+subsequent ADR is classified per this ADR’s rule. The wire-format
+version constant bumps for every entry marked `Amends wire-format`;
+entries that touch only architectural reading or type-system surface
+preserve the wire format.
+
+| ADR     | Substrate amendment?     | Summary                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+|---------|--------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ADR-038 | Yes — amends wire-format | Adds `observable:AxisProjectionObservable` as a new top-level Observable subclass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ADR-039 | No                       | Verdict realization mapping for the canonical k-invariants branch; `Grounded<Output>` and `Err(PipelineFailure)` realize the ontology’s three-primitive inhabitance verdict structure without introducing new substrate primitives.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ADR-040 | Yes — amends wire-format | Commits a 7-individual `BoundShape` catalogue with `type:LexicographicLessEqBound` (byte-sequence comparison) and `type:LessEqBound` (integer-valued observables).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ADR-041 | No                       | Typed-coordinate resolver carriers — newtype views over the existing substrate’s byte buffers; no wire-format change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ADR-042 | No                       | Typed verdict-envelope surfaces (accessor methods, dispatch helpers) over the existing substrate; no wire-format change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ADR-043 | No                       | Iterative-resolution discipline canonicalizing the resolver-internal computational pattern (FreeRank protocol; convergence/exhaustion; impossibility-witness emission) over existing constructs (resolver traits per ADR-036, typed carriers per ADR-041, `ConstrainedTypeShape::CYCLE_SIZE` per ADR-032, `ConstraintRef::Bound` per ADR-040, `proof:InhabitanceImpossibilityWitness` per ADR-039).                                                                                                                                                                                                                                                                                                 |
+| ADR-044 | No                       | Amends ADR-033’s `partition_product!` emission shape to the split-const form on a foundation-declared `PartitionProductFields` trait; the wire format is unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ADR-045 | No                       | Adds the `Grounded::tag::<NewTag>()` consuming method for zero-cost application-domain Tag rebinding; the wire format is unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ADR-046 | No                       | Records the discipline-scope boundary between ADR-035’s verb-body ψ-residuals discipline and ADR-043’s resolver-body iterative-resolution discipline; structural reading only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ADR-047 | No                       | Commits the σ-Projection Hardening Principle (U1–U6) as axioms qualifying `Hasher` impls per ADR-030; constrains qualification without altering the trait surface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ADR-048 | Yes — amends wire-format | Adds the foundation-declared `TypedCommitment` trait, three built-in impls (`EmptyCommitment`, `SingletonCommitment<P>`, `AndCommitment<A, B>`), and the fifth `C: TypedCommitment` model-declaration parameter on `PrismModel` extending the substrate parameter shape from `<H, B, A, R>` to `<H, B, A, R, C>`. Wire-format gains the `CommitmentEvaluated` trace event variant.                                                                                                                                                                                                                                                                                                                  |
+| ADR-049 | Yes — amends wire-format | Adds the foundation-declared typed UOR observable primitives (`Stratum<P>`, `WalshHadamardParity`, `UltrametricCloseTo<P>`, `AffineParity`), the `ObservablePredicate` trait, the `axis::cryptanalyze::<H: Hasher>(samples) → CryptanalysisReport` substrate test primitive, and the Observable IRIs for the four primitives under the existing ADR-038 taxonomy (Stratum + AffineParity under `StratumObservable`; WalshHadamardParity under a new `SpectralObservable` subclass; UltrametricCloseTo under `MetricObservable`).                                                                                                                                                                    |
+| ADR-050 | Wire-format bumps        | Width-parametric evaluation discipline for the ring-axis and hypercube-axis arithmetic fold-rules at the full Witt tower; no new variants or discriminants, but traces emitted prior carry width-truncated results that differ structurally from post-ADR-050 emissions.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ADR-051 | Yes — amends wire-format | Widens `Term::Literal`'s value carrier from `u64` to `TermValue` (byte sequence sized to `level.witt_length() / 8`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ADR-052 | No                       | Amends the `axis!` SDK macro’s emission discipline to admit parametric impl types via a generic-form companion macro; the substrate’s `AxisExtension` trait and the catamorphism’s `Term::AxisInvocation` fold-rule are unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ADR-053 | Yes — amends wire-format | Extends the `PrimitiveOp` catalog with `Div`, `Mod`, `Pow` (catalog now 18 variants); foundation declares the three new discriminants, the per-variant fold-rules per ADR-050’s width-parametric discipline, the `b = 0` shape-violation IRIs for `Div`/`Mod`, the three new `GeometricCharacter` individuals (`Quotient`, `Remainder`, `IteratedScaling`). The Lean corpus extends with DV_1..DV_4 (Euclidean division identities) and PW_1..PW_3 (exponentiation identities).                                                                                                                                                                                                                     |
+| ADR-054 | No                       | Commits the **Fold-Fusion Principle** as a normative architectural reading over existing constructs (ADR-019’s catamorphism universal property + ADR-024’s three-layer closure + ADR-029’s per-variant fold-rules + ADR-031’s standard-library Layer-3 sub-crates + ADR-053’s folding-transformation criterion). ADR-054 RA2 (the standard-library-only scope of the canonical axis impl body discipline) is superseded by ADR-055.                                                                                                                                                                                                                                                                 |
+| ADR-055 | Yes — amends wire-format | Universalizes the substrate-Term verb body discipline across every `AxisExtension` impl (standard-library AND application-author custom) via the foundation-declared `SubstrateTermBody` supertrait bound on `AxisExtension`. The catamorphism’s `Term::AxisInvocation` fold-rule per ADR-029 extends to recursively fold the axis impl’s `body_arena()` static Term slice rather than calling an opaque kernel function; the `axis!` SDK macro per ADR-030 + ADR-052 extends with a normative `body` clause; ADR-010’s arbitrary-Rust Hasher carve-out is amended accordingly. The on-wire shape of `Term::AxisInvocation` is preserved; the version constant bumps for the new trait declaration. |
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary

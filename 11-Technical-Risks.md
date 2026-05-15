@@ -476,6 +476,16 @@ not relax the discipline for application convenience; the architectural
 commitment is calibrated against the verifiability commitment per
 ADR-001 + ADR-019.
 
+**Post-ADR-055 cross-reference**: ψ-residuals discipline rejection at
+proc-macro expansion is the verb-body counterpart to ADR-055’s universal
+substrate-Term verb body discipline on axis bodies (TR-20). Both move
+structural-correctness violations from runtime to compile time. Authors
+restructuring around `first_admit` outside the verb-body lane should
+consult ADR-046’s verb-body / resolver-body scope boundary: closure-body
+grammar restrictions per ADR-035 apply to verb bodies; resolver bodies
+admit the iterative-resolution discipline per ADR-043 without the
+ψ-residuals restriction.
+
 ## TR-15 — RESOLVER_ABSENT runtime path is the only mechanism reporting resolver-absent at evaluation time
 
 **Description**: ADR-036’s `NullResolverTuple` is the default for the
@@ -527,6 +537,17 @@ the canonical k-invariants branch declare the four required resolver
 fields (`nerve`, `postnikov`, `homotopy_groups`, `k_invariants`) in
 their `resolver!` invocation to avoid resolver-absent at evaluation
 time.
+
+**Post-ADR-055 cross-reference**: ADR-055’s universal substrate-Term
+verb body discipline moved axis-body structural-correctness from runtime
+/ inclusion-criterion to compile-time (TR-20). Resolver-absent retains
+its runtime mechanism — the resolver-tuple selection is
+application-author state independent of axis bodies, and the
+`RESOLVER_ABSENT` `ShapeViolation` is structurally the same propagation
+path as other runtime shape-violations per ADR-022 D3 G9. The proc-macro
+warning is the architecturally-recommended convenience for moving
+resolver-absent detection to compile time where verb-body emission
+analysis admits it.
 
 ## TR-16 — Canonical hash axis selection may fail σ-Projection Hardening Principle conformance
 
