@@ -691,3 +691,58 @@ but the architectural commitment is to runtime detection). Foundation’s
 reference impl’s `Div`/`Mod` fold-rule check is unconditional at
 evaluation time; implementations MAY add proc-macro-time checks as
 additional diagnostic surface.
+
+## TR-20 — Canonical axis impl body discipline regression breaks fold-fusion at the leaf level
+
+**Description**: ADR-054 + ADR-031 commit the **canonical axis impl body
+discipline**: every canonical axis implementation published in the
+standard-library Layer-3 sub-crates carries a substrate-Term verb body
+(a `verb!`-emitted Term composition over `PrimitiveOp` s and prism
+operators per ADR-024), not an arbitrary-Rust function body. The
+discipline is the structural mechanism that extends the Fold-Fusion
+Principle (ADR-054) through the axis surface to the leaf level — the
+catamorphism’s structural reach has no opaque axis-kernel boundary
+inside the published canonical surface. A canonical axis impl that
+regresses to an arbitrary-Rust body (a hand-written compression
+function, an inlined-via-FFI native primitive, a vendor-specific
+intrinsic call) breaks the Fold-Fusion Principle’s reach at that impl’s
+surface — the catamorphism’s structural reach stops at the axis
+dispatch, with the kernel body opaque to fold-fusion thereafter.
+Applications consuming the regressed impl lose the structural-inference
+guarantee per ADR-001 + ADR-019 at the regressed surface.
+
+**Architectural impact**: The discipline is committed at the
+standard-library inclusion-criterion layer (ADR-031), not at the
+substrate’s compile-time enforcement layer — the substrate admits
+arbitrary-Rust axis impl bodies per ADR-010’s deliberate carve-out for
+application-author custom axes. A regression in a standard-library
+canonical impl compiles successfully (the trait surface is satisfied)
+but invalidates the architectural commitment that the catamorphism
+reaches through the published canonical surface to the leaf level.
+Downstream applications cannot detect the regression from the trait
+surface alone — the substrate-Term verb body’s presence is an
+inclusion-criterion property, not a runtime-observable property. The
+cost-model commitments per the Conceptual Model’s C2 (zero runtime
+movement) hold byte-output-equivalently at the regressed impl, but the
+structural-inference reading per C3 (structural inference, not search)
+loses its leaf-level grounding inside the regressed kernel body.
+
+**Mitigation posture**: Foundation’s standard-library sub-crate
+maintenance process treats the canonical axis impl body discipline as a
+normative inclusion criterion per ADR-031. Code review on every
+amendment to a standard-library canonical axis impl includes an
+ADR-054 + ADR-031 conformance audit: the impl’s body MUST be a
+`verb!`-emitted Term composition; deviation from substrate-Term form is
+flagged as an architectural violation rather than a stylistic choice.
+Foundation’s CI runs the conformance suite per ADR-031 against every
+standard-library canonical impl on every release; the suite includes
+byte-equivalence checks between the substrate-Term verb body and the
+canonical reference vectors per ADR-054’s conformance commitment
+(FIPS-180-4 for SHA-2, FIPS-202 for SHA-3, the BLAKE3 spec for BLAKE3,
+the secp256k1 SEC 2 §2.4.1 vectors for prime-field, BLAS reference
+outputs at integer precision for tensor, the FHE-scheme correctness
+predicates for prism-fhe). Third-party Layer-3 crates that publish their
+axes as "canonical" by convention SHOULD declare ADR-054 + ADR-031
+conformance in their crate-level documentation with a reproducible
+witness; the architectural commitment per ADR-054 is enforceable only
+where authors apply the discipline.

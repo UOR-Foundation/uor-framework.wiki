@@ -470,17 +470,16 @@ provides the meta-mechanism (`AxisExtension`, `AxisTuple`,
 is the standard library — a façade re-exporting the architecture from
 `uor-foundation` plus the standard-library Layer-3 sub-crates
 (prism-numerics, prism-crypto, prism-tensor, prism-fhe), all published
-from the `Prism` repository, that contribute
-application-neutral-within-domain vocabularies. The architecture itself
-in `uor-foundation` and the wiki live in the `UOR-Framework` repository;
-the standard library in the `Prism` repository. Third-party Layer-3
-crates carry application-specific, format-specific, and
-architecture-specific extensions that consume the standard-library
-vocabularies. The closure discipline applies the same way to both —
-standard-library inclusion is operational. Cross-axis composition
-happens at the term-tree level: each axis impl operates on byte slices
-and emits byte slices; the term tree carries the composition through the
-catamorphism’s evaluation order.
+from the `Prism` repository, that contribute application-neutral
+vocabularies. The architecture itself in `uor-foundation` and the wiki
+live in the `UOR-Framework` repository; the standard library in the
+`Prism` repository. Third-party Layer-3 crates carry
+application-specific, format-specific, and architecture-specific
+extensions that consume the standard-library vocabularies. The closure
+discipline applies the same way to both — standard-library inclusion is
+operational. Cross-axis composition happens at the term-tree level: each
+axis impl operates on byte slices and emits byte slices; the term tree
+carries the composition through the catamorphism’s evaluation order.
 
 Per ADR-032, the SDK proc-macro reads \<DomainTy as
 ConstrainedTypeShape\>::CYCLE_SIZE at proc-macro expansion time and
@@ -701,6 +700,39 @@ three-primitive verdict structure with no per-application accessor
 reimplementation. The framework’s verifiability commitment per ADR-001 +
 ADR-019 is realized end-to-end through typed surfaces, from
 typed-feature-hierarchy declaration to verdict envelope.
+
+**The Fold-Fusion Principle (ADR-054) unifies all three layers and their
+subsequent extensions as folding operations.** The three-layer closure
+(substrate, prism, implementation per ADR-024) plus the
+substrate-amendment series (ψ-chain Term variants per ADR-035,
+ResolverTuple per ADR-036, HostBounds-parametric capacity caps per
+ADR-037, the implementer-facing surfaces per ADR-040..042, the
+typed-bandwidth admission surface per ADR-048, the UOR observable
+surface per ADR-049, the width-parametric arithmetic per ADR-050..053)
+all reduce to fold compositions the catamorphism fuses universally.
+Every prism transformation — verb-body composition, prism_model route
+body, resolver body, standard-library canonical axis-impl body — is a
+folding operation; the catamorphism’s initial-algebra universal property
+per ADR-019 fuses composed fold-rules into one Rust routine per
+substitution-axis selection. Three fusion layers stack: (i)
+**macro-expansion fusion** — verb-call sites lower to Term subtrees at
+proc-macro expansion per ADR-024; the verb-call walker is absent at run
+time. (ii) **Catamorphism fusion** — per-variant fold-rules per ADR-029
+compose universally; the initial-algebra property guarantees there is no
+choice about how to fuse them. (iii) **Monomorphization fusion** — the
+per-substitution-axis-selection Rust routine has no dynamic dispatch and
+no allocation per TC-01; LLVM inlining collapses per-variant dispatch
+with fold-rule bodies into straight-line code. Per ADR-054 + ADR-031’s
+**canonical axis impl body discipline**, every published canonical axis
+impl in the standard-library Layer-3 sub-crates carries a substrate-Term
+verb body, so the catamorphism’s structural reach extends to the leaf
+level across the published canonical axis surface with no opaque
+axis-kernel boundary. Application-author custom axis impls retain
+ADR-010’s arbitrary-Rust permission; the discipline applies to
+standard-library canonical impls only. Fold-fusion is the structural
+mechanism upholding the Conceptual Model’s C2 (zero runtime movement)
+commitment — the "one Rust function per `forward` invocation" claim is
+structurally enforceable, not aspirational.
 
 ## Cross-Crate Construction Surface
 
