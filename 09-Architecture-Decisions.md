@@ -692,9 +692,19 @@ discriminants, the per-variant fold-rules per ADR-050’s width-parametric
 discipline, the `b = 0` shape-violation IRIs for `Div`/`Mod`, and the
 three new `GeometricCharacter` individuals (`Quotient`, `Remainder`,
 `IteratedScaling`); wire-format version constant bumps. The Lean corpus
-extends with identity individuals `DV_1..DV_4` (Euclidean division
-identities) and `PW_1..PW_3` (exponentiation identities) supporting the
-fold-rule correctness arguments.
+extends with identity individuals DV_1..DV_4 (Euclidean division
+identities) and PW_1..PW_3 (exponentiation identities) supporting the
+fold-rule correctness arguments. ADR-054 is **not** a substrate
+amendment — it commits the **Fold-Fusion Principle** as a normative
+architectural reading over existing constructs (ADR-019’s catamorphism
+universal property + ADR-024’s three-layer closure + ADR-029’s
+per-variant fold-rules + ADR-031’s standard-library Layer-3 sub-crates +
+ADR-053’s folding-transformation criterion). The principle names a
+property the architecture already realizes; the only substrate-adjacent
+commitment is the **canonical axis impl body discipline**, which extends
+ADR-031’s standard-library inclusion criteria to require canonical axis
+impls carry substrate-Term verb bodies (application-author custom axes
+retain ADR-010’s arbitrary-Rust permission). No wire-format change.
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
@@ -1271,27 +1281,28 @@ resolver-bound fold-rules consult the ResolverTuple per ADR-036.
 Together, ADR-020 + ADR-022 + ADR-027 + ADR-028 + ADR-029 + ADR-030 +
 ADR-033 + ADR-034 + ADR-035 + ADR-036 + ADR-041 + ADR-042 + ADR-043 +
 ADR-044 + ADR-045 + ADR-046 + ADR-047 + ADR-048 + ADR-049 + ADR-050 +
-ADR-051 + ADR-052 + ADR-053 fully specify the typed-iso surface
-end-to-end: the developer declares Input, Output, Route, and optional
-`C: TypedCommitment` per ADR-048; the macro emits the witness, the seal,
-and the impls per ADR-022 + ADR-027 + ADR-044; the closure-body grammar
-G1–G29 is rejected per ADR-035’s ψ-residuals discipline at proc-macro
-expansion (ADR-046 records the discipline-scope boundary); the
-catamorphism evaluates the route to produce the output value (consulting
-the ResolverTuple for resolver-bound ψ-Term variants); resolver impls
-realize the typed-carrier transform per ADR-043’s iterative-resolution
-discipline (FreeRank protocol, convergence/exhaustion termination,
-impossibility-witness emission); the κ-label is consulted by
-`C::evaluate` per ADR-048 for the typed-bandwidth admission decision
-before the catamorphism’s success envelope is sealed; the canonical hash
-axis selection per ADR-030 qualifies against the σ-Projection Hardening
-Principle (U1–U6) per ADR-047, with empirical witness through
-`axis::cryptanalyze` per ADR-049; UOR observables consumed by
-`SingletonCommitment<P>` predicates are foundation-declared typed
-surfaces per ADR-049; the Grounded carries both the path attestation and
-the value (with `tag::<NewTag>()` re-tagging affordance per ADR-045);
-typed verdict-envelope accessors per ADR-042 expose the inhabitance
-certificate / impossibility certificate surfaces.
+ADR-051 + ADR-052 + ADR-053 + ADR-054 fully specify the typed-iso
+surface end-to-end: the developer declares Input, Output, Route, and
+optional `C: TypedCommitment` per ADR-048; the macro emits the witness,
+the seal, and the impls per ADR-022 + ADR-027 + ADR-044; the
+closure-body grammar G1–G29 is rejected per ADR-035’s ψ-residuals
+discipline at proc-macro expansion (ADR-046 records the discipline-scope
+boundary); the catamorphism evaluates the route to produce the output
+value (consulting the ResolverTuple for resolver-bound ψ-Term variants);
+resolver impls realize the typed-carrier transform per ADR-043’s
+iterative-resolution discipline (FreeRank protocol,
+convergence/exhaustion termination, impossibility-witness emission); the
+κ-label is consulted by `C::evaluate` per ADR-048 for the
+typed-bandwidth admission decision before the catamorphism’s success
+envelope is sealed; the canonical hash axis selection per ADR-030
+qualifies against the σ-Projection Hardening Principle (U1–U6) per
+ADR-047, with empirical witness through `axis::cryptanalyze` per
+ADR-049; UOR observables consumed by `SingletonCommitment<P>` predicates
+are foundation-declared typed surfaces per ADR-049; the Grounded carries
+both the path attestation and the value (with `tag::<NewTag>()`
+re-tagging affordance per ADR-045); typed verdict-envelope accessors per
+ADR-042 expose the inhabitance certificate / impossibility certificate
+surfaces.
 
 A "compiled prism application is a monomorphism via the catamorphism
 induced by initiality of `Term`, with the trace as residue object
@@ -3972,15 +3983,21 @@ canonical-reference role for the axes the sub-crate declares.
 **Inclusion criteria**. A Layer-3 sub-crate qualifies for inclusion in
 the standard library if and only if all of the following hold:
 
-- **Application-neutral within domain**. The sub-crate’s axes and verbs
-  are reusable across multiple unrelated applications within the domain.
-  A `prism-crypto` sub-crate’s `HashAxis` is reused across
-  content-addressing, signature-verification, ZK proof systems, and any
-  other application that needs cryptographic projections. By contrast, a
-  third-party crate’s application-domain-specific verbs (verbs that
-  target one specific application or one specific protocol) are not
-  reusable in this sense and remain third-party rather than
-  standard-library.
+- **Application-neutral**. The sub-crate’s axes and verbs are reusable
+  across multiple unrelated applications. A canonical `HashAxis` is
+  reused across content-addressing, signature-verification, ZK proof
+  systems, and any other application that consumes a content-address; a
+  canonical compound-arithmetic verb is reused across any
+  ring-arithmetic application. By contrast, a third-party crate’s
+  application-specific verbs (verbs that target one specific application
+  or one specific protocol) are not reusable in this sense and remain
+  third-party rather than standard-library. The reusability criterion is
+  substrate-faithful: under the UOR framework every operation decomposes
+  to substrate `PrimitiveOp` compositions irrespective of any
+  conventional library categorization, so "application-neutral" is the
+  structural criterion; conventional groupings (numeric / cryptographic
+  / tensor / FHE) are operational presentation conventions that help
+  authors discover canonical references, not architectural partitions.
 
 - **Built on foundation primitives + uor-prism std_types + lower
   standard-library sub-crates**. Each sub-crate’s axes and verbs
@@ -4012,14 +4029,22 @@ the standard library if and only if all of the following hold:
   targets, paralleling the `prism::std_types` policy from AGENTS.md
   §11.1.
 
-**The standard-library sub-crate roster**. The architecture commits to
-the following Layer-3 sub-crates as standard-library sub-crates; each is
-an application-neutral-within-domain extension foundation maintains and
-publishes from the `Prism` repository alongside `prism`. The roster is a
-**category** commitment (the architecture commits to having
-standard-library sub-crates of these kinds); the specific sub-crates'
-versioning, methods, and impls are operational policy of each
-sub-crate’s maintenance.
+**The standard-library sub-crate roster (operational organization).**
+The standard library’s current operational decomposition into Layer-3
+sub-crates is listed below. The decomposition is **operational, not
+architectural**: the substrate evaluates against the canonical reference
+set (canonical shapes, canonical axes, canonical verbs) regardless of
+which sub-crate publishes which canonical reference, and the substrate’s
+`PrimitiveOp` vocabulary admits no notion of "domain" or "category." The
+sub-crate boundaries are a packaging convention that helps developers
+discover canonical references and that aligns maintenance responsibility
+with subject-matter expertise; the architectural commitments — the
+closure discipline per ADR-024, the content-addressing rule per ADR-017,
+the conformance discipline per this ADR, the substrate-Term-verb-body
+discipline per ADR-054 — apply uniformly across the roster. Reorganizing
+the roster (splitting, merging, or renaming sub-crates) is admissible
+operational policy so long as the canonical-reference set and the
+disciplines above are preserved.
 
 - **prism-numerics** — the numerics-domain sub-crate. Per ADR-050 +
   ADR-053, substrate-native ring arithmetic on `Z/(2^n)Z` is closed
@@ -4089,6 +4114,28 @@ sub-crate’s maintenance.
   over ciphertexts. Shape declarations: `Ciphertext<Plaintext, Scheme>`
   content-addressed by the plaintext type’s IRI plus the scheme
   parameters.
+
+**Conventional shape and axis naming**. The standard library uses
+conventional programming-language and mathematical-library names for
+shapes and axes where they aid discoverability — `BigInt<MaxBits>`,
+`FixedPoint<I, F>`, `Tensor<Element, Shape>`, `Digest<N>`, `HashAxis`,
+`FieldAxis`, `TensorAxis`. These names are aliases for substrate-level
+constructions: `BigInt<MaxBits>` is conventionally named after the
+arbitrary-precision integer pattern but operationally is a
+`ConstrainedTypeShape` over `Z/(2^MaxBits)Z` at the corresponding Witt
+width; `FixedPoint<I, F>` is conventionally named after the fixed-point
+arithmetic pattern but operationally is a `ConstrainedTypeShape` over
+`Z/(2^(I+F))Z` with an interpretation convention for the radix point;
+`Digest<N>` is conventionally named after the cryptographic-hash output
+but operationally is a `ConstrainedTypeShape` over an `N`-byte sequence
+with no algebraic-law commitment. The naming convention preserves
+familiarity for application authors familiar with conventional
+libraries; the substrate treats the constructions through the
+`ConstrainedTypeShape` contract regardless of name. Authors implementing
+custom shapes are free to use substrate-faithful names (`RingValue<W>`,
+`ByteSequence<N>`) or conventional names interchangeably; the
+content-address (per ADR-017) depends on structural content, not on the
+chosen identifier.
 
 **Layered consumption pattern**. The standard-library sub-crates form a
 layered dependency graph: each sub-crate depends only on what’s
@@ -4168,6 +4215,30 @@ the FHE scheme’s published correctness predicates. The conformance suite
 is the structural-reference for the sub-crate’s impls; impls that fail
 the conformance check are non-conformant.
 
+**Canonical axis impl body discipline (per ADR-054)**. Every canonical
+axis implementation the standard-library Layer-3 sub-crates publish
+carries a **substrate-Term verb body**. The axis surface (declaration
+via `axis!` per ADR-030) remains as the typed-extension contract; the
+body is realized as a `verb!`-emitted Term composition over substrate
+`PrimitiveOp` s and prism operators per ADR-024. This applies uniformly:
+prism-crypto’s `HashAxis` canonical impls (`Sha256Hasher`,
+`Sha512Hasher`, `Sha3_256Hasher`, `KeccakHasher`, `Blake3Hasher`)
+realize their compression functions as substrate-Term verbs composing
+W32 / W64 `PrimitiveOp::{Add, Xor, And, Or, Bnot, Div, Mul}` plus
+rotate; prism-numerics' `FieldAxis` canonical impl
+(`PrimeFieldNumericSecp256k1`) realizes its kernel methods as
+substrate-Term verbs composing the substrate’s six ring primitives at
+W256 plus mod-P reduction; prism-tensor’s `TensorAxis` /
+`ActivationAxis` canonical impls realize matmul / activation kernels as
+substrate-Term verbs composing W8 / W16 / W32 substrate primitives plus
+sign-extension verbs; prism-fhe’s `FheAxis` canonical impl
+(`OneTimePadFhe`) realizes encrypt/decrypt as substrate-Term `Xor`
+composition. Application-author custom axis impls retain the
+arbitrary-Rust body permission per ADR-010; the discipline applies to
+standard-library canonical impls only — it is the architectural
+mechanism that makes the catamorphism’s structural reach extend to the
+leaf level for the published canonical axis surface.
+
 **Consequences**: The architecture commits to a specific repository
 allocation (architecture in `UOR-Framework`; standard library in
 `Prism`) and to `prism` as a façade re-exporting
@@ -4178,19 +4249,6 @@ substitution-axis selection that’s structurally well-defined. The
 dependency graph from `uor-foundation` through the standard-library
 sub-crates to applications is acyclic (per ADR-024’s verb-graph
 acyclicity, extended to the sub-crate layering).
-
-ADR-036 introduces resolver baselines as a parallel category to the
-standard-library axis baselines. Per ADR-031’s "prism IS the standard
-library" framing, the standard library’s sub-crates may contribute
-application-neutral-within-domain resolver baselines that compose with
-common ψ-stages over common typed-feature-hierarchy shapes. The closure
-discipline applies identically to standard-library and third-party
-resolvers — both are application-provided, both go through the
-`resolver!` macro per ADR-036, both are seal-checked at proc-macro
-expansion. Standard-library resolver baselines have no
-foundation-special status; they are sub-crates of prism with operational
-distinctions (maintenance, conformance test ownership,
-recommended-for-production status) but no architectural distinction.
 
 The standard-library ecosystem realizes prism’s universal-model-compiler
 scope at the developer-facing surface: a developer writing a model
@@ -4211,10 +4269,11 @@ operations).
 ADR-036 introduces resolver baselines as a parallel category to the
 standard-library axis baselines. Per this ADR’s "prism is the standard
 library" framing, the standard library’s sub-crates may contribute
-application-neutral-within-domain resolver baselines (e.g.,
-`prism-numerics` contributing a `ConstraintNerveResolver` for numerical
-constraints; `prism-crypto` contributing resolvers that compose with
-cryptographic Hashers). The closure discipline applies identically to
+application-neutral resolver baselines (e.g., a
+`ConstraintNerveResolver` for numerical constraints contributed
+alongside numerical canonical references; resolvers that compose with
+cryptographic Hashers contributed alongside cryptographic canonical
+references). The closure discipline applies identically to
 standard-library and third-party resolvers — both are
 application-provided, both go through the `resolver!` macro per ADR-036,
 both are seal-checked at proc-macro expansion. Standard-library resolver
@@ -9675,3 +9734,235 @@ surface and the `TermValue` carrier’s discipline. The architectural cost
 of carrying `Div` and `Mod` separately (one extra fold-rule,
 byte-output-equivalent to a joint impl up to a `Sub`) is lower than
 admitting coproduct-shaped primitive results.
+
+## ADR-054 — The Fold-Fusion Principle: every prism transformation is a folding operation; the catamorphism fuses composed folds by universal property
+
+**Status**: Accepted.
+
+**Context**: ADR-019 commits `pipeline::run` as the catamorphism — the
+unique structure-preserving morphism from the initial algebra `Term`
+over the foundation’s signature category into the runtime carrier
+`R(H, B, A, R, C)`. ADR-029 commits the per-variant fold-rule
+discipline: every `Term` variant has a deterministic byte-output
+fold-rule the catamorphism applies inductively. ADR-053 commits the
+substrate-Term arithmetic primitives as folding-transformations fused
+into single Term variants per the byte-buffer fold-rule criterion.
+ADR-024 commits the three-layer closure with verbs as Layer-3 named
+compositions of prism operators applied to substrate primitives. ADR-031
+commits the standard-library Layer-3 sub-crates (prism-numerics,
+prism-crypto, prism-tensor, prism-fhe) carrying canonical axes and
+verbs.
+
+Across these commitments, an architectural property is implicit but
+unstated: the per-variant fold-rule discipline plus the initial-algebra
+universal property jointly guarantee that any composition of prism
+operations — verb-bodied, prism-operator-composed, primitive-op-fused,
+FirstAdmit-bodied (where ADR-035’s ψ-residuals discipline admits it),
+axis-dispatched — collapses into a single structure-preserving morphism
+into the runtime carrier. Per TC-01 this morphism monomorphizes to one
+Rust routine per substitution-axis selection. The architecture realizes
+**fold fusion** as its structural mechanism at every layer; it has not
+been named.
+
+Two consequential questions are also left unstated: what discipline
+governs Layer-3 canonical axis impls' bodies, beyond the bare permission
+of ADR-010’s arbitrary-Rust carve-out? And what role does the
+substrate-Term realization of an operation play, beyond "the substrate
+vocabulary admits it"?
+
+**Decision**: The architecture commits the **Fold-Fusion Principle** as
+a normative architectural statement spanning ADR-019, ADR-024, ADR-029,
+and ADR-031.
+
+**(1) Every prism transformation is a folding operation.** Every
+operation reachable from a verb body, a `prism_model!` route body, a
+resolver body, or a standard-library canonical axis-impl body is
+expressible as a Term composition over the substrate’s `PrimitiveOp`
+vocabulary plus the prism operator set (ADR-026) plus the closure-body
+grammar’s higher-order variants per ADR-022 D3 + ADR-033 + ADR-034 +
+ADR-035. The structural shape is a fold composition: each level of
+composition is a fold whose body is a primitive or another fold.
+
+**(2) The catamorphism fuses composed folds by universal property.** Per
+ADR-019, the catamorphism is the unique structure-preserving morphism
+from the initial algebra `Term` into the runtime carrier; uniqueness is
+the fusion guarantee. Composed fold-rules — verb calls inlined into Term
+subtrees at proc-macro expansion, prism operators lowering to specific
+Term variants, per-variant fold-rules consumed inductively — compose
+universally; the catamorphism IS the fusion of all per-variant
+fold-rules into one structure-preserving map. No intermediate Term-tree
+materialization is required during evaluation; no choice exists about
+how to compose the per-variant fold-rules.
+
+**(3) Three layers of fusion realize the principle concretely.** The
+principle’s architectural realization stacks three fusion layers:
+
+- **Macro-expansion fusion**. Verb-call sites lower to their Term
+  subtrees at proc-macro expansion per ADR-024. Closure-body-grammar
+  forms lower to specific Term variants per ADR-022 D3 + ADR-026 +
+  ADR-033 + ADR-034 + ADR-035. After expansion, the verb-call walker is
+  absent at run time; the Term arena is a fully-substituted composition
+  over substrate variants and ψ-Term variants.
+
+- **Catamorphism fusion**. Foundation’s `pipeline::run` evaluates the
+  Term arena via the per-variant fold-rules per ADR-029. Per ADR-019,
+  this is the unique morphism into the runtime carrier; the universal
+  property guarantees the composed fold-rules fuse into one
+  structure-preserving map. Substrate-primitive fold-rules operate on
+  byte buffers directly (no intermediate `TermValue` records); verb
+  bodies recurse into substrate-primitive fold-rules; the recursion is
+  bounded by the Term arena’s structural depth.
+
+- **Monomorphization fusion**. The catamorphism’s per-variant
+  fold-rules + the application’s substitution-axis selection
+  (`H, B, A, R, C`) monomorphize per the Rust type system. Per TC-01,
+  the resulting Rust routine has no dynamic dispatch and no allocation;
+  LLVM’s inlining collapses per-variant dispatch with fold-rule bodies
+  into straight-line code. The application sees one Rust function per
+  `PrismModel`-typed `forward` invocation.
+
+**(4) Standard-library canonical axis impl body discipline.** Every
+canonical axis implementation published in the standard-library Layer-3
+sub-crates per ADR-031 carries a **substrate-Term verb body**. The axis
+surface (declared via `axis!` per ADR-030) remains as the
+typed-extension contract; the body is realized as a `verb!`-emitted Term
+composition over substrate `PrimitiveOp` s and prism operators per
+ADR-024. The discipline applies to prism-crypto’s `HashAxis` canonical
+impls (`Sha256Hasher`, `Sha512Hasher`, `Sha3_256Hasher`, `KeccakHasher`,
+`Blake3Hasher`), prism-numerics' `FieldAxis` canonical impls
+(`PrimeFieldNumericSecp256k1` and analogues), prism-tensor’s
+`TensorAxis` / `ActivationAxis` canonical impls (`CpuI8MatmulSquare`,
+`CpuI8VectorActivation`, and analogues), and prism-fhe’s `FheAxis`
+canonical impl (`OneTimePadFhe` and successor schemes when added).
+
+The arbitrary-Rust body permission per ADR-010’s Hasher contract remains
+for application-defined custom Hasher / axis impls; the standard library
+does not exercise this carve-out — canonical impls follow the
+substrate-Term-verb-body discipline by construction. This is the
+architectural mechanism that makes the catamorphism’s structural reach
+extend to the leaf level across the published canonical axis surface:
+there is no opaque axis-kernel boundary inside the substrate’s
+structural reach for standard-library canonical impls.
+
+**Substrate-Term realization examples.** The principle’s reach across
+operation-space is demonstrated by two structurally-distinct example
+families in the standard library, which together cover the dichotomy
+that defines operation-space:
+
+- **prism-numerics — the algebraic example family.** Compound verbs
+  (`modexp_p`, `polyeval`, `gcd`, `ext_euclidean`, `field_add<P>`,
+  `field_sub<P>`, `field_mul<P>`, `field_inv<P>`, `fma`, `newton_step`,
+  `horner`) compose substrate primitives `Add`, `Sub`, `Mul`, `Div`,
+  `Mod`, `Pow` at Witt widths up to the host bounds' ceiling. The Lean
+  corpus’s algebraic identity catalogue (AA\_\*, AM\_\*, AR\_\*, MA\_\*,
+  DV\_\*, PW\_\*) backs the verb-level reasoning. Each verb body
+  composes one or more `fold_n` / `first_admit_over_pairs` folds whose
+  body is a primitive sequence over substrate-Term operands. The
+  operations are **algebraically structured**: the verb-body correctness
+  reduces to algebraic identities the substrate proves.
+
+- **prism-crypto — the cryptographic example family.** The `HashAxis`
+  canonical impls realize SHA-2, SHA-3, BLAKE3 as substrate-Term verbs
+  composing W32 / W64 substrate primitives (`Add`, `Xor`, `And`, `Or`,
+  `Bnot`, `Div`, `Mul`) plus rotate. The rotate operation may be
+  realized as a verb composing `Or(Div(x, 2^k), Mul(x, 2^(width-k)))` at
+  the operand’s Witt width, or — if measurement establishes a
+  substrate-primitive emission story for the byte-buffer fold-rule — as
+  a substrate primitive with an explicit byte-rotation fold-rule; both
+  forms satisfy the principle. Each compression-round body is a fixed
+  sequence of substrate primitives; the full compression folds 64 rounds
+  (SHA-256), 80 rounds (SHA-512), or 24 rounds (Keccak); the hash itself
+  folds over input blocks via `fold_n` plus pad-and-finalize via
+  `Concat`. The operations are **iteration-structured**: the verb-body
+  correctness reduces to byte-output equivalence with the canonical
+  reference vectors, not to algebraic identities.
+
+These two example families span the operation-space dichotomy: algebraic
+(laws-structured) versus cryptographic (iteration-structured). The
+principle’s coverage across the dichotomy demonstrates that the
+fold-fusion structure is invariant under the body’s algebraic content —
+what matters is the byte-buffer fold-rule decomposition into substrate
+primitives, not whether the body satisfies non-trivial algebraic
+identities. Any operation in operation-space falls under one structural
+pattern or the other (or a composition), and both patterns reduce to
+fold compositions under the principle.
+
+**Closure under composition.** The Fold-Fusion Principle is closed under
+composition: any expression in the prism vocabulary — a verb-call, a
+prism_model body, a verb-of-verbs, a verb-composing-an-axis — compiles
+to a fused fold by structural induction over the Term language. There is
+no expression in the prism vocabulary that escapes the principle; the
+closure is the architectural commitment.
+
+**Consequences**: The architecture gains a unified structural commitment
+connecting ADR-019 (catamorphism), ADR-024 (three-layer closure),
+ADR-029 (per-variant fold-rules), ADR-031 (standard library), and
+ADR-053 (folding-transformation criterion for substrate primitives).
+Verb-body composition, prism-model composition, resolver-body
+composition, and standard-library canonical axis-impl composition all
+carry the same structural mechanism: each is a fold-rule composition
+fused universally by the catamorphism into one Rust routine per
+substitution-axis selection.
+
+ADR-031’s standard-library Layer-3 sub-crates carry the updated body
+discipline. This refines the standard library’s role from "publishing
+the canonical typed-extension surface" to "publishing both the surface
+and the canonical body realization in substrate-Term form." Application
+authors consuming the standard library through the axis surface
+(`Term::AxisInvocation`-keyed dispatch through `AxisTuple`) get
+fold-fusion-reachable bodies by construction: the catamorphism walks the
+canonical impl bodies structurally, with no opaque axis-kernel boundary
+inside the substrate’s structural reach.
+
+ADR-049’s cryptanalysis battery U1–U6 applies to the
+substrate-Term-realized canonical impls byte-identically; the battery’s
+empirical conclusions about axis-realized implementations transfer to
+the substrate-Term forms by byte-output equivalence at the conformance
+boundary.
+
+Application architectures that consume the standard-library through the
+axis surface continue to work unchanged at every observable surface —
+the axis surface, the kind discrimination, the AxisTuple mechanism, the
+`Term::AxisInvocation` lowering — all preserved. What changes is the
+body’s structural visibility to the catamorphism, which is an internal
+property of how axis dispatch is realized. The byte-output is identical
+at every byte-observable surface.
+
+Conformance commitment: each standard-library sub-crate’s conformance
+test suite per ADR-031 includes byte-equivalence checks between the
+substrate-Term verb body and the canonical reference vectors (FIPS-180-4
+for SHA-2, FIPS-202 for SHA-3, the BLAKE3 spec for BLAKE3, the secp256k1
+SEC 2 §2.4.1 vectors for the prime-field family, BLAS reference outputs
+at integer precision for tensor, the FHE-scheme correctness predicates
+for prism-fhe). The conformance evidence carries forward from any prior
+pure-Rust impl of the same canonical operation; the substrate-Term form
+is conformance-bound to the same reference vectors.
+
+**Rejected alternative 1**: Commit fold fusion only as a documentation
+property (ADR-019’s universal property **is** the fold fusion). Rejected
+— leaves the standard-library canonical-impl-body discipline unstated,
+so applications cannot rely on the catamorphism reaching through the
+axis surface to the leaf level; the architecture’s "every transformation
+is a fold" claim is implicit but not enforceable at the standard-library
+boundary.
+
+**Rejected alternative 2**: Require every axis impl (including
+application-author custom impls) to use substrate-Term verb bodies.
+Rejected — overreaches ADR-010’s deliberate permission for
+arbitrary-Rust Hasher impls; application authors writing custom axes for
+novel domains may not have a substrate-Term decomposition of their
+kernel, and forcing one would block the open-ended substrate-extension
+lane ADR-030 commits to. The discipline applies to the standard library
+as canonical guidance, not as a substrate-level enforcement.
+
+**Rejected alternative 3**: Eliminate the axis surface entirely for
+canonical implementations; replace canonical hash / tensor / fhe axes
+with bare verbs in prism-crypto / prism-tensor / prism-fhe. Rejected —
+the axis surface is the typed-extension declaration mechanism per
+ADR-030, providing the kind discrimination (HashAxis vs TensorAxis vs
+FheAxis) that AxisTuple-keyed dispatch requires per ADR-007. Verbs alone
+don’t carry that kind discrimination at the substrate level; the axis
+surface is structurally load-bearing for the substitution-axis
+mechanism. The principle keeps the axis surface intact and commits the
+body discipline; both surfaces coexist as the typed-extension
+declaration and the substrate-Term realization respectively.
