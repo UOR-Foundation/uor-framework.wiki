@@ -435,63 +435,70 @@ to the catamorphism’s correctness, not to a specific stack budget;
 conformant implementations document their stack profile against
 representative term trees.
 
-## TR-14 — ψ-residuals discipline rejects naturally search-shaped verb bodies at proc-macro expansion
+## TR-14 — ψ-residuals discipline rejects naturally search-shaped route bodies at proc-macro expansion
 
-**Description**: ADR-035’s ψ-residuals discipline forbids
-`Term::FirstAdmit`, `Term::AxisInvocation`, and byte-comparison/concat
-`PrimitiveOp` emissions in verb-body terms. The SDK’s `verb!` and
-`prism_model!` macros walk the verb body’s term arena at proc-macro
-expansion and reject ψ-residual emissions with a closure-violation error
-citing the ψ-residual category and the verb’s name. Application authors
-whose domain logic feels naturally search-shaped (e.g.,
-constraint-satisfaction problems whose admission seems to be a predicate
-over a value-bytes domain) hit the discipline at compile time and must
-restructure their verb body around the canonical ψ-chain (typically the
-k-invariants branch per ADR-035) instead.
+**Description**: The ψ-residuals discipline per ADR-035 + ADR-056
+forbids direct syntactic emissions of `Term::FirstAdmit`,
+`Term::AxisInvocation`, and byte-comparison/concat `PrimitiveOp` s from
+the route body’s syntactic surface — the `prism_model!`-declared `route`
+closure body. The SDK’s `prism_model!` macro walks the route body’s term
+arena at proc-macro expansion and rejects ψ-residual emissions with a
+closure-violation error citing the ψ-residual category and the route’s
+name. Per ADR-056, compound verbs declared via `verb!` per ADR-024, axis
+impl bodies per ADR-055, and resolver bodies per ADR-046 are **not**
+subject to the walk; they may compose the full substrate vocabulary
+internally because fold-fusion per ADR-054 inlines them through the
+catamorphism without exposing residual forms at the route surface.
+Application authors whose domain logic feels naturally search-shaped
+(e.g., constraint-satisfaction problems whose admission seems to be a
+predicate over a value-bytes domain) hit the discipline at compile time
+and must restructure their **route** body around the canonical ψ-chain
+(typically the k-invariants branch per ADR-035) — or factor the
+search-shaped work into a compound verb the route body calls.
 
 **Architectural impact**: The discipline is load-bearing for the
-framework’s verifiability commitment — admission is a structural
-property of the value’s k-invariant signature, not a search predicate
-over byte values. But authors who reach for `first_admit` over a
-parametric domain, or for `hash(input)` as a verb-body call, find
-themselves rejected at proc-macro expansion. The error message must
-localize to the offending span (the rejected emission site) and cite the
-ψ-residual category and the architectural reason; without that, authors
-face a cryptic "verb body emitted a ψ-residual" failure.
+framework’s verifiability commitment — admission at the route surface is
+a structural property of the value’s k-invariant signature, not a search
+predicate over byte values. But authors who reach for `first_admit` over
+a parametric domain at the route body, or for `hash(input)` as a direct
+route-body call, find themselves rejected at proc-macro expansion. The
+error message must localize to the offending span (the rejected emission
+site) and cite the ψ-residual category and the architectural reason;
+without that, authors face a cryptic "route body emitted a ψ-residual"
+failure and may miss that the same emission is admissible inside a
+compound verb or axis impl body the route calls.
 
 **Mitigation posture**: The SDK’s proc-macro emits structured error
 output naming (a) which Term variant or PrimitiveOp emission was
-rejected, (b) the offending span in the verb body, (c) the ψ-residual
+rejected, (b) the offending span in the route body, (c) the ψ-residual
 category from ADR-035 (FirstAdmit-enumeration / AxisInvocation-dispatch
 / byte-comparison / byte-concat), (d) the architectural reason
-(admission must be structural; the canonical k-invariants branch is the
-maximum-discriminating witness; resolvers consume the canonical hash
-axis internally rather than verb-body terms), (e) the recommended
-restructuring path (move axis dispatch into a resolver impl; express
-admission as a ψ-Term composition over the value’s structural
-decomposition; if the domain truly is search-shaped, use the substrate’s
-`Term::FirstAdmit` outside the verb-body lane in a conformance-corpus
+(admission at the typed-iso surface must be structural; the canonical
+k-invariants branch is the maximum-discriminating witness; resolvers
+consume the canonical hash axis internally rather than via direct
+route-body emissions), (e) the recommended restructuring path (move the
+search-shaped work into a compound verb declared via `verb!` per ADR-024
+— its body may use the full substrate vocabulary; or move axis dispatch
+into a resolver impl per ADR-046; or, if the domain truly is
+search-shaped at the route surface, use the substrate’s
+`Term::FirstAdmit` outside the route body lane in a conformance-corpus
 generator or foundation-internal trace-replay context). Foundation does
-not relax the discipline for application convenience; the architectural
-commitment is calibrated against the verifiability commitment per
-ADR-001 + ADR-019.
+not relax the discipline at the route-body surface for application
+convenience; the architectural commitment is calibrated against the
+verifiability commitment per ADR-001 + ADR-019.
 
-**Post-ADR-055 + ADR-056 cross-reference**: ψ-residuals discipline
-rejection at proc-macro expansion is the
+**Companion to ADR-055 (TR-20)**: TR-14 is the
 **route-body-syntactic-surface** counterpart to ADR-055’s universal
-substrate-Term verb body discipline on axis bodies (TR-20). ADR-056
-refines the discipline’s scope: only the `prism_model!`-declared route
-closure body is subject to the ψ-residuals walk; compound verbs declared
-via `verb!` per ADR-024, axis impl bodies per ADR-055, and resolver
-bodies per ADR-046 are unrestricted. Authors whose route logic feels
-naturally search-shaped restructure by introducing compound verbs that
-internally use the byte-comparison / byte-concat operations the route’s
-syntactic surface cannot directly emit; the verb-call site in the route
-body is a Layer-3 identifier per ADR-024, not a ψ-residual syntactic
-form. Canonical compound operations (SHA padding, HMAC, Merkle, tensor
-saturation) are substrate-Term-decomposable under ADR-055 + ADR-056 —
-the discipline blocks their direct emission at the route-body syntactic
-surface, not their composition within verb / axis-impl bodies the route
+substrate-Term verb body discipline on axis bodies (TR-20). Authors
+whose route logic feels naturally search-shaped restructure by
+introducing compound verbs that internally use the byte-comparison /
+byte-concat operations the route’s syntactic surface cannot directly
+emit; the verb-call site in the route body is a Layer-3 identifier per
+ADR-024, not a ψ-residual syntactic form. Canonical compound operations
+(SHA padding, HMAC, Merkle, tensor saturation) are
+substrate-Term-decomposable under ADR-055 + ADR-056 — the discipline
+blocks their direct emission at the route-body syntactic surface, not
+their composition within verb / axis-impl / resolver bodies the route
 calls.
 
 ## TR-15 — RESOLVER_ABSENT runtime path is the only mechanism reporting resolver-absent at evaluation time

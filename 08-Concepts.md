@@ -538,14 +538,19 @@ k-invariants κ_k classify the Postnikov-tower extensions per
 `homology:KInvariant`, giving the maximum-discriminating structural
 witness in the ψ-chain; narrower compositions extract strictly weaker
 invariants and serve narrower applications. ADR-035 also commits the
-**ψ-residuals discipline** on verb-body composition: no
-`Term::FirstAdmit`, no `Term::AxisInvocation`, no byte-comparison or
-byte-concat PrimitiveOp emissions in verb-body terms — the canonical
-hash axis is consumed by resolvers; admission is structural, not
-search-based. ADR-036 commits the fourth substrate parameter
-`R: ResolverTuple` (defaulting to `NullResolverTuple`) carrying
-application-provided resolver instances for the eight resolver-bound
-ψ-Term variants. ADR-048 adds a fifth substrate parameter
+**ψ-residuals discipline** (scope refined by ADR-056, summarized below):
+the route body’s syntactic surface (the `prism_model!`-declared `route`
+closure body) admits no `Term::FirstAdmit`, no `Term::AxisInvocation`,
+no byte-comparison or byte-concat PrimitiveOp emissions; compound verbs
+declared via `verb!` per ADR-024, axis impl bodies per ADR-055, and
+resolver bodies per ADR-046 may compose the full substrate vocabulary
+because fold-fusion per ADR-054 inlines them through the catamorphism
+without exposing residual forms at the route surface. The canonical hash
+axis is consumed by resolvers; admission at the route surface is
+structural, not search-based. ADR-036 commits the fourth substrate
+parameter `R: ResolverTuple` (defaulting to `NullResolverTuple`)
+carrying application-provided resolver instances for the eight
+resolver-bound ψ-Term variants. ADR-048 adds a fifth substrate parameter
 `C: TypedCommitment` (defaulting to `EmptyCommitment`) carrying the
 application’s typed-bandwidth admission commitment consulted
 post-resolver on the κ-label. Foundation’s `pipeline::run_route` reaches
@@ -861,11 +866,18 @@ per ADR-036 (eight of nine are resolver-bound; `Betti` extracts directly
 from already-resolved homology). F’s signature is closed exactly when
 this enriched set is closed under composition (TC-01, ADR-013); the
 closure property and the zero-cost runtime are not two properties but
-one (ADR-019). ADR-035’s ψ-residuals discipline scopes the **verb-body**
-sub-signature: `AxisInvocation`, `FirstAdmit`, and
-byte-comparison/concat `PrimitiveOp`s remain in F but are forbidden in
-verb-body composition, forcing the compiled binary’s verbs into the
-pure-structural shape that the canonical k-invariants branch witnesses.
+one (ADR-019). The ψ-residuals discipline per ADR-035 + ADR-056 scopes
+the **route-body-syntactic-surface** sub-signature: `AxisInvocation`,
+`FirstAdmit`, and byte-comparison/concat `PrimitiveOp`s remain in F but
+are forbidden from direct emission in the route body’s syntactic surface
+(the `prism_model!`-declared `route` closure body). Compound verbs per
+ADR-024, axis impl bodies per ADR-055, and resolver bodies per ADR-046
+may use the full F-vocabulary internally because fold-fusion per ADR-054
+inlines them through the catamorphism — the route’s syntactic surface
+stays pure-structural while the structural-fold realization uses the
+full vocabulary at depth, forcing the compiled binary’s **route
+surface** into the pure-structural shape that the canonical k-invariants
+branch witnesses.
 
 ### Initial Algebra
 

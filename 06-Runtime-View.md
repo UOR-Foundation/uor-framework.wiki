@@ -137,32 +137,43 @@ alt="Scenario 1: Principal Data Path Execution" />
     HomologyGroups byte serialization; resolver shape-violations
     (`RESOLVER_ABSENT` for `NullResolverTuple`'s Null\* impls,
     `CAPACITY_EXCEEDED` for oversized outputs) propagate through
-    `Term::Try` per ADR-022 D3 G9. The verb body’s ψ-residuals
-    discipline per ADR-035 forbids `Term::FirstAdmit`,
-    `Term::AxisInvocation`, and byte-comparison/concat PrimitiveOp
-    emissions in verb-body terms; the canonical compiled form is the
-    k-invariants branch ψ_1 → ψ_7 → ψ_8 → ψ_9 producing a constant-width
-    κ-label that classifies the value’s homotopy type up to weak
-    equivalence. The catamorphism produces output bytes, populated into
-    the `Grounded`'s value payload (per ADR-028, accessible via
-    `output_bytes()`). The stage produces a `Grounded<Output>` (carrying
-    both the metadata fingerprint and the value payload) and a `Trace`
-    simultaneously, constructed from the same data so that replayability
-    (constraint TC-05) holds by construction. `Validated`, `Grounded`,
-    and `Certified` are constructed by `prism`'s seal regime.
+    `Term::Try` per ADR-022 D3 G9. The ψ-residuals discipline per
+    ADR-035 + ADR-056 forbids direct syntactic emissions of
+    `Term::FirstAdmit`, `Term::AxisInvocation`, and
+    byte-comparison/concat PrimitiveOps from the route body’s syntactic
+    surface (the `prism_model!`-declared `route` closure body); compound
+    verbs per ADR-024, axis impl bodies per ADR-055, and resolver bodies
+    per ADR-046 may compose the full substrate vocabulary internally —
+    fold-fusion per ADR-054 inlines them through the catamorphism at
+    evaluation time without exposing residual forms at the route
+    surface. The canonical compiled form is the k-invariants branch ψ_1
+    → ψ_7 → ψ_8 → ψ_9 producing a constant-width κ-label that classifies
+    the value’s homotopy type up to weak equivalence. The catamorphism
+    produces output bytes, populated into the `Grounded`'s value payload
+    (per ADR-028, accessible via `output_bytes()`). The stage produces a
+    `Grounded<Output>` (carrying both the metadata fingerprint and the
+    value payload) and a `Trace` simultaneously, constructed from the
+    same data so that replayability (constraint TC-05) holds by
+    construction. `Validated`, `Grounded`, and `Certified` are
+    constructed by `prism`'s seal regime.
 
 9.  The canonical hash axis (`HashAxis` from prism-crypto per ADR-031,
     consumed type-associatedly through the `A: AxisTuple + Hasher`
     substrate parameter per ADR-030 + ADR-036 via
     `<A as Hasher>::initial()`) is invoked exactly once during pipeline
     execution — at the certificate emission stage, to compute the
-    `ContentFingerprint` carried by the `GroundingCertificate`. The verb
-    body itself contains no axis-method invocations (ADR-035’s
-    ψ-residuals discipline forbids `Term::AxisInvocation` emissions in
-    verb bodies); resolver impls invoked by resolver-bound ψ-Term
+    `ContentFingerprint` carried by the `GroundingCertificate`. The
+    route body’s syntactic surface contains no axis-method invocations
+    (the ψ-residuals discipline per ADR-035 + ADR-056 forbids direct
+    `Term::AxisInvocation` emissions from the route closure body);
+    compound verbs declared via `verb!` per ADR-024 and axis impl bodies
+    per ADR-055 may invoke axis methods internally through the
+    substrate-Term verb body discipline (fold-fusion per ADR-054 inlines
+    them at the catamorphism without exposing residual forms at the
+    route surface), and resolver impls invoked by resolver-bound ψ-Term
     fold-rules may internally call the canonical hash axis as part of
-    producing per-value structural witnesses, but those calls are
-    resolver-internal and conceptually distinct from the
+    producing per-value structural witnesses; those calls are resolver-
+    or fold-fusion-internal and conceptually distinct from the
     certificate-emission invocation.
 
 10. The application receives `(Grounded<Output>, Trace)` and proceeds

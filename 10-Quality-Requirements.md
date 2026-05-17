@@ -92,12 +92,18 @@ eight resolver-bound ψ-Term variants — `Term::Nerve`,
 `Term::ProjectField` per ADR-033; bounded iteration with
 iteration-counter binding for `Term::Recurse` per ADR-034; pure
 computation on already-resolved homology groups for `Term::Betti` per
-ADR-035. The verb-body ψ-residuals discipline per ADR-035 forbids
-`Term::FirstAdmit`, `Term::AxisInvocation`, and byte-comparison/concat
-PrimitiveOp emissions in verb-body terms — the compiled binary is purely
-structural, admission is a property of the value’s k-invariant
-signature, not a search predicate over byte values. No runtime dispatch
-occurs in the catamorphism’s evaluation.
+ADR-035. The ψ-residuals discipline per ADR-035 + ADR-056 forbids direct
+syntactic emissions of `Term::FirstAdmit`, `Term::AxisInvocation`, and
+byte-comparison/concat PrimitiveOps from the route body’s syntactic
+surface (the `prism_model!`-declared `route` closure body); compound
+verbs per ADR-024, axis impl bodies per ADR-055, and resolver bodies per
+ADR-046 may compose the full substrate vocabulary internally because
+fold-fusion per ADR-054 inlines them through the catamorphism without
+exposing residual forms at the route surface. The compiled binary’s
+route-surface evaluation is structurally inferred — admission at the
+route surface is a property of the value’s k-invariant signature, not a
+search predicate over byte values. No runtime dispatch occurs in the
+catamorphism’s evaluation.
 
 **Response measure**: The executable’s runtime cost is bounded by: the
 cost of the canonical hash axis invocation at certificate emission
@@ -253,8 +259,12 @@ conjunction
 `AndCommitment<AndCommitment<…​ AndCommitment<TargetCommitment, SingletonCommitment<P_1>>, …​>, SingletonCommitment<P_K>>`
 over UOR observable predicates per ADR-049. Each `P_i` is a
 foundation-declared `ObservablePredicate` impl (`Stratum<P>`,
-`WalshHadamardParity`, `UltrametricCloseTo<P>`, or `AffineParity`) with
-PRF acceptance probability 1/2 per the Hardening Principle’s U1 axiom.
+`WalshHadamardParity`, `UltrametricCloseTo<P>`, `AffineParity`, or
+`LexicographicLessEqThreshold`) at its declared per-predicate acceptance
+probability under the Hardening Principle’s U1 axiom (1/2 for the
+bit-/parity-shape observables; the closed-form
+`(value(target) + 1) / 256^|target|` for `LexicographicLessEqThreshold`
+per ADR-049).
 
 **Stimulus**: The author invokes `forward(input)` on a stream of inputs;
 for each invocation, the catamorphism’s resolver-bound ψ_9 emits the

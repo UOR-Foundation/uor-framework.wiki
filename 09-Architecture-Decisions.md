@@ -629,7 +629,7 @@ preserve the wire format.
 |---------|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ADR-038 | Yes — amends wire-format | Adds `observable:AxisProjectionObservable` as a new top-level Observable subclass.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ADR-039 | No                       | Verdict realization mapping for the canonical k-invariants branch; `Grounded<Output>` and `Err(PipelineFailure)` realize the ontology’s three-primitive inhabitance verdict structure without introducing new substrate primitives.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ADR-040 | Yes — amends wire-format | Commits a 7-individual `BoundShape` catalogue with `type:LexicographicLessEqBound` (byte-sequence comparison) and `type:LessEqBound` (integer-valued observables).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ADR-040 | Yes — amends wire-format | Commits a 7-individual `BoundShape` catalogue with `type:LexicographicLessEqBound` (byte-sequence comparison) and `type:LessEqBound` (integer-valued observables); each catalog primitive corresponds 1:1 to a foundation-published `ObservablePredicate` impl per ADR-049, with `LexicographicLessEqBound` realized by `LexicographicLessEqThreshold` under the `observable:ValueThresholdObservable` taxonomy subclass.                                                                                                                                                                                                                                                                                                            |
 | ADR-041 | No                       | Typed-coordinate resolver carriers — newtype views over the existing substrate’s byte buffers; no wire-format change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ADR-042 | No                       | Typed verdict-envelope surfaces (accessor methods, dispatch helpers) over the existing substrate; no wire-format change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ADR-043 | No                       | Iterative-resolution discipline canonicalizing the resolver-internal computational pattern (FreeRank protocol; convergence/exhaustion; impossibility-witness emission) over existing constructs (resolver traits per ADR-036, typed carriers per ADR-041, `ConstrainedTypeShape::CYCLE_SIZE` per ADR-032, `ConstraintRef::Bound` per ADR-040, `proof:InhabitanceImpossibilityWitness` per ADR-039).                                                                                                                                                                                                                                                                                                                                  |
@@ -637,8 +637,8 @@ preserve the wire format.
 | ADR-045 | No                       | Adds the `Grounded::tag::<NewTag>()` consuming method for zero-cost application-domain Tag rebinding; the wire format is unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ADR-046 | No                       | Records the discipline-scope boundary between ADR-035’s verb-body ψ-residuals discipline and ADR-043’s resolver-body iterative-resolution discipline; structural reading only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ADR-047 | No                       | Commits the σ-Projection Hardening Principle (U1–U6) as axioms qualifying `Hasher` impls per ADR-030; constrains qualification without altering the trait surface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ADR-048 | Yes — amends wire-format | Adds the foundation-declared `TypedCommitment` trait, three built-in impls (`EmptyCommitment`, `SingletonCommitment<P>`, `AndCommitment<A, B>`), and the fifth `C: TypedCommitment` model-declaration parameter on `PrismModel` extending the substrate parameter shape from `<H, B, A, R>` to `<H, B, A, R, C>`. Wire-format gains the `CommitmentEvaluated` trace event variant.                                                                                                                                                                                                                                                                                                                                                   |
-| ADR-049 | Yes — amends wire-format | Adds the foundation-declared typed UOR observable primitives (`Stratum<P>`, `WalshHadamardParity`, `UltrametricCloseTo<P>`, `AffineParity`), the `ObservablePredicate` trait, the `axis::cryptanalyze::<H: Hasher>(samples) → CryptanalysisReport` substrate test primitive, and the Observable IRIs for the four primitives under the existing ADR-038 taxonomy (Stratum + AffineParity under `StratumObservable`; WalshHadamardParity under a new `SpectralObservable` subclass; UltrametricCloseTo under `MetricObservable`).                                                                                                                                                                                                     |
+| ADR-048 | Yes — amends wire-format | Adds the foundation-declared `TypedCommitment` trait, three built-in impls (`EmptyCommitment`, `SingletonCommitment<P>`, `AndCommitment<A, B>`), the `TargetCommitment = SingletonCommitment<LexicographicLessEqThreshold>` canonical search-cost commitment alias, and the fifth `C: TypedCommitment` model-declaration parameter on `PrismModel` extending the substrate parameter shape from `<H, B, A, R>` to `<H, B, A, R, C>`. Wire-format gains the `CommitmentEvaluated` trace event variant.                                                                                                                                                                                                                                |
+| ADR-049 | Yes — amends wire-format | Adds the foundation-declared typed UOR observable primitives (`Stratum<P>`, `WalshHadamardParity`, `UltrametricCloseTo<P>`, `AffineParity`, `LexicographicLessEqThreshold`), the `ObservablePredicate` trait, the `axis::cryptanalyze::<H: Hasher>(samples) → CryptanalysisReport` substrate test primitive, and the Observable IRIs for the five primitives under the existing ADR-038 taxonomy (Stratum + AffineParity under `StratumObservable`; WalshHadamardParity under a new `SpectralObservable` subclass; UltrametricCloseTo under `MetricObservable`; LexicographicLessEqThreshold under a new `ValueThresholdObservable` subclass realizing the `type:LexicographicLessEqBound` catalog primitive per ADR-040).           |
 | ADR-050 | Wire-format bumps        | Width-parametric evaluation discipline for the ring-axis and hypercube-axis arithmetic fold-rules at the full Witt tower; no new variants or discriminants, but traces emitted prior carry width-truncated results that differ structurally from post-ADR-050 emissions.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ADR-051 | Yes — amends wire-format | Widens `Term::Literal`'s value carrier from `u64` to `TermValue` (byte sequence sized to `level.witt_length() / 8`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ADR-052 | No                       | Amends the `axis!` SDK macro’s emission discipline to admit parametric impl types via a generic-form companion macro; the substrate’s `AxisExtension` trait and the catamorphism’s `Term::AxisInvocation` fold-rule are unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -2790,32 +2790,38 @@ The G12–G19 grammar (specified at ADR-022 D3’s grammar table after G11):
   `A::dispatch(axis_index, kernel_id, &evaluated_inputs)` per ADR-030
   and ADR-029’s per-variant fold-rule.
 
-  **ψ-residuals discipline restriction per ADR-035**:
+  **ψ-residuals discipline restriction per ADR-035 + ADR-056**:
   `Term::AxisInvocation` is a **ψ-residual** — admission expressed as an
   axis-method dispatch on byte values rather than a structural ψ-chain
-  witness. ADR-035’s ψ-residuals discipline forbids
-  `Term::AxisInvocation` emissions in verb-body terms; the canonical
-  hash axis is consumed by resolvers (the ResolverTuple per ADR-036),
-  not by verb-body composition. The reserved `hash` identifier remains
-  in the macro’s identifier-resolution order (the surface form is
-  admitted at proc-macro parse time per the resolution-order
-  specification), but any emission of `Term::AxisInvocation` from a verb
-  body fails at proc-macro expansion with a ψ-residuals-discipline
-  closure-violation error citing the verb’s name. `Term::AxisInvocation`
-  remains in the substrate’s `Term` enum for non-verb-body contexts:
-  resolver bodies use axis dispatch internally as part of their
-  `resolve` semantics (resolver impls live outside the verb-body
-  closure-grammar and are not subject to the ψ-residuals walk);
-  conformance-corpus generators and foundation-internal trace replay may
-  exercise the variant; tests that exercise the variant directly
-  construct Term arenas outside the verb-body lane. Application authors
-  whose verb logic naturally needed `hash(input)` express the equivalent
-  through the resolver-bound `Term::Nerve` (or other resolver-bound
-  ψ-Term) whose resolver impl internally invokes the canonical hash axis
-  as part of producing the per-value structural witness. Models that
-  emit no axis-trait method call in their verb bodies do not produce
-  `Term::AxisInvocation` and route only through the `PrimitiveOp`-based
-  fold-rules and the ψ-Term fold-rules.
+  witness. The ψ-residuals discipline forbids direct syntactic emission
+  of `Term::AxisInvocation` from the **route body’s syntactic surface**
+  (the `prism_model!`-declared `route` closure body) per ADR-056; the
+  canonical hash axis is consumed at the route surface by resolvers (the
+  ResolverTuple per ADR-036), not by direct route-body composition. The
+  reserved `hash` identifier remains in the macro’s
+  identifier-resolution order (the surface form is admitted at
+  proc-macro parse time per the resolution-order specification), but any
+  direct emission of `Term::AxisInvocation` from the route body fails at
+  proc-macro expansion with a ψ-residuals-discipline closure-violation
+  error citing the route’s name. `Term::AxisInvocation` remains in the
+  substrate’s `Term` enum and is admissible in all three non-route-body
+  verb categories per ADR-056: compound verb bodies declared via `verb!`
+  per ADR-024 (their internal Term arenas fold-fuse into the route’s
+  evaluation per ADR-054), axis impl bodies per ADR-055’s universal
+  substrate-Term verb body discipline, and resolver bodies per ADR-046
+  (resolver impls use axis dispatch internally as part of their
+  `resolve` semantics). Conformance-corpus generators and
+  foundation-internal trace replay may also exercise the variant
+  directly. Application authors whose route logic naturally needs
+  `hash(input)` express the equivalent through (a) a resolver-bound
+  `Term::Nerve` (or other resolver-bound ψ-Term) whose resolver impl
+  internally invokes the canonical hash axis, or (b) a compound verb
+  declared via `verb!` per ADR-024 whose internal body uses `hash(…​)`
+  directly — fold-fusion per ADR-054 inlines the verb body into the
+  route’s evaluation. Models whose route bodies emit no axis-trait
+  method call directly do not produce a top-level `Term::AxisInvocation`
+  and route only through the `PrimitiveOp`-based fold-rules and the
+  ψ-Term fold-rules at the route surface.
 
 The seven operators are the closure of the prism operator set. Operators
 not in the seven are out of prism’s closure; reaching them requires
@@ -6946,14 +6952,65 @@ primitives, not as further semantic extensions of `LessEqBound` or
 totally-ordered value type whose comparison semantics differ from
 integer `⇐` gets its own catalog primitive.
 
+**Bound-shape-to-`ObservablePredicate`-impl correspondence**. Each
+`BoundShape` individual in the closed catalog has a corresponding
+foundation-published `ObservablePredicate` impl realizing the predicate
+semantics the bound shape names. `type:LessEqBound` is realized by
+foundation’s existing integer-typed `ObservablePredicate` impls (per the
+variants ADR-049 commits whose predicate form is integer-valued
+comparison). `type:LexicographicLessEqBound` is realized by
+`LexicographicLessEqThreshold` — a new `ObservablePredicate` impl
+committed alongside this ADR in the foundation `observable` module:
+
+``` rust
+/// Byte-sequence threshold observable per
+/// `observable:ValueThresholdObservable` (ADR-040). Predicate form:
+/// `(digest as big-endian unsigned integer) <= (target as
+/// big-endian unsigned integer)`. The target byte sequence IS the
+/// argument; the predicate's accept_prob under U1 is
+/// `(target_int + 1) / 2^(8 * width)`.
+pub struct LexicographicLessEqThreshold {
+    pub target: &'static [u8],
+}
+```
+
+`LexicographicLessEqThreshold` is the canonical search-cost commitment
+realization: it consumes the target byte sequence as the bound’s
+argument and evaluates the predicate by big-endian-unsigned comparison
+of the digest against the target. Its `accept_prob` reading under U1 is
+the target’s normalized integer value `(target_int + 1) / 2^(8·width)` —
+the target byte sequence directly carries the acceptance probability
+rather than the probability being derivable from a structural-property
+type. This is the predicate form ADR-040 implicitly named when it
+committed `LexicographicLessEqBound`; making the correspondence explicit
+closes the catalog hole between the bound-shape primitive and its
+operational realization.
+
+The bound-shape-to-predicate-impl correspondence is the substrate’s
+**dispatch table**: a `ConstraintRef::Bound` declaration with
+`bound_shape_iri = "…/LexicographicLessEqBound"` and `args_repr`
+encoding a byte-sequence target dispatches at evaluation to the
+`LexicographicLessEqThreshold` predicate impl with the
+canonical-string-form-decoded target byte sequence. The dispatch is
+catalog-driven; the application’s ψ_1 NerveResolver consumes the
+constraint declaration uniformly across bound-shape kinds, and the
+catamorphism’s commitment-evaluation per ADR-048 dispatches to the
+predicate impl the bound shape names.
+
 **Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
 Foundation declares the new `BoundShape` individual
-(`LexicographicLessEqBound`) in `spec/src/namespaces/type_.rs`.
-Foundation revises `type:LessEqBound`'s comment to restrict it to
-integer-valued observables (removing the byte-sequence
-semantic-extension language per ADR-038 clause (2)). The wire-format
-version constant bumps for the schema amendment. The closed `BoundShape`
-catalogue is now 7 individuals.
+(`LexicographicLessEqBound`) in `spec/src/namespaces/type_.rs` and the
+corresponding `LexicographicLessEqThreshold` `ObservablePredicate` impl
+in the foundation `observable` module under a new
+`observable:ValueThresholdObservable` taxonomy subclass per ADR-038’s
+rule (parallel in role to the `observable:SpectralObservable` subclass
+added by ADR-049 — both extend the closed Observable taxonomy with a new
+top-level subclass derived from an architectural need not covered by the
+original seven categories). Foundation revises `type:LessEqBound`'s
+comment to restrict it to integer-valued observables (removing the
+byte-sequence semantic-extension language per ADR-038 clause (2)). The
+wire-format version constant bumps for the schema amendment. The closed
+`BoundShape` catalogue is now 7 individuals.
 
 **Consequences**: Typed feature hierarchies whose admission relations
 express as "the axis-realized projection of typed sites is bounded by a
@@ -8571,15 +8628,43 @@ the typed-bandwidth surface; the `prism_model!` macro per ADR-022 D3
 extends to accept the optional `C` parameter at the model declaration
 site.
 
+**`TargetCommitment` — canonical search-cost commitment alias.**
+Foundation publishes the type alias
+
+``` rust
+pub type TargetCommitment = SingletonCommitment<LexicographicLessEqThreshold>;
+```
+
+as the canonical realization of the search-cost commitment for admission
+shapes that gate on a lexicographic threshold against a `&'static [u8]`
+target (the foundation-published `ObservablePredicate` impl per ADR-049
+realizing the `type:LexicographicLessEqBound` catalog primitive per
+ADR-040). `TargetCommitment` is a singleton in `C`'s structural position
+(one predicate, not a conjunction), so its `accept_prob` reads as the
+per-attempt success probability for the resolver-emitted κ-label being
+lexicographically `≤` the target, and its U6 bandwidth-bits reading is
+`-log2(accept_prob)`. Applications instantiate `C = TargetCommitment` at
+the model declaration site to opt into the search-cost-typed admission
+surface; the catamorphism’s ψ_9 dispatch consults the threshold
+predicate inline, and the wire format’s `CommitmentEvaluated` event
+carries
+`predicate_iris = &["https://uor.foundation/observable/LexicographicLessEqThreshold"]`.
+The alias is canonical (foundation-published, not application-emitted)
+so that downstream substrates compose against a single foundation-owned
+IRI for the search-cost commitment shape; this matches ADR-049’s
+reference-impl publishing discipline for the underlying
+`ObservablePredicate`.
+
 **Substrate-amendment-via-foundation rule per ADR-013/TR-08**.
 Foundation declares the `TypedCommitment` trait, the three built-in
 impls (`EmptyCommitment`, `SingletonCommitment<P>`,
-`AndCommitment<A, B>`), and the fifth-parameter extension to
-`PrismModel`. Foundation’s `pipeline::run_route` extends from its prior
-five-type-parameter signature (`<H, B, A, M, R>` per ADR-036) to a
-six-type-parameter signature (`<H, B, A, M, R, C>`); the catamorphism’s
-ψ_9 dispatch extends with the post-resolver `C::evaluate` consultation.
-The wire format extends per ADR-013’s rule: the trace per ADR-008’s
+`AndCommitment<A, B>`), the `TargetCommitment` type alias, and the
+fifth-parameter extension to `PrismModel`. Foundation’s
+`pipeline::run_route` extends from its prior five-type-parameter
+signature (`<H, B, A, M, R>` per ADR-036) to a six-type-parameter
+signature (`<H, B, A, M, R, C>`); the catamorphism’s ψ_9 dispatch
+extends with the post-resolver `C::evaluate` consultation. The wire
+format extends per ADR-013’s rule: the trace per ADR-008’s
 `Trace Wire Format` § gains a CommitmentEvaluated { predicate_iris:
 &'static \[&'static str\], result: bool } event variant carrying the
 predicates evaluated and the conjunction result. Wire-format version
@@ -8861,7 +8946,7 @@ U1–U6 conformance is unaudited.
 
 **Decision**: ADR-049 commits two coupled substrate-level surfaces:
 
-**(1) Foundation declares typed UOR observable primitives.** Four
+**(1) Foundation declares typed UOR observable primitives.** Five
 primitive observable types land in `uor_foundation::observable::*`, each
 implementing the foundation-declared `ObservablePredicate` trait whose
 `evaluate` method reads the observable’s value from a digest and returns
@@ -8912,6 +8997,15 @@ pub struct AffineParity {
     pub bit_index: u32,
     pub expected: bool,
 }
+
+/// Lexicographic-threshold observable per `observable:ValueThresholdObservable`.
+/// `value(d) = d` viewed as a big-endian byte sequence. Predicate:
+/// `d ≤_lex target`, where comparison right-aligns the two sequences
+/// (shorter operand left-padded with zero bytes). Realizes the
+/// `type:LexicographicLessEqBound` catalog primitive per ADR-040.
+pub struct LexicographicLessEqThreshold {
+    pub target: &'static [u8],
+}
 ```
 
 Each observable is `Copy`, foundation-declared, ontology-bound to its
@@ -8921,13 +9015,19 @@ Applications declare predicate compositions over these primitives
 without redeclaring the observables themselves; the substrate provides
 the typed observable surface; applications compose.
 
-The four observables span the elementary UOR readings per the Hardening
+The five observables span the elementary UOR readings per the Hardening
 Principle’s U1 marginal-uniformity battery: Stratum reads p-adic
 valuations across primes; WalshHadamardParity reads spectral parities at
 arbitrary frequencies; UltrametricCloseTo reads p-adic distances to
-references; AffineParity reads single-bit values. Together they cover
-the BitSet and Modular admission regimes per the Hardening Principle’s
-joint-independence (U2) calibration.
+references; AffineParity reads single-bit values;
+LexicographicLessEqThreshold reads big-endian integer thresholds against
+a static target. Together they cover the BitSet, Modular, and
+ValueThreshold admission regimes per the Hardening Principle’s
+joint-independence (U2) calibration; LexicographicLessEqThreshold’s
+`accept_prob` is the closed-form `(value(target) + 1) / 256^|target|`
+per the integer-threshold interpretation, completing the
+substrate-published set of `ObservablePredicate` impls one-for-one
+against the closed `BoundShape` catalog of ADR-040.
 
 **(2) Foundation provides the substrate-level cryptanalysis battery.**
 `uor_foundation::axis::cryptanalyze::<H: Hasher>(samples: usize) → CryptanalysisReport`
@@ -8977,16 +9077,19 @@ per ADR-047. The battery’s structural-test set is the empirical witness
 for the Hardening Principle’s U1–U6 axioms.
 
 **Substrate-amendment-via-foundation rule per ADR-013/TR-08**:
-Foundation declares the `ObservablePredicate` trait, the four typed
+Foundation declares the `ObservablePredicate` trait, the five typed
 observable primitives, the `cryptanalyze` function, and the
 `CryptanalysisReport` struct. The Observable IRIs land in the
 foundation’s closed ontology catalog per ADR-038 as specializations
 under the existing taxonomy categories (Stratum + AffineParity under
 `observable:StratumObservable`; WalshHadamardParity under a new
 `observable:SpectralObservable` subclass parallel to the existing seven;
-UltrametricCloseTo under `observable:MetricObservable`). Wire-format
-version constant bumps for the new Observable subclasses per
-ADR-013/TR-08.
+UltrametricCloseTo under `observable:MetricObservable`;
+LexicographicLessEqThreshold under a new
+`observable:ValueThresholdObservable` subclass parallel to the existing
+seven, realizing the `type:LexicographicLessEqBound` catalog primitive
+per ADR-040). Wire-format version constant bumps for the new Observable
+subclasses per ADR-013/TR-08.
 
 **Consequences**: Applications consuming the canonical hash axis read
 elementary UOR observables through the foundation-declared typed
@@ -9146,6 +9249,52 @@ impl ObservablePredicate for AffineParity {
     }
 }
 
+/// Lexicographic-threshold observable per `observable:ValueThresholdObservable`.
+/// Realizes the `type:LexicographicLessEqBound` catalog primitive per ADR-040.
+/// `evaluate(digest)` returns true iff `digest ≤_lex target` under right-aligned
+/// big-endian byte comparison (shorter operand zero-padded on the left).
+#[derive(Debug, Clone, Copy)]
+pub struct LexicographicLessEqThreshold {
+    pub target: &'static [u8],
+}
+
+impl Sealed for LexicographicLessEqThreshold {}
+impl ObservablePredicate for LexicographicLessEqThreshold {
+    fn accept_prob(&self) -> f64 {
+        // Closed form: (value(target) + 1) / 256^|target|. Reads `target`
+        // as a big-endian integer and divides by the codomain cardinality
+        // for byte sequences of `target`'s width. The +1 accounts for the
+        // ≤ (inclusive) predicate boundary at `value(target)`.
+        let width = self.target.len();
+        let mut t = 0.0_f64;
+        let mut place = 256.0_f64.powi(width as i32 - 1);
+        for &byte in self.target {
+            t += f64::from(byte) * place;
+            place /= 256.0;
+        }
+        (t + 1.0) / 256.0_f64.powi(width as i32)
+    }
+
+    fn evaluate(&self, digest: &[u8]) -> bool {
+        // Right-aligned big-endian comparison: zero-pad the shorter
+        // operand on the LEFT so that `0x00FF` and `0xFF` compare equal,
+        // matching the integer interpretation of the byte sequences.
+        let n = digest.len().max(self.target.len());
+        for i in 0..n {
+            let dpos = i + digest.len();
+            let tpos = i + self.target.len();
+            let d = if dpos < n { 0 } else { digest[dpos - n] };
+            let t = if tpos < n { 0 } else { self.target[tpos - n] };
+            if d != t { return d < t; }
+        }
+        true
+    }
+
+    fn observable_iri(&self) -> &'static str {
+        "https://uor.foundation/observable/LexicographicLessEqThreshold"
+    }
+}
+
 /// p-adic valuation of a big-endian byte sequence. Returns the lowest
 /// `k` such that the integer `d` is not divisible by `p^(k+1)`, or
 /// `d.len()*8` (effectively "infinity") if `d` is all zeros and `p == 2`.
@@ -9249,13 +9398,13 @@ battery breaks the substrate-level audit chain; foundation’s CI cannot
 witness U1–U6 conformance if the battery lives elsewhere.
 
 **Rejected alternative 3**: Generalize each Observable as a single
-`Observable<T>` parametric trait rather than four concrete types.
-Rejected — the four observables read structurally distinct properties of
+`Observable<T>` parametric trait rather than five concrete types.
+Rejected — the five observables read structurally distinct properties of
 the digest (p-adic valuation, spectral parity, ultrametric distance,
-single-bit value); their value types and accept-probability formulas
-differ structurally. A single parametric trait collapses meaningful
-structural distinctions; the four-type surface keeps each observable’s
-structural identity legible.
+single-bit value, big-endian integer threshold); their value types and
+accept-probability formulas differ structurally. A single parametric
+trait collapses meaningful structural distinctions; the five-type
+surface keeps each observable’s structural identity legible.
 
 **Rejected alternative 4**: Land the typed observables in the
 prism-crypto sub-crate (per ADR-031) rather than uor-foundation.
