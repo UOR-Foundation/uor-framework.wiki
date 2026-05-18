@@ -661,14 +661,15 @@ Per ADR-040, the closed `BoundShape` catalogue carries 7 individuals:
 `type:LessEqBound` is for integer-valued observables (HammingMetric,
 DerivationDepthObservable, etc.); `type:LexicographicLessEqBound` is the
 byte-sequence-comparison primitive for
-`observable:AxisProjectionObservable` and any future
-byte-sequence-valued Observable, under canonical big-endian unsigned
-ordering. The catalog declaration alone determines the comparison
-semantics; the application’s ψ_1 NerveResolver receives the constraint
-declaration and constructs the simplicial complex over the byte-sequence
-comparison directly — no observable-type dispatch in the resolver. Each
-totally-ordered value type whose comparison semantics differ from
-integer `⇐` gets its own catalog primitive.
+`observable:AxisProjectionObservable` and other byte-sequence-valued
+Observables, under canonical big-endian unsigned ordering. The catalog
+declaration alone determines the comparison semantics; the application’s
+ψ_1 NerveResolver receives the constraint declaration and constructs the
+simplicial complex over the byte-sequence comparison directly — no
+observable-type dispatch in the resolver. Each totally-ordered value
+type whose comparison semantics differ from those the closed catalog
+already realizes gets its own catalog primitive at the ADR-013/TR-08
+amendment boundary.
 
 Per ADR-041, the eight ψ-stage resolver traits per ADR-036 thread
 typed-coordinate carriers between ψ-stages. Foundation declares nine
@@ -719,10 +720,11 @@ substrate-amendment series (ψ-chain Term variants per ADR-035,
 ResolverTuple per ADR-036, HostBounds-parametric capacity caps per
 ADR-037, the implementer-facing surfaces per ADR-040..042, the
 typed-bandwidth admission surface per ADR-048, the UOR observable
-surface per ADR-049, the width-parametric arithmetic per ADR-050..053)
-all reduce to fold compositions the catamorphism fuses universally.
-Every prism transformation — verb-body composition, `prism_model!` route
-body, resolver body, every axis-impl body — is a folding operation; the
+surface per ADR-049, the width-parametric arithmetic per ADR-050..053,
+bounded recursive structural typing per ADR-057) all reduce to fold
+compositions the catamorphism fuses universally. Every prism
+transformation — verb-body composition, `prism_model!` route body,
+resolver body, every axis-impl body — is a folding operation; the
 catamorphism’s initial-algebra universal property per ADR-019 fuses
 composed fold-rules into one Rust routine per substitution-axis
 selection. The three fusion layers (macro-expansion, catamorphism,
@@ -765,6 +767,38 @@ internally. The discipline’s purpose — keeping admission structurally
 determined at the typed-iso surface — is preserved at the route-body
 layer where it matters; the vocabulary restriction at the substrate
 layer is lifted per ADR-056.
+
+Per ADR-057’s **bounded recursive structural typing** substrate
+primitive, the closed `ConstraintRef` catalog gains a
+`Recurse { shape_iri, descent_bound }` variant (with a parallel
+`LeafConstraintRef::Recurse`) for shape-IRI references that bound their
+unrolling at a per-reference descent budget. Foundation publishes a
+`shape_iri_registry` module collecting `ConstrainedTypeShape` impls at
+link time via the `register_shape!` SDK macro; ψ_1 NerveResolver
+resolves `ConstraintRef::Recurse.shape_iri` against the registry at
+evaluation time, unrolling the referenced shape’s `CONSTRAINTS` array up
+to the descent budget. The const-time admission path (per
+`validate_constrained_type_const`) defers `ConstraintRef::Recurse` to
+runtime admission analogous to ADR-049’s `Bound` deferral. The
+`partition_coproduct!` / `partition_product!` SDK macros extend their
+operand grammar to admit `recurse(<bound>):<T>` markers emitting
+`Recurse` references at the operand’s position rather than inlining T’s
+CONSTRAINTS — breaking the const-eval cycle that direct self-reference
+cannot resolve. Shapes carrying Recurse constraints saturate
+`CYCLE_SIZE` at `u64::MAX` per ADR-032’s discrete-clock saturation
+semantics. The shape-IRI registry is the substrate’s **second** registry
+surface — parallel in mechanism to the observable-IRI registry per
+ADR-038/049 and the substitution-axis content-address catalog per
+ADR-007/030, all three using link-time registration with runtime
+resolution under the closure discipline (content-addressing,
+registry-driven dispatch, ADR-013/TR-08-bounded amendment). Bounded
+recursive structural typing serves application domains whose typed
+inputs admit self-reference — JSON values, XML documents, syntax trees,
+S-expressions, ASN.1 / Protocol-Buffer message families, filesystem-like
+hierarchies, and inductively-defined categorical constructions like rose
+trees and bounded forests — at the framework’s natural level of
+structural commitment, without per-application invention of cycle-break
+mechanisms.
 
 ## Cross-Crate Construction Surface
 

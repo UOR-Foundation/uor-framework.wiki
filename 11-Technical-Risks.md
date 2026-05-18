@@ -789,3 +789,63 @@ every release; third-party Layer-3 crates inherit the type-system
 enforcement automatically — no operational discipline-audit is required
 because the `SubstrateTermBody` bound rejects non-conforming impls at
 compile time.
+
+## TR-21 — Shape-IRI registry capacity and verifier-side registry drift
+
+**Description**: ADR-057 introduces foundation’s `shape_iri_registry`
+module collecting `ConstrainedTypeShape` impls at link time via the
+`register_shape!` SDK macro. The registry is consulted by ψ_1
+NerveResolver at evaluation time to resolve
+`ConstraintRef::Recurse.shape_iri` references. Two architectural
+concerns are calibrated against this mechanism: (a) the prism-side
+registry built into the application binary and the verifier-side
+registry built into `prism-verify` MUST reflect the same registered set
+when both link against the same foundation version — registry drift
+between the two sides could surface as a verifier-time
+`Recurse`-target-not-found shape violation on a constraint set the
+prism-side admitted; (b) the registry’s capacity is foundation-vetted
+(the link-section collector has no per-application ceiling; the
+architectural commitment is that the registry’s size scales with the
+application’s declared shape vocabulary, not with the substrate’s
+discriminator caps).
+
+**Architectural impact**: The wire-format version constant bump per
+ADR-013/TR-08 is the explicit synchronization mechanism — verifiers
+reject traces whose wire-format version constant indicates a different
+substrate version than the verifier’s. Within a fixed wire-format
+version, the registry’s shape-IRI set MUST be identical between prism
+and prism-verify; the architectural commitment is to link-time symmetry
+under the closure rule (every shape registered prism-side is registered
+verifier-side, by virtue of both crates linking against the same
+foundation and using the same `register_shape!` macro expansions).
+Cross-crate registration is admissible — application crates and
+standard-library Layer-3 sub-crates per ADR-031 may both contribute
+shapes — but the link-time collection must include every shape the
+application’s constraint geometry references. A `ConstraintRef::Recurse`
+reference to an unregistered shape-IRI surfaces as a runtime
+`ShapeViolation` carrying the `proof:InhabitanceImpossibilityWitness`
+shape IRI per ADR-039 at ψ_1 NerveResolver dispatch.
+
+**Mitigation posture**: The SDK’s `partition_coproduct!` /
+`partition_product!` macros emit the `register_shape!` call
+automatically alongside any expansion that uses `recurse(<bound>):<T>`
+operand markers per ADR-057, so the referenced shape is guaranteed
+registry-present before evaluation can reach the Recurse reference
+within a single crate’s compilation unit. Cross-crate registration
+relies on the `prism-verify` build process linking the same crate graph
+as the application’s prism build — applications that exercise
+verifier-side replay through `prism-verify` MUST build the verifier-side
+binary against the same dependency graph that contributed the registry’s
+content. Foundation’s conformance suite per ADR-031 includes a
+registry-symmetry check verifying that the prism-side and verifier-side
+registries contain the same shape-IRI set after both binaries are built;
+failure surfaces as a substrate-level non-conformance signal at
+conformance-test time, not at end-user replay time. Cycle-detection at
+evaluation time is structurally guaranteed by the descent-budget
+mechanism: every Recurse reference carries a `descent_bound: u32`, and
+the unrolling decrements the budget on each reference encountered along
+the walk; descent_bound = 0 terminates the recursion regardless of the
+shape-IRI reference graph’s cycle structure. Mutually-recursive shape
+graphs are admissible per ADR-057’s registry closure rule (c) as long as
+every reachable cycle is bounded by some descent_bound at every
+reference instance along the cycle.

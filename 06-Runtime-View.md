@@ -132,30 +132,37 @@ alt="Scenario 1: Principal Data Path Execution" />
     uniform
     `fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`
     writes the next ψ-stage’s byte serialization into the catamorphism’s
-    byte buffer with no per-stage allocation), and the resolver-free
-    variant `Betti` extracts the Betti-number array directly from the
-    HomologyGroups byte serialization; resolver shape-violations
-    (`RESOLVER_ABSENT` for `NullResolverTuple`'s Null\* impls,
-    `CAPACITY_EXCEEDED` for oversized outputs) propagate through
-    `Term::Try` per ADR-022 D3 G9. The ψ-residuals discipline per
-    ADR-035 + ADR-056 forbids direct syntactic emissions of
-    `Term::FirstAdmit`, `Term::AxisInvocation`, and
-    byte-comparison/concat PrimitiveOps from the route body’s syntactic
-    surface (the `prism_model!`-declared `route` closure body); compound
-    verbs per ADR-024, axis impl bodies per ADR-055, and resolver bodies
-    per ADR-046 may compose the full substrate vocabulary internally —
-    fold-fusion per ADR-054 inlines them through the catamorphism at
-    evaluation time without exposing residual forms at the route
-    surface. The canonical compiled form is the k-invariants branch ψ_1
-    → ψ_7 → ψ_8 → ψ_9 producing a constant-width κ-label that classifies
-    the value’s homotopy type up to weak equivalence. The catamorphism
-    produces output bytes, populated into the `Grounded`'s value payload
-    (per ADR-028, accessible via `output_bytes()`). The stage produces a
-    `Grounded<Output>` (carrying both the metadata fingerprint and the
-    value payload) and a `Trace` simultaneously, constructed from the
-    same data so that replayability (constraint TC-05) holds by
-    construction. `Validated`, `Grounded`, and `Certified` are
-    constructed by `prism`'s seal regime.
+    byte buffer with no per-stage allocation; per ADR-057, the ψ_1
+    NerveResolver additionally resolves `ConstraintRef::Recurse`
+    references encountered while walking the typed-feature-hierarchy’s
+    CONSTRAINTS array, consulting foundation’s `shape_iri_registry` via
+    `lookup_shape(shape_iri)` and unrolling the referenced shape’s
+    CONSTRAINTS up to the descent budget — the simplicial complex N©
+    emerges from the dynamically-unrolled constraint set with the
+    descent decrement bottoming out at the typed feature hierarchy’s
+    irreducible leaves), and the resolver-free variant `Betti` extracts
+    the Betti-number array directly from the HomologyGroups byte
+    serialization; resolver shape-violations (`RESOLVER_ABSENT` for
+    `NullResolverTuple`'s Null\* impls, `CAPACITY_EXCEEDED` for
+    oversized outputs) propagate through `Term::Try` per ADR-022 D3 G9.
+    The ψ-residuals discipline per ADR-035 + ADR-056 forbids direct
+    syntactic emissions of `Term::FirstAdmit`, `Term::AxisInvocation`,
+    and byte-comparison/concat PrimitiveOps from the route body’s
+    syntactic surface (the `prism_model!`-declared `route` closure
+    body); compound verbs per ADR-024, axis impl bodies per ADR-055, and
+    resolver bodies per ADR-046 may compose the full substrate
+    vocabulary internally — fold-fusion per ADR-054 inlines them through
+    the catamorphism at evaluation time without exposing residual forms
+    at the route surface. The canonical compiled form is the
+    k-invariants branch ψ_1 → ψ_7 → ψ_8 → ψ_9 producing a constant-width
+    κ-label that classifies the value’s homotopy type up to weak
+    equivalence. The catamorphism produces output bytes, populated into
+    the `Grounded`'s value payload (per ADR-028, accessible via
+    `output_bytes()`). The stage produces a `Grounded<Output>` (carrying
+    both the metadata fingerprint and the value payload) and a `Trace`
+    simultaneously, constructed from the same data so that replayability
+    (constraint TC-05) holds by construction. `Validated`, `Grounded`,
+    and `Certified` are constructed by `prism`'s seal regime.
 
 9.  The canonical hash axis (`HashAxis` from prism-crypto per ADR-031,
     consumed type-associatedly through the `A: AxisTuple + Hasher`
