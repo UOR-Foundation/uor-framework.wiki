@@ -270,6 +270,10 @@ ADR-037 reconciles the foundation-fixed capacity caps introduced through this AD
 | ADR-056
 | No
 | Refines ADR-035's ψ-residuals discipline scope to the *route body's syntactic surface* (the `prism_model!`-declared `route` function's closure body), explicitly excluding compound verb bodies declared via `verb!` per ADR-024, axis impl bodies per ADR-055, and resolver bodies per ADR-046 from the discipline's vocabulary restriction. Unblocks substrate-Term decomposition of canonical compound operations (SHA padding, HMAC, Merkle, tensor saturation) that require `Concat` / `Le` / `Lt` / `Ge` / `Gt` / `Term::AxisInvocation` internally. Substrate vocabulary unchanged; wire format unchanged; proc-macro discipline-walk scope is the only architectural change. ADR-035 RA7 scope is correspondingly refined.
+
+| ADR-057
+| Yes — amends wire-format
+| Adds the foundation-declared `ConstraintRef::Recurse { shape_iri, descent_bound }` variant (and the `LeafConstraintRef::Recurse` parallel) for bounded recursive structural typing at the constraint-geometry level, the foundation `shape_iri_registry` module + `register_shape!` SDK macro for link-time shape-IRI registration, the ψ_1 NerveResolver evaluation extension that unrolls Recurse references against the registry up to the descent budget, the const-time path's deferral of Recurse to runtime, the `partition_coproduct!` / `partition_product!` macro extension admitting `recurse(<bound>):<T>` operand markers, and the `CYCLE_SIZE = u64::MAX` saturation rule for shapes carrying Recurse constraints. The `ConstraintRef` wire-format type gains a Recurse variant tag carrying `(shape_iri, descent_bound)`; wire-format version constant bumps. Unblocks bounded recursive structural typing for JSON, XML, code-module ASTs, S-expressions, protocol-message families, filesystem-like hierarchies, and categorical constructions without per-application const-eval-cycle-break invention.
 |===
 
 *Rejected alternative 1*: `prism` may introduce new primitive types and operations. Rejected because it makes the substrate's vocabulary insufficient to characterize Prism implementations; UORassembly clauses would have to enumerate primitives across both crates, and alternative runtimes would each carry their own primitive extensions, defeating the substrate-as-shared-vocabulary property.
@@ -353,7 +357,7 @@ Every signature in `prism`{empty}'s and `uor-foundation`{empty}'s public API tha
 
 The substrate's role is to define the `HostBounds` trait surface and to carry through the parameterization in every signature that touches a capacity-bounded value. The substrate provides `DefaultHostBounds` as a convenience for applications whose capacities match the default selection; applications with different capacity needs provide their own impl, which the bilateral compile-time UORassembly contract (TC-04) verifies against `prism`{empty}'s declared bounds.
 
-ADR-037 completes this commitment for data-shape capacities. Fourteen free-standing `pub const usize` data-shape capacity caps across the foundation's pipeline and enforcement components (`TERM_VALUE_MAX_BYTES`, `AXIS_OUTPUT_BYTES_CEILING`, `FOLD_UNROLL_THRESHOLD`, `MAX_BETTI_DIMENSION`, `NERVE_CONSTRAINTS_CAP`, `NERVE_SITES_CAP`, `JACOBIAN_MAX_SITES`, `RECURSION_TRACE_MAX_DEPTH`, `MAX_OP_CHAIN_DEPTH`, `AFFINE_MAX_COEFFS`, `CONJUNCTION_MAX_TERMS`, `ROUTE_INPUT_BUFFER_BYTES`, `ROUTE_OUTPUT_BUFFER_BYTES`, `UNFOLD_MAX_ITERATIONS`) plus the eight ψ-stage resolver output byte-buffer ceilings — all 14 + 8 migrate to `HostBounds` associated constants per ADR-037. Foundation's `DefaultHostBounds` impl extends to carry the prior fixed values as defaults; applications selecting `DefaultHostBounds` see no observable change. Two type-system tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`, `MAX_RESOLVER_TUPLE_ARITY`) stay foundation-vetted with explicit Rust-language carve-out from this ADR's discipline: they are foundation's per-arity macro-emission limits, structurally bound to Rust's lack of variadic generics, not application-varying capacity bounds. `MAX_RESOLVER_TUPLE_ARITY` is structurally bounded below by `card(ResolverCategory)` (currently 8, growing with future ADR-013/TR-08 substrate amendments). The architectural surface restores compliance with this ADR's commitment for all data-shape capacities; the impl-table carve-out is explicit and bounded.
+ADR-037 completes this commitment for data-shape capacities. Fourteen free-standing `pub const usize` data-shape capacity caps across the foundation's pipeline and enforcement components (`TERM_VALUE_MAX_BYTES`, `AXIS_OUTPUT_BYTES_CEILING`, `FOLD_UNROLL_THRESHOLD`, `MAX_BETTI_DIMENSION`, `NERVE_CONSTRAINTS_CAP`, `NERVE_SITES_CAP`, `JACOBIAN_MAX_SITES`, `RECURSION_TRACE_MAX_DEPTH`, `MAX_OP_CHAIN_DEPTH`, `AFFINE_MAX_COEFFS`, `CONJUNCTION_MAX_TERMS`, `ROUTE_INPUT_BUFFER_BYTES`, `ROUTE_OUTPUT_BUFFER_BYTES`, `UNFOLD_MAX_ITERATIONS`) plus the eight ψ-stage resolver output byte-buffer ceilings — all 14 + 8 migrate to `HostBounds` associated constants per ADR-037. Foundation's `DefaultHostBounds` impl extends to carry the prior fixed values as defaults; applications selecting `DefaultHostBounds` see no observable change. Two type-system tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`, `MAX_RESOLVER_TUPLE_ARITY`) stay foundation-vetted with explicit Rust-language carve-out from this ADR's discipline: they are foundation's per-arity macro-emission limits, structurally bound to Rust's lack of variadic generics, not application-varying capacity bounds. `MAX_RESOLVER_TUPLE_ARITY` is structurally bounded below by `card(ResolverCategory)` (8 per ADR-035's eight resolver-bound ψ-stages, tracking any ADR-013/TR-08 substrate amendments that revise its cardinality). The architectural surface restores compliance with this ADR's commitment for all data-shape capacities; the impl-table carve-out is explicit and bounded.
 
 *Rejected alternative 1*: Foundation-global capacity constants declared once in `uor-foundation` and referenced by every signature. Rejected because this collapses the `HostBounds` substitution axis at those bounds: the application cannot vary the constant, the selected `HostBounds` does not control it, and applications with capacity needs outside the constant must either accept the foundation's choice or fork the substrate. ADR-007's guarantee that variation is substitutable does not hold under this alternative.
 
@@ -1773,7 +1777,7 @@ The where-clause requires all eight `Has<Category>Resolver<A>` bounds unconditio
 
 *Standard library resolver baselines*. The standard library (per ADR-031's "prism IS the standard library" framing) contributes application-neutral-within-domain resolver baselines paralleling axis baselines. Standard-library sub-crates publish resolver impls that compose with common ψ-stages over common typed-feature-hierarchy shapes; the closure discipline applies identically to standard-library and third-party resolvers (both go through the `resolver!` macro and are seal-checked at proc-macro expansion). Standard-library resolver baselines have no foundation-special status; they are sub-crates of prism with operational distinctions (maintenance, conformance test ownership, recommended-for-production status) but no architectural distinction.
 
-*ResolverTuple arity cap*. ResolverTuple arity is bounded by `MAX_RESOLVER_TUPLE_ARITY`, a foundation-vetted type-system impl-table cap per ADR-037's clause (2). The architectural lower bound is `card(ResolverCategory)` — the cardinality of the resolver-category enumeration (currently 8 per `ResolverCategory`{empty}'s variants: `Nerve`, `ChainComplex`, `HomologyGroup`, `CochainComplex`, `CohomologyGroup`, `Postnikov`, `HomotopyGroup`, `KInvariant`) — plus headroom for future ADR-013/TR-08 substrate amendments. As `ResolverCategory` grows through future amendments (each new resolver-bound substrate operation adds a category), the lower bound on `MAX_RESOLVER_TUPLE_ARITY` grows with it; foundation revision adjusts the emitted value accordingly. The cap is foundation-vetted (Rust-language carve-out: per-arity impl emission cannot be parametric on downstream applications' `HostBounds` impls); the architectural commitment is to the structural derivation, not to the specific number.
+*ResolverTuple arity cap*. ResolverTuple arity is bounded by `MAX_RESOLVER_TUPLE_ARITY`, a foundation-vetted type-system impl-table cap per ADR-037's clause (2). The architectural lower bound is `card(ResolverCategory)` — the cardinality of the resolver-category enumeration (8 per `ResolverCategory`{empty}'s variants: `Nerve`, `ChainComplex`, `HomologyGroup`, `CochainComplex`, `CohomologyGroup`, `Postnikov`, `HomotopyGroup`, `KInvariant`) — plus headroom for any ADR-013/TR-08 substrate amendments that revise `ResolverCategory`. The architecture binds the lower bound to `card(ResolverCategory)` structurally: if a substrate amendment revises the enumeration's cardinality (adding or removing a resolver-bound substrate operation), foundation revision adjusts the emitted value accordingly. The cap is foundation-vetted (Rust-language carve-out: per-arity impl emission cannot be parametric on downstream applications' `HostBounds` impls); the architectural commitment is to the structural derivation, not to the specific number.
 
 *Substrate-amendment-via-foundation rule*. ADR-013/TR-08 covers the ResolverTuple substrate amendment. Foundation declares the `ResolverTuple` trait, the `ResolverCategory` enum, the eight resolver traits per ADR-035, the eight marker traits, the `MAX_RESOLVER_TUPLE_ARITY` const, the `RESOLVER_ABSENT_DISCRIMINATOR` const, the eight Null* resolver impls, and the `NullResolverTuple` impl. Foundation extends `pipeline::run_route` with the five-type-parameter signature and the eight-`Has<Category>Resolver<A>`-bound where-clause. Foundation's wire format bumps the format-version constant for the substrate amendment. The SDK declares the `resolver!` macro with the eight-canonical-field-name table.
 
@@ -1902,9 +1906,9 @@ The discipline is testable architecturally: the conformance corpus enumerates, f
 **(2) Type-system impl-table caps stay foundation-vetted with structural justification.** `MAX_AXIS_TUPLE_ARITY` and `MAX_RESOLVER_TUPLE_ARITY` are foundation's macro-emission limits for `AxisTuple` / `ResolverTuple` blanket-impl generation. Rust's lack of variadic generics requires per-arity emission at foundation's build time; the emission set cannot be parametric on downstream applications' `HostBounds` impls. The architectural commitment per ADR-037:
 
 * *`MAX_AXIS_TUPLE_ARITY`*. Foundation-vetted, currently emitted at a foundation-chosen arity. Motivated by current standard-library Layer-3 sub-crate AxisTuple usages plus reasonable headroom. Foundation revision adjusts the value when standard-library or application needs evolve. Applications declaring AxisTuples of arity greater than the foundation-vetted ceiling are rejected at the type-system level (no `AxisTuple` impl exists for tuples beyond the emitted set).
-* *`MAX_RESOLVER_TUPLE_ARITY`*. Foundation-vetted. **Structurally bounded below by `card(ResolverCategory)`** — the count of resolver-bound substrate operations per ADR-035 (currently 8 per `ResolverCategory`{empty}'s variants: `Nerve`, `ChainComplex`, `HomologyGroup`, `CochainComplex`, `CohomologyGroup`, `Postnikov`, `HomotopyGroup`, `KInvariant`) plus headroom for future ADR-013/TR-08 substrate amendments that grow the enumeration. The cap is structurally derived, not arbitrary; the prior ADR-036 framing of "= 16, twice the AxisTuple cap" retires — the lower bound is `card(ResolverCategory)`, not a coincidence with `MAX_AXIS_TUPLE_ARITY`. Future amendments that grow `ResolverCategory` automatically grow the lower bound; foundation revision adjusts the emitted value accordingly.
+* *`MAX_RESOLVER_TUPLE_ARITY`*. Foundation-vetted. **Structurally bounded below by `card(ResolverCategory)`** — the count of resolver-bound substrate operations per ADR-035 (8 per `ResolverCategory`{empty}'s variants: `Nerve`, `ChainComplex`, `HomologyGroup`, `CochainComplex`, `CohomologyGroup`, `Postnikov`, `HomotopyGroup`, `KInvariant`) plus headroom for any ADR-013/TR-08 substrate amendments that revise the enumeration's cardinality. The cap is structurally derived, not arbitrary; the prior ADR-036 framing of "= 16, twice the AxisTuple cap" retires — the lower bound is `card(ResolverCategory)`, not a coincidence with `MAX_AXIS_TUPLE_ARITY`. ADR-013/TR-08 substrate amendments that revise `ResolverCategory` automatically adjust the lower bound; foundation revision adjusts the emitted value accordingly.
 
-*Rust-language carve-out from ADR-018*. Type-system impl-table emission limits are not capacity bounds in the ADR-018 sense — they are foundation's per-arity impl emission machinery limits, structurally bound to Rust's compilation model. ADR-018's commitment about no capacity bound outside `HostBounds` applies to *application-varying* capacity bounds (data-shape capacities); type-system impl-table emission limits are foundation's implementation scope, vetted by foundation revision with structural justification (`card(ResolverCategory)` lower bound; standard-library AxisTuple usage motivation). The carve-out is explicit and bounded — when variadic generics stabilize in Rust, this concern becomes amenable to the same `HostBounds`-parametric treatment and a future ADR may migrate accordingly.
+*Rust-language carve-out from ADR-018*. Type-system impl-table emission limits are not capacity bounds in the ADR-018 sense — they are foundation's per-arity impl emission machinery limits, structurally bound to Rust's compilation model. ADR-018's commitment about no capacity bound outside `HostBounds` applies to *application-varying* capacity bounds (data-shape capacities); type-system impl-table emission limits are foundation's implementation scope, vetted by foundation revision with structural justification (`card(ResolverCategory)` lower bound; standard-library AxisTuple usage motivation). The carve-out is explicit, bounded, and language-conditioned: it applies under Rust's current absence of variadic generics. If variadic generics stabilize in Rust, the impl-table caps become amenable to the same `HostBounds`-parametric treatment under this ADR's discipline; the migration follows the ADR-013/TR-08 substrate-amendment-via-foundation rule.
 
 The foundation-internal `RESOLVER_ABSENT_DISCRIMINATOR` byte constant (per ADR-036) is *not* a capacity bound — it is a discriminator value with no architectural variation across applications. It stays foundation-fixed (ADR-018's discipline does not apply).
 
@@ -2152,7 +2156,7 @@ Individual {
 
 `ConstraintRef::Bound.args_repr` canonical-string-form encoding rules for `AxisProjectionObservable` per ADR-038 are unchanged; the catalog's `bound_shape_iri` field on the `ConstraintRef::Bound` declaration carries `.../LexicographicLessEqBound` when the observable is byte-sequence-valued and `.../LessEqBound` when integer-valued.
 
-Future `BoundShape` extensions for additional totally-ordered value types (e.g., a hypothetical `MultiPrecisionFieldLessEqBound` for arbitrary-precision-field-valued observables) land as distinct catalog primitives, not as further semantic extensions of `LessEqBound` or `LexicographicLessEqBound`. The architectural commitment: each totally-ordered value type whose comparison semantics differ from integer `<=` gets its own catalog primitive.
+If a future totally-ordered value type with comparison semantics distinct from integer `<=` and lexicographic byte-sequence ordering is introduced through ADR-013/TR-08 substrate amendment, it lands as its own distinct `BoundShape` catalog primitive, not as a semantic extension of `LessEqBound` or `LexicographicLessEqBound`. The architectural commitment: each totally-ordered value type whose comparison semantics differ from those the catalog already realizes gets its own catalog primitive at the ADR-013/TR-08 amendment boundary.
 
 *Bound-shape-to-`ObservablePredicate`-impl correspondence*. Each `BoundShape` individual in the closed catalog has a corresponding foundation-published `ObservablePredicate` impl realizing the predicate semantics the bound shape names. `type:LessEqBound` is realized by foundation's existing integer-typed `ObservablePredicate` impls (per the variants ADR-049 commits whose predicate form is integer-valued comparison). `type:LexicographicLessEqBound` is realized by `LexicographicLessEqThreshold` — a new `ObservablePredicate` impl committed alongside this ADR in the foundation `observable` module:
 
@@ -3773,3 +3777,170 @@ Application authors with routes that previously appeared to require byte-search 
 *Rejected alternative 3*: Move the discipline to a typed-iso-surface annotation the author adds explicitly to the route signature. Rejected — implicit-by-syntactic-position is simpler than explicit-by-annotation; the proc-macro mechanism already distinguishes route-body emissions from verb-body and axis-body emissions through the macro invocation surface; adding an annotation requirement adds boilerplate without architectural benefit.
 
 *Rejected alternative 4*: Permit ψ-residuals in compound verb bodies but maintain the ban on `Term::AxisInvocation` everywhere (including verb bodies). Rejected — verbs that compose axis kernels (e.g., HMAC composing two hash invocations) need `Term::AxisInvocation` in their body. ADR-055's universal substrate-Term verb body discipline already accepts `Term::AxisInvocation` in axis impl bodies (where the catamorphism's `Term::AxisInvocation` fold-rule recursively folds them); extending the same admission to compound verb bodies is structurally identical and architecturally consistent.
+
+=== ADR-057 — Bounded recursive structural typing: `ConstraintRef::Recurse` substrate amendment and foundation shape-IRI registry
+
+*Status*: Accepted.
+
+*Context*: ADR-024 commits the framework's three-layer algebraic closure with implementation closure as Layer 3 — each application declares verbs (named compositions of prism operators over substrate primitives) and Layer-3 axes (substrate-extension vocabularies declared via `axis!` per ADR-030). ADR-026 commits the `partition_product!` and `partition_coproduct!` SDK macros as the structural-decomposition machinery for typed input shapes; ADR-033 extends them with the factor-field-directory mechanism (G20) for named-field forms. The combination is the framework's vocabulary for expressing typed structural decomposition at the application level.
+
+What is not yet expressible: *bounded recursive structural typing* at the constraint-geometry level. Application-domain values whose typed form admits self-reference up to a bounded depth — JSON values, XML documents, syntax trees of programming languages, S-expressions of homoiconic languages, ASN.1 or Protocol Buffer message families, filesystem-like hierarchies, categorical constructions like rose trees or bounded forests, any `partition_coproduct`-shaped vocabulary whose operand set includes the vocabulary itself — cannot be declared as `ConstrainedTypeShape` impls under the current macro surface. The const-evaluation barrier makes direct self-reference in `partition_coproduct!`{empty}'s operand list non-terminating: the macro's expansion calls ++<#operand as ConstrainedTypeShape>::SITE_COUNT++ in const context per the emitted SITE_COUNT derivation, and Rust's const evaluator cannot resolve a self-referential constant. Indirect self-reference (recursive trait impls with mutual references between shape types) hits the same barrier through transitivity.
+
+Static depth unrolling — instantiating ++ShapeAtDepth<N>++ for `N = 0..=MAX_DEPTH` and assembling the recursive shape as a const-generic-parameterized type family — is mechanically realizable but combinatorially explosive. A JSON value at MAX_JSON_DEPTH = 32 with MAX_ARRAY_ELEMENTS = 256 unrolls to a constraint set of size `~256^32 ≈ 10^77` — beyond any plausible ++<B as HostBounds>::NERVE_CONSTRAINTS_MAX++ or per-stage carrier ceiling. The combinatorial wall is real; static unrolling is not the realizable path.
+
+Three architectural readings of the gap, none satisfactory under the current substrate vocabulary: (1) reduce the constraint-geometry depth and fanout below the parser-level bounds, creating a model/parser bound mismatch where values admissible to the parser carry no constraint-geometry typing; (2) express only the top-level structural cases at the constraint-geometry level, treating recursive content as opaque bytes that resolvers decode internally — sacrificing the typed-distinction-at-constraint-geometry commitment for the recursive content; (3) duplicate the recursive-grammar handling per application, with each application inventing its own mechanism for the const-eval cycle break. Each fails the architectural goal of expressing the application's typed structural form at the framework's natural level of structural commitment.
+
+The framework already has the primitives that compose to express bounded recursive structure — they are not yet wired together at the constraint-geometry level. `Term::Recurse { measure_index, base_index, step_index }` per the substrate-Term arena (foundation's enforcement module) is the value-level bounded-recursion primitive: the catamorphism evaluates the descent measure to `n`, applies the base case when `n = 0`, and iterates the step `n` times with the recursive-call placeholder bound to the previous iteration's result. The discrete-clock model per ADR-032 explicitly saturates `CYCLE_SIZE` at `u64::MAX` for cardinalities beyond direct representation — the framework's designated handling of bounded-but-enormous populations. `ConstraintRef::Bound { observable_iri, bound_shape_iri, args_repr }` per ADR-040 already carries string-IRI references in the constraint vocabulary, demonstrating that shape-IRI references at the constraint level are within the framework's primitive surface. What is missing is a dedicated `ConstraintRef` variant for *bounded recursive shape reference* — the structural analog of `Term::Recurse`.
+
+*Decision*: ADR-057 commits a coupled substrate amendment introducing the framework's constraint-level bounded-recursion primitive plus the shape-IRI registry mechanism that catalogs the shapes admissible as recursion targets:
+
+*(1) Foundation declares `ConstraintRef::Recurse` and the `LeafConstraintRef::Recurse` parallel.* A new variant lands in foundation's `ConstraintRef` enum per the substrate-amendment-via-foundation rule (ADR-013/TR-08):
+
+[source,rust]
+----
+pub enum ConstraintRef {
+    // ... existing variants (Residue, Hamming, Depth, Carry, Site,
+    // Affine, SatClauses, Bound, Conjunction) ...
+
+    /// Bounded recursive shape reference per ADR-057. The constraint
+    /// references another `ConstrainedTypeShape` by its content-
+    /// addressed IRI, with an explicit descent budget bounding the
+    /// recursion at evaluation time. The constraint expands at the
+    /// framework's ψ_1 NerveResolver to the referenced shape's
+    /// `CONSTRAINTS` array unrolled up to `descent_bound` levels;
+    /// `descent_bound = 0` terminates the recursion (the referenced
+    /// shape contributes no further constraints at this depth).
+    Recurse {
+        shape_iri: &'static str,
+        descent_bound: u32,
+    },
+}
+----
+
+The same variant lands in `LeafConstraintRef`. `Recurse` is itself non-recursive at the variant level (the recursion is in the shape-IRI reference graph, which is bounded by `descent_bound` at every reference) so it composes with `Conjunction`{empty}'s leaf-conjuncts and with all other variant slots without re-introducing the deep-Conjunction problem ADR-040 already solved for `Bound`.
+
+*(2) Foundation maintains a closed shape-IRI registry.* The foundation crate hosts a `pub mod shape_iri_registry` module whose role mirrors the observable-IRI registry per ADR-038/049: a closed catalog of shape IRIs admissible as recursion targets, with foundation-vetted registration semantics. Standard-library Layer-3 sub-crates per ADR-031 and application crates register their `ConstrainedTypeShape` impls at compile time via a `register_shape!` SDK macro emitting the registration metadata into a foundation-known link-section, analogous to how the observable-IRI registry collects observables across crates. The registry is consulted by ψ_1's NerveResolver at evaluation time to resolve `ConstraintRef::Recurse.shape_iri` to the referenced shape's `CONSTRAINTS` array.
+
+The registry's closure rule: a shape is registry-admissible if and only if (a) it implements `ConstrainedTypeShape` per ADR-017's closure rule; (b) its `IRI` is content-derived per the closure rule (no application-chosen string); (c) the shape's `CONSTRAINTS` array's reachable graph (walking `ConstraintRef::Recurse` references transitively) terminates under any descent budget — i.e., the shape-IRI reference graph's strongly-connected components are all reachable from the registry root in finite steps. The third condition is a structural acyclicity requirement on the reachable graph's skeleton; cycles in the shape-IRI reference graph are admissible (a shape can reference itself, or mutually-recursive shape pairs can reference each other) as long as every reachable cycle is bounded by some `descent_bound` at every reference instance along the cycle.
+
+*(3) ψ_1 NerveResolver gains `ConstraintRef::Recurse` evaluation semantics.* Foundation's `validate_constrained_type` per the runtime admission path, and the analog at ψ_1 NerveResolver per ADR-036, evaluate `ConstraintRef::Recurse` by: resolving `shape_iri` against the shape-IRI registry; walking the referenced shape's `CONSTRAINTS` array at the position the Recurse constraint occupies; decrementing the descent budget on each Recurse reference encountered during the walk; terminating when the descent budget reaches zero (the referenced shape contributes no constraints at that depth — the recursion bottoms out with the typed feature hierarchy's irreducible leaves). The simplicial complex N(C) emerges from the dynamically-unrolled constraint set; the catamorphism's downstream ψ-stages consume N(C) without observing the unrolling per se — they see a constraint geometry that reflects the application's typed grammar at the application's bounded depth.
+
+The const-time admission path per `validate_constrained_type_const` defers `ConstraintRef::Recurse` to runtime admission, analogous to how ADR-049's `ConstraintRef::Bound { observable_iri = LandauerCost }` defers to runtime per the existing const-eval-context carve-out. The const path's only check on Recurse is that `shape_iri` is non-empty; the registry lookup happens at the runtime admission path.
+
+*(4) `CYCLE_SIZE` saturation handles recursive populations.* A shape whose `CONSTRAINTS` array includes a `ConstraintRef::Recurse` reference declares `CYCLE_SIZE` saturated at `u64::MAX`. The discrete-clock model's saturation semantics per ADR-032 already accommodate this; the amendment commits that recursive shapes always saturate. Application authors do not compute a precise `CYCLE_SIZE` for recursive shapes; the saturated value is structurally derived from the presence of a Recurse constraint in the CONSTRAINTS array.
+
+*(5) `partition_coproduct!` and `partition_product!` SDK macro extensions admit `recurse:T` operand markers.* The macros extend their operand grammar to admit a ++recurse:<TypeRef>++ form. An operand marked as recurse emits a `ConstraintRef::Recurse { shape_iri: <T's IRI>, descent_bound: <bound> }` reference at the operand's position in the emitted constraint set, instead of expanding T's CONSTRAINTS inline (as non-recurse-marked operands do). The descent bound is specified syntactically — ++recurse(<bound>):<T>++ — with the bound expression admitting any const-context-evaluable u32 (a literal, a const, an ++<AppBounds as HostBounds>++-associated const, etc.). The macro expansion emits the Recurse-bearing CONSTRAINTS array; the SITE_COUNT derivation for recurse-marked operands uses the referenced shape's registered SITE_COUNT (looked up at compile time via a foundation-supplied helper) rather than re-walking T's ConstraintRef list in const context — breaking the const-eval cycle that direct self-reference cannot resolve.
+
+The shape's IRI is consulted at compile time through the SDK's shape-IRI-registry interface; the macro emits a registration call alongside the CONSTRAINTS array, ensuring the referenced shape is registry-present before evaluation can reach the Recurse reference. The registration mechanism follows the link-section pattern foundation uses for observable-IRI registry entries per ADR-038/049: the SDK macro emits a `register_shape!` invocation in the macro's expansion; the foundation-supplied registration machinery collects all registered shapes at link time; ψ_1 NerveResolver consults the collected registry at runtime.
+
+*(6) Wire-format integration per ADR-013/TR-08.* The `ConstraintRef` wire-format type per ADR-008 gains a variant tag for `Recurse` and a serialized form carrying `(shape_iri, descent_bound)`. The wire-format version constant bumps per the substrate-amendment-via-foundation rule. Verifiers per ADR-019 validate `Recurse`-bearing constraint sets by confirming the referenced `shape_iri` is registry-known per the verifier's mirror of the foundation shape-IRI registry. Foundation's verifier-side registry is built at link time the same way the prism-side registry is; the two sides see the same registered shapes when both link against the same foundation version.
+
+*Use-case scope — bounded recursive structural typing is generally applicable.* ADR-057 is not a domain-specific amendment. The `ConstraintRef::Recurse` variant serves any application domain whose typed input form admits self-reference up to a bounded depth. The following examples are illustrative, not exhaustive:
+
+* *JSON values*: six structural cases (null, false, true, number, string) plus two recursive cases (array, object) with bounded depth. Array's constraint geometry references JsonValue recursively with `descent_bound = MAX_JSON_DEPTH`; Object's constraint geometry references JsonValue recursively at each value position.
+
+* *XML documents*: element/attribute/text/CDATA/processing-instruction cases with bounded element-tree depth. Element's constraint geometry references XmlValue recursively in its children sequence.
+
+* *Code module ASTs*: programming language syntax trees with expression-statement-declaration recursive cases bounded by parse-tree depth. The recursive cases reference the AST's root shape with the application-declared parse-depth bound.
+
+* *S-expressions / homoiconic-language ASTs*: cons-cell / atom / nil cases with bounded recursion depth. Cons-cell's constraint geometry references SExpr recursively in both car and cdr slots.
+
+* *ASN.1 / Protocol Buffer message families*: nested-message structural typing with bounded message-tree depth. Each nested-message case's constraint geometry references the message-family root shape recursively.
+
+* *Filesystem-like hierarchies*: directory/file cases with bounded hierarchy depth. Directory's constraint geometry references the hierarchy's root shape recursively in its entries sequence.
+
+* *Categorical constructions*: bounded rose trees, bounded forests, bounded lazy sequences, bounded zippers — any inductively-defined data type whose constructor set includes self-reference up to a bounded depth.
+
+The substrate amendment's framing is *bounded recursive structural typing as a substrate primitive*, not as a per-application convenience. Standard-library Layer-3 sub-crates per ADR-031 may publish reference recursive shape impls in domains where the application-neutral-within-domain criterion holds (e.g., a JSON typed-input sub-crate publishing the canonical JsonValue typed-input shape with the canonicalization companion verb; an XML typed-input sub-crate analogously for XML). Whether specific reference impls land in the standard library is operational policy of the sub-crate maintenance per ADR-031; the substrate primitive is universal.
+
+*Consequences*: The framework gains constraint-level bounded recursion as a typed primitive, completing the parallel to `Term::Recurse` at the Term level. Applications carrying bounded recursive structural typing express it through the standard SDK macro surface (`partition_coproduct!` / `partition_product!` with `recurse:T` operands) without per-application invention of cycle-break mechanisms. The framework's typed-iso surface commitment per ADR-001 + ADR-019 extends to bounded recursive structural typing: the `prism_model`{empty}'s constraint geometry reflects the application's typed grammar at the application's natural bound, not a sub-language compromise nor a top-level-only compromise.
+
+The const-eval barrier that prevented direct self-reference in `partition_coproduct!`{empty}'s operands is broken by deferral: recursive references are resolved at evaluation time through the shape-IRI registry rather than at const-eval time through type-system inlining. The framework's evaluator handles the bounded recursion natively; applications do not embed depth-unrolling logic.
+
+The shape-IRI registry mechanism is the framework's second registry surface — the first being the observable-IRI registry per ADR-038/049. The two registries follow the same architectural pattern (foundation-vetted closed catalogs collected at link time, consulted at runtime by the framework's evaluators) and admit the same architectural extension mechanism (registration via SDK macros; closure under content-addressing per ADR-017). The framework's registry pattern is the third-time crystallized mechanism — first the observable-IRI registry per ADR-038/049, second the substitution-axis catalog per ADR-007/030, third the shape-IRI registry per this ADR. ADR-013/TR-08 substrate amendments that introduce new content-addressed reference vocabularies follow the same pattern; the closure discipline (content-addressing, link-time registration, runtime resolution) applies uniformly.
+
+Applications carrying JSON-value (or analogously XML, AST, S-expression, protocol-message-family, filesystem-hierarchy, categorical-construction) typed-input realize the strong-reading commitment under this amendment. A JsonValue shape's `CONSTRAINTS` array becomes a `partition_coproduct!` expansion over seven structural cases with the Array and Object cases using `recurse(MAX_JSON_DEPTH):JsonValue` operands. The simplicial complex N(C) at ψ_1 reflects the JSON grammar's recursive structure; the typed-distinction-at-constraint-geometry property is realized for both the immediate structural cases and the recursive content.
+
+*Substrate-amendment-via-foundation rule per ADR-013/TR-08*: Foundation declares the `ConstraintRef::Recurse` variant, the `LeafConstraintRef::Recurse` parallel, the shape-IRI registry module, the `register_shape!` SDK macro, the ψ_1 NerveResolver evaluation extension, the `validate_constrained_type` runtime path's Recurse handling, the const-time validation's deferral to runtime, the `partition_coproduct!` / `partition_product!` SDK macro extensions admitting `recurse:T` operands, and the wire-format type's new variant tag with the wire-format version constant bump. Standard-library Layer-3 sub-crates per ADR-031 may publish reference recursive shape impls; the canonical-reference role for specific recursive-grammar domains lives in the appropriate sub-crate or remains application-side per the inclusion criteria.
+
+*Reference implementation surface for foundation*.
+
+[source,rust]
+----
+// uor_foundation::pipeline — ConstraintRef extension
+
+pub enum ConstraintRef {
+    // ... existing variants ...
+    Recurse {
+        shape_iri: &'static str,
+        descent_bound: u32,
+    },
+}
+
+pub enum LeafConstraintRef {
+    // ... existing variants ...
+    Recurse {
+        shape_iri: &'static str,
+        descent_bound: u32,
+    },
+}
+
+impl ConstraintRef {
+    pub const fn as_leaf(self) -> LeafConstraintRef {
+        match self {
+            // ... existing arms ...
+            ConstraintRef::Recurse { shape_iri, descent_bound } => {
+                LeafConstraintRef::Recurse { shape_iri, descent_bound }
+            }
+        }
+    }
+}
+
+// uor_foundation::shape_iri_registry — the new registry module
+
+pub struct RegisteredShape {
+    pub iri: &'static str,
+    pub site_count: usize,
+    pub constraints: &'static [ConstraintRef],
+    pub cycle_size: u64,
+}
+
+/// Look up a registered shape by IRI. Returns `None` if the IRI is
+/// not present in the registry. Called by ψ_1 NerveResolver during
+/// `ConstraintRef::Recurse` evaluation.
+pub fn lookup_shape(iri: &str) -> Option<RegisteredShape>;
+
+/// Register a shape with the foundation's registry. Called at link
+/// time by SDK-emitted registration calls; not called from
+/// application code directly.
+#[doc(hidden)]
+pub fn __register_shape(shape: RegisteredShape);
+
+// uor_foundation_sdk — the new SDK macro
+
+/// `register_shape!` SDK macro per ADR-057. Emits a link-section
+/// registration call that adds the shape to the foundation's
+/// shape-IRI registry at link time.
+#[macro_export]
+macro_rules! register_shape {
+    ($shape:ty) => { /* expansion */ };
+}
+----
+
+The `partition_coproduct!` and `partition_product!` macros gain a `recurse:T` operand-grammar extension that emits Recurse-bearing CONSTRAINTS arrays per the macro-extension rules above; the expansion's SITE_COUNT derivation uses the registry's recorded site count for recurse-marked operands rather than re-walking T's CONSTRAINTS at const-eval time. The const-eval cycle is broken by the registry indirection.
+
+*Rejected alternative 1*: Static depth unrolling — each recursion depth gets its own ++ShapeAtDepth<N>++ type instantiated for `N = 0..=MAX_DEPTH`. Rejected — combinatorially explosive. A JSON value at MAX_JSON_DEPTH = 32 with MAX_ARRAY_ELEMENTS = 256 unrolls to a constraint set of size ~256^32 ≈ 10^77 — beyond any plausible ++<B as HostBounds>::NERVE_CONSTRAINTS_MAX++. The unrolling does not fit in the framework's capacity profile at any practical bound.
+
+*Rejected alternative 2*: Reduce the constraint-geometry depth and fanout below the parser-level bounds so the static unrolling becomes tractable. Rejected — creates a model/parser bound mismatch where values admissible to the parser carry no constraint-geometry typing. The framework's typed-iso surface commitment requires the constraint-geometry typing reach the same bound the parser reaches; sub-language compromise contradicts the typed-iso commitment.
+
+*Rejected alternative 3*: Express only top-level structural cases at the constraint-geometry level; treat recursive content as opaque bytes the resolvers decode internally. Rejected — sacrifices the typed-distinction-at-constraint-geometry property for the recursive content. The framework's structural-typing claim distinguishes constraint-geometry-typed inputs from byte-buffer-typed inputs; a top-level-only realization carries the distinction at one level but not at the recursive level, partially abandoning the architectural commitment.
+
+*Rejected alternative 4*: Per-application recursion handling — each application invents its own mechanism for breaking the const-eval cycle, using application-specific helper traits, application-internal shape registries, or application-coded depth-unrolling logic. Rejected — duplicates effort across applications; fragments the ecosystem along each application's recursion-handling choice; admits no canonical-reference role for any specific approach; conflicts with the substrate-amendment-via-foundation rule per ADR-013/TR-08 (capabilities needed across applications belong in the substrate, not in per-application reinvention).
+
+*Rejected alternative 5*: Use the existing `ConstraintRef::Bound { bound_shape_iri }` field as the recursive reference mechanism, overloading the typed-commitment surface per ADR-040 for shape-recursion duty. Rejected — the `Bound` variant's semantics per ADR-040 are typed-commitment evaluation (the constraint references an `observable:Observable` + a typed bound shape + canonical-form args), not bounded recursive shape composition. The two roles are architecturally distinct: `Bound` evaluates a typed predicate on a digest per ADR-048; `Recurse` references a shape's CONSTRAINTS array for grammar expansion. Overloading one variant for both roles conflates structurally-different evaluation paths and obscures the constraint vocabulary's typed-role decomposition.
+
+*Rejected alternative 6*: Introduce a parallel `RecursiveShape` trait surface that is structurally distinct from `ConstrainedTypeShape`, with its own constraint-vocabulary and its own evaluator path. Rejected — fragments the typed-input surface into two trait surfaces applications must understand and choose between; doubles the framework's typed-input vocabulary; breaks ADR-017's closure rule by introducing a parallel content-addressing path. The amendment as committed extends the existing `ConstrainedTypeShape` surface uniformly; recursive shapes and non-recursive shapes share the same trait, the same content-addressing rule, the same registry, and the same evaluator path.
+
+*Rejected alternative 7*: Defer this amendment indefinitely; require applications carrying bounded recursive structural typing to remain on the top-level-only realization or the reduced-bounds realization until some future framework version commits to recursive shape composition. Rejected — applications carrying bounded recursive structural typing require constraint-geometry-level typed distinction for the recursive content; the deferral path leaves them in a partial-strong-reading state indefinitely. The amendment's scope (a single new ConstraintRef variant + a registry module + macro extensions) is bounded and architecturally well-placed; deferring it delays applications across multiple domains (JSON, XML, code-module ASTs, S-expressions, protocol-message families, filesystem-like hierarchies, categorical constructions) without architectural reward.
+
+The architecture's typed-iso commitment, the substrate's recursion primitive at the Term level, the discrete-clock model's saturation semantics, and the constraint vocabulary's existing IRI-reference infrastructure compose into the framework's natural answer to bounded recursive structural typing. ADR-057 lands that composition as the substrate primitive the framework was designed to express.
