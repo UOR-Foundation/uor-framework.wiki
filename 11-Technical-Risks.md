@@ -849,3 +849,58 @@ shape-IRI reference graph’s cycle structure. Mutually-recursive shape
 graphs are admissible per ADR-057’s registry closure rule (c) as long as
 every reachable cycle is bounded by some descent_bound at every
 reference instance along the cycle.
+
+## TR-22 — Atlas / exceptional-structures codomain typing is conceptually committed but code-realization-deferred
+
+**Description**: ADR-059 commits the Atlas image inside E₈ — with the
+Hopf convergence tower per `kernel::convergence` as coarse
+stratification and the exceptional algebraic structures (G₂ / F₄ / E₆ /
+E₇ / E₈) as finer-grained typing — as the codomain of κ-derivation in
+operator-geometry coordinates. This is a **conceptual-reading**
+commitment (ADR-059 §6). The convergence tower itself is realized in the
+substrate (`kernel::convergence` is `@generated` ontology-derived
+foundation vocabulary), but ADR-059 §6 + rejected-alternative-7
+explicitly defer the Atlas-of-Resonance-Classes and
+exceptional-structures **code** realization to application level: "an
+exact-rational-arithmetic library admitted as a Layer-3 sub-crate per
+ADR-031’s demand-driven inclusion clause, or … a sibling library
+consumed by application code." The wiki normatively specifies the
+codomain structure; the code realization of the Atlas → E₈ embedding and
+the categorical-operation derivations of G₂ / F₄ / E₆ / E₇ is not part
+of `uor-foundation` and may not ship in any standard-library Layer-3
+sub-crate at a given time.
+
+**Architectural impact**: An application that wants a
+`C: TypedCommitment` admission predicate referencing the finer-grained
+codomain typing per ADR-059 §5 — Atlas-image proximity,
+exceptional-group Weyl-orbit membership, or a convergence-tower
+level-and-residual signature beyond the coarse R / C / H / O
+stratification — depends on a code realization of the Atlas /
+exceptional structures that may not be present. The coarse
+convergence-tower stratification (R / C / H / O level +
+`ConvergenceResidual` signature) is substrate-native via
+`kernel::convergence` and always available; the finer Atlas /
+exceptional-group typing is code-realization-contingent. The framework’s
+verifiability and content-addressing commitments per ADR-001 + ADR-017 +
+ADR-019 do **not** depend on the Atlas realization — the κ-label
+(byte-coordinate) and the canonical k-invariants branch (T1/T2/T3
+closure-lossless taxonomy per ADR-058) are framework-native and require
+no exceptional-structures library. The risk is scoped to applications
+electing the operator-geometry-codomain-typed admission vocabulary per
+ADR-059 §5, not to the framework’s core commitments.
+
+**Mitigation posture**: ADR-059 is a conceptual reading; its
+byte-coordinate dual (the κ-label per ADR-058 + ADR-047) is always
+realized, so applications needing only T1/T2/T3 equivalence or coarse
+convergence-tower stratification incur no dependency on the Atlas
+realization. Applications needing the finer codomain-typed admission
+vocabulary await the exact-rational-arithmetic library’s contribution
+under ADR-031’s demand-driven inclusion clause (or supply their own
+sibling realization); per ADR-031 the architecture treats such a library
+identically whether it is a standard-library sub-crate or a third-party
+crate, so the codomain-typed admission predicates are expressible as
+soon as any conforming realization is on the dependency graph. The
+wiki’s normative codomain-structure specification is stable regardless
+of where or when the code realization lands; ADR-059 §6 fixes the
+conceptual commitment independently of the realization’s location, so no
+wiki amendment is required when the realization ships.

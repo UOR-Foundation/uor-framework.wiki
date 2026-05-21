@@ -149,6 +149,8 @@ Each priority quality is specified as a measurable scenario. A conforming Prism 
 
 *Response measure*: For every `(grounded, trace)` pair produced by `pipeline::run` with `Hasher` `H`, applying `certify_from_trace(trace, H_instance).certificate()` produces the same byte sequence as `grounded.certificate()`. This holds for all valid inputs the architecture admits; there is no input class for which equality fails.
 
+This trace-replay equivalence is the *T2* tier of ADR-058's closure-lossless taxonomy — κ-label-identity — read at the certificate boundary: two outputs are T2-equivalent iff they share a κ-label under the framework's σ-projection, and TC-05 replay equivalence is exactly that κ-label-identity surfaced as certificate bit-identity. Per ADR-058, substrate-independence here is *binary*: a conforming substrate emits the byte-identical certificate; a non-conforming substrate fails closed at `certify_from_trace` rather than degrading. There is no statistical-regression form of cross-substrate agreement — the discrimination is structural.
+
 ==== QS-06 Zero-cost typed-bandwidth admission composition
 
 *Quality*: P6 — Zero-cost typed-bandwidth admission (ADR-048 + ADR-047 U6).
