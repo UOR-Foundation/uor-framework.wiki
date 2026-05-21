@@ -800,6 +800,58 @@ trees and bounded forests — at the framework’s natural level of
 structural commitment, without per-application invention of cycle-break
 mechanisms.
 
+Per ADR-058’s **compression-operator reading**, κ-derivation — the
+eight-resolver ψ-pipeline composed with the ψ_9 σ-projection — **is**
+the framework’s compression-to-canonical-form operator. The κ-label is
+the minimum-information byte sequence distinguishing the input within
+its constraint geometry’s typed-distinction surface (the
+pre-σ-projection ψ-stages monotonically reduce the unresolved-site count
+per ADR-043; the σ-projection emits the residual structural identity),
+and it is unique under the fixed pipeline order per ADR-035 (two inputs
+emit byte-identical κ-labels iff they are computationally equivalent
+under closure under the identity catalogue per ADR-019 + ADR-024, with
+the converse under ADR-047’s U1–U6). This is an identity claim over
+existing constructs, not a new feature: minimum-information emission
+plus uniqueness-under-fixed-order are the defining properties of
+compression-to-canonical-form. The reading commits a three-tier
+closure-lossless taxonomy — **T1** byte-identical, **T2**
+κ-label-identical (the framework’s natural equivalence under
+κ-derivation, equivalent to TC-05 trace-replay equivalence), **T3**
+outcome-coarse-equivalent (admitting through the same
+`C: TypedCommitment` per ADR-048) — forming a strict chain T1 ⇒ T2 ⇒ T3
+that supplies a typed equivalence vocabulary for application-level
+interoperability protocols. Cross-substrate compression universality is
+a closure property per TC-05, not a statistical regularity: a conforming
+substrate emits the byte-identical certificate, a non-conforming
+substrate fails closed at `certify_from_trace`.
+
+Per ADR-059’s **operator-geometry codomain commitment**, the codomain of
+κ-derivation in operator-geometry coordinates is the Atlas image inside
+E₈, with the Hopf convergence tower per `kernel::convergence` (R / C / H
+/ O at algebra dimensions {1, 2, 4, 8}; see section 12, *Hopf
+convergence tower*) as the coarse stratification: a canonical form’s
+tower level is the algebra dimension at which its operator-geometry
+coordinates carry a normed-division-algebra structure, and descent O → H
+→ C → R under compression pressure surrenders the characteristic
+identities (self-reference → choice → feedback → existence) in reverse
+order of acquisition. The exceptional algebraic structures (G₂ via
+product, F₄ via quotient, E₆ via filtration, E₇ via augmentation, E₈ via
+direct embedding) — derived from the Atlas of Resonance Classes as the
+initial object in **ResGraph** — provide finer-grained codomain typing.
+Together ADR-058 + ADR-059 yield a categorical theorem: any two
+conforming substrates compressing the same input land at the same
+Atlas-image position modulo Weyl-orbit equivalence (the operator is
+universal per ADR-058; its codomain is universal per ADR-059).
+Application-level typed-commitment surfaces per ADR-048 gain a
+codomain-typed admission vocabulary — Atlas-image proximity,
+exceptional-group orbit membership, convergence-tower level-and-residual
+signature — realized through `SingletonCommitment<P>` /
+`AndCommitment<A, B>` compositions. Both ADRs are conceptual-reading
+commitments over existing constructs (the ψ-pipeline and σ-projection
+for ADR-058; the foundation’s `kernel::convergence` substrate vocabulary
+for ADR-059); neither introduces new substrate trait declarations or
+wire-format change.
+
 ## Cross-Crate Construction Surface
 
 `uor-foundation` exposes a set of `pub` mint primitives — `mint_datum`,

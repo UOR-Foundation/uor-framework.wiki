@@ -647,6 +647,8 @@ preserve the wire format.
 | ADR-055 | Yes — amends wire-format | Universalizes the substrate-Term verb body discipline across every `AxisExtension` impl (standard-library AND application-author custom) via the foundation-declared `SubstrateTermBody` supertrait bound on `AxisExtension`. The catamorphism’s `Term::AxisInvocation` fold-rule per ADR-029 extends to recursively fold the axis impl’s `body_arena()` static Term slice rather than calling an opaque kernel function; the `axis!` SDK macro per ADR-030 + ADR-052 extends with a normative `body` clause; ADR-010’s arbitrary-Rust Hasher carve-out is amended accordingly. The on-wire shape of `Term::AxisInvocation` is preserved; the version constant bumps for the new trait declaration.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ADR-056 | No                       | Refines ADR-035’s ψ-residuals discipline scope to the **route body’s syntactic surface** (the `prism_model!`-declared `route` function’s closure body), explicitly excluding compound verb bodies declared via `verb!` per ADR-024, axis impl bodies per ADR-055, and resolver bodies per ADR-046 from the discipline’s vocabulary restriction. Unblocks substrate-Term decomposition of canonical compound operations (SHA padding, HMAC, Merkle, tensor saturation) that require `Concat` / `Le` / `Lt` / `Ge` / `Gt` / `Term::AxisInvocation` internally. Substrate vocabulary unchanged; wire format unchanged; proc-macro discipline-walk scope is the only architectural change. ADR-035 RA7 scope is correspondingly refined.                                                                                                                                                                                                                                                                                                                                                                                      |
 | ADR-057 | Yes — amends wire-format | Adds the foundation-declared `ConstraintRef::Recurse { shape_iri, descent_bound }` variant (and the `LeafConstraintRef::Recurse` parallel) for bounded recursive structural typing at the constraint-geometry level, the foundation `shape_iri_registry` module + `register_shape!` SDK macro for link-time shape-IRI registration, the ψ_1 NerveResolver evaluation extension that unrolls Recurse references against the registry up to the descent budget, the const-time path’s deferral of Recurse to runtime, the `partition_coproduct!` / `partition_product!` macro extension admitting `recurse(<bound>):<T>` operand markers, and the `CYCLE_SIZE = u64::MAX` saturation rule for shapes carrying Recurse constraints. The `ConstraintRef` wire-format type gains a Recurse variant tag carrying `(shape_iri, descent_bound)`; wire-format version constant bumps. Unblocks bounded recursive structural typing for JSON, XML, code-module ASTs, S-expressions, protocol-message families, filesystem-like hierarchies, and categorical constructions without per-application const-eval-cycle-break invention. |
+| ADR-058 | No                       | Commits κ-derivation as the framework’s compression operator under the structural reading: the eight-resolver ψ-pipeline composed with the ψ_9 σ-projection emits the unique minimum-information byte sequence distinguishing the input within its constraint geometry’s typed-distinction surface. Identity claim over existing constructs (ADR-019 + ADR-035 + ADR-043 + ADR-047). Introduces the three-tier closure-lossless taxonomy (T1 byte-identical, T2 κ-label-identical, T3 outcome-coarse-equivalent) as a typed equivalence vocabulary for application-level interoperability protocols. Cross-substrate compression universality is committed as a closure property; substrate-independence under compression is binary under TC-05. Conceptual-reading commitment; no new substrate trait declarations, no wire-format change.                                                                                                                                                                                                                                                                              |
+| ADR-059 | No                       | Commits the Atlas image inside E₈ as the codomain of κ-derivation in operator-geometry coordinates, with the Hopf convergence tower (R / C / H / O at algebra dimensions {1, 2, 4, 8}) per `kernel::convergence` as the coarse stratification and the exceptional algebraic structures (G₂ via product, F₄ via quotient, E₆ via filtration, E₇ via augmentation, E₈ via direct embedding) as finer-grained codomain typing. Universal factorization through the Atlas as initial object in **ResGraph**; cross-substrate codomain universality is provable as a categorical theorem under the joint commitments of ADR-058 + ADR-059. Application-level typed-commitment surfaces per ADR-048 gain a codomain-typed vocabulary (Atlas-image proximity, exceptional-group orbit membership, convergence-tower level-and-residual signature) for canonical-form admission predicates. Conceptual-reading over the existing `kernel::convergence` substrate vocabulary; no new substrate trait declarations, no wire-format change.                                                                                          |
 
 **Rejected alternative 1**: `prism` may introduce new primitive types
 and operations. Rejected because it makes the substrate’s vocabulary
@@ -11152,3 +11154,646 @@ semantics, and the constraint vocabulary’s existing IRI-reference
 infrastructure compose into the framework’s natural answer to bounded
 recursive structural typing. ADR-057 lands that composition as the
 substrate primitive the framework was designed to express.
+
+## ADR-058 — κ-derivation as the framework’s compression operator: structural identity between canonical-form emission and minimum-information representation
+
+**Status**: Accepted.
+
+**Context**: ADR-019 + ADR-035 fix the framework’s principal data path
+as the eight-resolver ψ-pipeline composed with the ψ_9 σ-projection: ψ_1
+NerveResolver, ψ_2 PostnikovTowerResolver, ψ_3 HomotopyGroupResolver,
+ψ_4 KInvariantResolver on the **canonical k-invariants branch** (with
+ψ_5 ChainComplexResolver, ψ_6 HomologyGroupResolver, ψ_7
+CochainComplexResolver, ψ_8 CohomologyGroupResolver populated for
+ResolverTuple completeness per ADR-036 but not invoked on the canonical
+path per ADR-035), terminating at the ψ_9 σ-projection — the canonical
+hash-axis invocation that emits the κ-label per ADR-047’s hardening
+principle. ADR-043 fixes the resolver-internal iterative-resolution
+discipline: each ψ-stage’s FreeRank decreases monotonically toward
+FreeRank = 0; convergence is the closure of the ψ-pipeline’s
+typed-distinction surface over the input’s constraint geometry.
+
+The framework specifies what the pipeline **does** — categorical
+pullback on the substrate-Term arena per ADR-019; closure under
+`uor-foundation` per ADR-013; the three-layer algebraic closure per
+ADR-024; the fold-fusion universality per ADR-054 + ADR-055 — but does
+not yet ADR-commit, at the conceptual-model level, what the pipeline
+**is** in algorithmic-information-theoretic terms.
+
+Two properties of the κ-label hold by construction across the
+framework’s existing commitments. First, **minimum-information
+emission**. The σ-projection at ψ_9 carries only those bits that
+distinguish the input within its constraint geometry’s typed-distinction
+surface per ADR-001 + ADR-017. The pre-σ-projection ψ-stages
+monotonically reduce the unresolved-site count per ADR-043; the
+σ-projection emits the residual structural identity. The κ-label is the
+minimum byte sequence under the framework’s σ-projection axis selection
+that identifies the input as a member of its constraint-geometry orbit.
+
+Second, **uniqueness under fixed pipeline order**. The fixed total order
+of pipeline stages per ADR-035 sidesteps the confluence / critical-pair
+problem of generic term-rewriting systems. Two inputs admitting through
+the same ψ-pipeline emit byte-identical κ-labels if and only if they are
+computationally equivalent under closure under the identity catalogue
+per ADR-019 + ADR-024 — and the converse holds under the σ-projection’s
+hardening axioms per ADR-047 (U1–U6).
+
+These two properties — minimum-information emission and uniqueness under
+fixed-pipeline order — are the defining properties of
+compression-to-canonical-form. The κ-label is the canonical-form
+representation under the framework’s constraint-geometry topology; the
+κ-derivation is the compression operator that emits it.
+
+What is not yet ADR-committed: the framework’s identity claim that
+κ-derivation **is** compression-to-canonical-form. Without this
+commitment, substrate-natural-coordinate observations of compression
+behavior — progressive operator-count reduction under capacity
+constraint, convergence to stable attractors under iterated compression,
+plateau-then-drop transitions at threshold capacities,
+structure-lossless round-trip behavior under compose-decompose-recompose
+cycles — carry no a priori structural-equivalence to the framework’s
+κ-derivation. With this commitment, they are admissible as κ-derivation
+observations under closure under the identity catalogue.
+
+**Decision**: ADR-058 commits κ-derivation as the framework’s
+compression operator under the structural reading:
+
+**(1) κ-derivation is compression-to-canonical-form.** The
+eight-resolver ψ-pipeline composed with the ψ_9 σ-projection emits the
+unique minimum-information byte sequence distinguishing the input within
+its constraint geometry’s typed-distinction surface. This is an identity
+claim, not a feature claim: the κ-derivation does not have
+compression-to-canonical-form as a property it provides; the
+κ-derivation **is** compression-to-canonical-form as the framework
+realizes it. The framework’s existing commitments fix the operator; the
+operator’s natural-coordinate behavior in any specific substrate is the
+operator’s behavior expressed in that substrate’s coordinates.
+
+**(2) Cross-substrate compression universality.** Any conforming
+substrate — defined by the
+`(HostTypes, HostBounds, AxisTuple, ResolverTuple, TypedCommitment)`
+selection per ADR-007 + ADR-030 + ADR-036 + ADR-048 — that processes the
+same input under the same PrismModel emits the same κ-label. The
+framework’s substrate-independence commitment per TC-05 carries the
+compression operator’s universality as a closure property:
+cross-substrate convergence under compression is **structural**, not
+statistical. Substrates exhibiting operator-count reduction toward
+stable attractors under capacity constraint, converging at threshold
+capacities to operator-count ranges that agree across substrates, are
+exhibiting κ-derivation in substrate-natural coordinates — the
+framework’s compression operator is realized in each substrate’s terms.
+
+**(3) Three-tier closure-lossless taxonomy.** The framework’s closure
+structure per ADR-019 + ADR-024 admits three architecturally-distinct
+levels of equivalence between two outputs under the same PrismModel:
+
+- **T1 — Byte-identical**. The two outputs are bit-equal as byte
+  sequences. Achieved when the inputs admit through identical ψ-stage
+  traces and the σ-projection axis selection per ADR-047 is identical.
+
+- **T2 — Closure-lossless** (κ-label-identical). The two outputs share
+  the same κ-label under the framework’s σ-projection. Equivalent to
+  TC-05 trace-replay equivalence: any conforming runtime emits the same
+  `Certified<GroundingCertificate>` from either output’s trace. T2 is
+  the framework’s natural equivalence relation under κ-derivation; T1
+  implies T2 by construction, but T2 does not imply T1 (two
+  byte-distinct outputs may share a κ-label under closure under the
+  identity catalogue).
+
+- **T3 — Outcome-coarse-equivalent**. The two outputs admit through the
+  same typed-commitment per ADR-048 even if their κ-labels differ. A
+  coarser equivalence supplied by the application’s 5th `PrismModel`
+  parameter `C: TypedCommitment` selection. T2 implies T3 under the
+  application’s `C` selection, but T3 does not imply T2 — the
+  typed-commitment’s admission predicate may admit κ-label-distinct
+  outputs as a designed cost-model affordance.
+
+The three tiers form a strict chain T1 ⇒ T2 ⇒ T3 under the application’s
+PrismModel; the reverse implications hold only under additional
+structural conditions.
+
+**(4) Substrate-independence is binary under TC-05.** The framework’s
+substrate-independence commitment per TC-05 admits no
+statistical-regression form. A conforming substrate emits the
+byte-identical certificate; a non-conforming substrate fails closed at
+`certify_from_trace`. Substrate-independence claims about compression
+dynamics in any specific substrate are evaluated against the binary
+TC-05 surface: any substrate whose compression dynamics admit under the
+κ-derivation **is** conforming; any substrate whose compression dynamics
+do not admit **is** non-conforming. The discrimination is structural,
+not regressional.
+
+**(5) Identity scope and codomain scope.** ADR-058 commits the
+**identity** of the compression operator. ADR-059 commits the
+**structure** of its codomain in operator-geometry coordinates. The two
+ADRs compose: under ADR-058, κ-derivation is
+compression-to-canonical-form; under ADR-059, the canonical-form
+codomain has the exceptional algebraic structure that
+`uor-foundation::kernel::convergence` already encodes. The two ADRs are
+cited jointly when both the operator’s identity and its codomain’s
+structure are needed — e.g., the closure-lossless taxonomy at level T2
+reads κ-label identity per ADR-058 and the Atlas-image codomain per
+ADR-059.
+
+**(6) Conceptual-reading scope.** ADR-058 is a conceptual-reading
+commitment over existing constructs (the ψ-pipeline per ADR-019 +
+ADR-035, the σ-projection at ψ_9 per ADR-047, the iterative-resolution
+discipline per ADR-043, the closure structure per ADR-019 + ADR-024). No
+new substrate trait declarations, no new wire-format variants, no new
+SDK-macro discipline. The substrate-amendment-via-foundation rule per
+ADR-013/TR-08 is not engaged. The conceptual reading is normative for
+the wiki’s specification surface.
+
+**Consequences**: The framework’s conceptual model gains an
+architectural commitment connecting κ-derivation to the
+algorithmic-information-theoretic structure of compression.
+Substrate-natural-coordinate observations of compression behavior in any
+conforming substrate are admissible as κ-derivation observations under
+closure under the identity catalogue. The closure-lossless taxonomy
+supplies a typed equivalence vocabulary for application-level
+interoperability protocols where κ-label-identity is the
+structural-equivalence target; applications declaring T2
+interoperability requirements bind to a shared σ-projection axis
+selection per ADR-047 and consume the κ-label as the
+structural-fingerprint surface.
+
+Cross-substrate compression universality grounds the framework’s
+content-addressing commitment per ADR-017 + ADR-047 at the
+algorithmic-information-theoretic level: two substrates emitting the
+same κ-label for the same input are exhibiting the same compression
+behavior up to substrate identity. Cross-substrate convergence under
+compression is a closure property of the framework, not an empirical
+regularity to be discovered per substrate. The framework’s
+substrate-independence commitment per TC-05 carries this universality as
+a binary discrimination at the certificate boundary.
+
+ADR-058’s identity claim composes with ADR-059’s codomain claim to yield
+a categorical theorem under the joint commitments: any two conforming
+substrates compressing the same input land at the same codomain position
+modulo the codomain’s equivalence relation. The operator is universal
+(ADR-058); its codomain is universal (ADR-059); their composition is
+structurally determined.
+
+Use-case scope — the compression-operator reading is generally
+applicable. ADR-058 is not a domain-specific commitment. Any PrismModel
+admitting through the κ-derivation has its canonical-form emission
+readable as compression-to-canonical-form. The following examples are
+illustrative, not exhaustive:
+
+- **Format-preserving canonical forms** — JSON values under JCS
+  canonicalization, XML documents under W3C XML-C14N 1.1, ASN.1 values
+  under X.690 DER, S-expressions under Rivest 1997 canonical form, ring
+  elements under canonical-bytes layout: each admits through the
+  framework’s address-inference verb body; each yields a κ-label that is
+  the canonical-form representation under the format’s canonicalization
+  rule. The κ-label is the structural fingerprint of the canonical form
+  across formats.
+
+- **Proof normalization** — formal-system terms admitting through a
+  PrismModel whose verb body realizes the system’s normalization
+  procedure: the κ-label of the normalized term is the canonical-form
+  representation under the system’s notion of equivalence. Two terms
+  equivalent under the system’s rewriting share a κ-label.
+
+- **Term-rewriting systems** — any rewriting system whose normal forms
+  are unique under the system’s confluence properties admits through a
+  PrismModel whose verb body realizes the system’s rewriting; the
+  framework’s fixed-pipeline-order discipline per ADR-035 sidesteps
+  confluence concerns at the framework level (the pipeline is total; the
+  application’s verb body is at the closure level beneath).
+
+- **Iterated abstraction** — any sequence of capacity-constrained
+  transformations whose stable points are the inputs' canonical
+  representations under the constraint admits as a κ-derivation in the
+  constraint’s natural coordinates. Stable attractors under iteration
+  are canonical-form realizations under the constraint’s pipeline order.
+  The framework’s iterative-resolution discipline per ADR-043 is the
+  substrate’s realization of this attractor structure at the resolver
+  level.
+
+- **Equivalence under transformation** — two routes from distinct inputs
+  to the same κ-label are computationally equivalent under closure under
+  the identity catalogue. The framework’s content-addressing commitment
+  per ADR-017 carries this equivalence as structural identity at the
+  byte-coordinate level.
+
+**Rejected alternative 1**: Treat κ-derivation as compression-compatible
+without committing the identity. Rejected — admits
+substrate-natural-coordinate observations of compression behavior only
+as analogically related to the framework, without
+structural-equivalence. Cross-substrate convergence then carries no a
+priori framework reading; each substrate’s compression behavior would
+require independent justification before admitting as κ-derivation
+evidence. The architectural goal of substrate-independence under
+compression — already committed at TC-05 — is undermined by the deferral
+of its conceptual-reading.
+
+**Rejected alternative 2**: Treat compression as a property of specific
+PrismModel declarations rather than of the framework’s κ-derivation.
+Rejected — application-level compression behavior is downstream of the
+framework’s compression operator; the framework’s commitment must be at
+the operator level, not at the per-model level. Per-model compression
+treatment fragments the architectural commitment across the application
+surface; the κ-derivation is one operator realized by the framework, not
+a family of operators per PrismModel.
+
+**Rejected alternative 3**: Defer the conceptual commitment
+indefinitely; admit substrate-natural-coordinate compression
+observations on a case-by-case basis without a structural-equivalence
+ADR. Rejected — substrate-natural-coordinate compression observations
+are already being made under the framework’s closure under the identity
+catalogue; without a conceptual commitment, the architectural reading of
+these observations is implicit rather than normative. The deferral path
+leaves the framework’s compression-related commitments under-articulated
+at the specification surface.
+
+**Rejected alternative 4**: Specify an algorithm-specific compression
+metric (Kolmogorov complexity, minimum description length, Solomonoff
+inductive prior, etc.) as the framework’s compression operator. Rejected
+— the framework’s compression operator is structurally specified by the
+ψ-pipeline composed with the σ-projection; algorithm-specific metrics
+are particular realizations of compression-to-canonical-form under
+specific computational substrates. The framework’s commitment is at the
+structural level (the operator’s identity); the
+algorithmic-information-theoretic literature provides the reference
+vocabulary for **what this operator is**, not **which specific
+compression algorithm the framework chooses**. The framework chooses
+none; it specifies the structural operator that each substrate realizes
+in its natural coordinates.
+
+**Rejected alternative 5**: Use a substrate-specific identity claim (the
+substrate **is** the framework’s compression operator) rather than a
+conceptual-reading commitment (κ-derivation **is**
+compression-to-canonical-form as the framework realizes it). Rejected —
+confuses what the conceptual model fixes (the framework’s identity
+claims about its own operators) with what specific substrates realize
+(the operator’s behavior in the substrate’s natural coordinates). The
+conceptual-reading commitment is at the framework level; specific
+substrates' compression behavior is at the substrate-natural-coordinates
+level. The two are related by closure under the identity catalogue per
+ADR-019 + ADR-024.
+
+**Rejected alternative 6**: Commit the compression-operator reading
+within ADR-047’s σ-projection hardening principle as an additional axiom
+(U7). Rejected — ADR-047’s hardening axioms U1–U6 constrain the
+σ-projection axis selection’s structural properties (uniform
+distribution, avalanche behavior, etc.); the compression-operator
+reading is a conceptual identity claim about the κ-derivation as a whole
+(ψ-pipeline + σ-projection), not an additional structural constraint on
+the σ-projection alone. Lifting the conceptual-reading into ADR-047
+would conflate operator identity with axis-selection hardening; the two
+are architecturally distinct.
+
+## ADR-059 — Atlas image inside E₈ as the codomain of κ-derivation in operator-geometry coordinates: structural commitment connecting the Hopf convergence tower to the exceptional algebraic structures
+
+**Status**: Accepted.
+
+**Context**: ADR-058 commits κ-derivation as the framework’s compression
+operator under the structural reading. What ADR-058 does not address:
+the structure of the operator’s codomain. The κ-label per ADR-047
+carries the byte-sequence emission of the σ-projection; in
+byte-coordinate the codomain is the set of admissible byte sequences
+under the hash-axis selection. In **operator-geometry coordinates** —
+the natural-coordinate reading the framework’s convergence machinery
+already encodes — the codomain has additional structure that has not yet
+been ADR-committed.
+
+The foundation’s `kernel::convergence` module (per the building-block
+view in section 5; per the `kernel`-component glossary in section 12)
+declares four traits over `HostTypes`: `ConvergenceLevel` with
+`algebra_dimension`, `betti_signature`, `fiber_type`,
+`characteristic_identity`, `level_name` methods; `HopfFiber` carrying
+`fiber_dimension`, `total_space`, `base_space`, `fiber_sphere`;
+`ConvergenceResidual` with `residual_betti` and `residual_dimension`;
+`CommutativeSubspace` and `AssociativeSubalgebra` for pairwise- and
+triple-interaction convergence.
+
+The convergence-machinery’s structural commitment, fixed by the trait
+surface: four `ConvergenceLevel` instances at algebra dimensions {1, 2,
+4, 8} (the dimensions of the four normed division algebras R, C, H, O);
+four `HopfFiber` instances at fiber spheres {S⁰, S¹, S³, S⁷} (the Hopf
+fibrations of those algebras); four characteristic identities
+{existence, feedback, choice, self-reference}; persistent residual Betti
+numbers β\_{2^k − 1} = 1 at each level. The convergence-machinery is the
+framework’s substrate encoding of operator-geometry levels.
+
+What the wiki does not yet commit: the structural connection between
+this machinery and the codomain of κ-derivation in operator-geometry
+coordinates. The convergence-tower’s four levels are the
+natural-coordinate target structure of κ-derivation: a canonical form’s
+position in operator-geometry coordinates is its level in the
+convergence tower, with finer-grained position determined by sub-level
+structure within the level.
+
+The exceptional algebraic structures — the five exceptional simple Lie
+algebras over the reals (G₂, F₄, E₆, E₇, E₈) — admit a categorical
+construction from a single universal object: the **Atlas of Resonance
+Classes**, a 96-vertex graph arising as the stationary configuration of
+an action functional on a 12,288-cell complex. The Atlas is the initial
+object in the category **ResGraph** of resonance graphs; every
+exceptional Lie group structure factors through it via categorical
+operations:
+
+- **G₂ via product** — Klein quartet × ℤ/3 → 12 roots, rank 2.
+
+- **F₄ via quotient** — 96 / ± mirror symmetry → 48 sign classes, rank
+  4.
+
+- **E₆ via filtration** — degree partition (64 degree-5 vertices + 8
+  degree-6 vertices) → 72 roots, rank 6.
+
+- **E₇ via augmentation** — 96 vertices + 30 S₄ orbits → 126 roots, rank
+  7.
+
+- **E₈ via direct embedding** — φ: Atlas ↪ E₈ injective,
+  adjacency-preserving (edges ↦ inner product −1), exactly 48 sign
+  classes → 240 roots, rank 8.
+
+The Atlas → E₈ embedding φ is unique up to E₈ Weyl group symmetry. The
+Atlas’s initiality in ResGraph means: every conforming compressor’s
+canonical-form target factors through it. The exceptional Lie group
+structures are the categorical operations on the Atlas; each exceptional
+group is reachable from the Atlas via the corresponding operation.
+
+What is not yet ADR-committed: the framework’s identity claim that the
+codomain of κ-derivation in operator-geometry coordinates is the Atlas
+image inside E₈, with quotients / filtrations / products / augmentations
+/ direct embeddings yielding F₄ / E₆ / G₂ / E₇ / E₈ codomain images for
+canonical forms whose constraint geometry admits the appropriate
+factorization. Without this commitment, the convergence-machinery’s
+structural commitment carries no explicit codomain reading; with this
+commitment, canonical-form codomain structure becomes specifiable as a
+typed surface admitting application-level typed-commitment predicates
+per ADR-048.
+
+**Decision**: ADR-059 commits the Atlas image inside E₈ as the codomain
+of κ-derivation in operator-geometry coordinates, with the exceptional
+algebraic structures providing finer-grained codomain typing:
+
+**(1) Operator-geometry codomain commitment.** The codomain of
+κ-derivation, viewed in operator-geometry coordinates per the
+convergence machinery in `kernel::convergence`, is the Atlas image
+inside E₈. Canonical forms whose constraint geometry admits no further
+factorization land in the full 96-vertex Atlas image. Canonical forms
+whose constraint geometry admits factorization through one of the
+categorical operations (product, quotient, filtration, augmentation,
+direct embedding) land in the corresponding exceptional-group image (G₂,
+F₄, E₆, E₇, E₈ respectively).
+
+**(2) Universal factorization through the Atlas.** Every conforming
+compressor — every PrismModel admitting through the κ-derivation per
+ADR-058 — has its canonical-form codomain factoring through the Atlas as
+the initial object in **ResGraph**. The factorization is unique up to E₈
+Weyl group symmetry per the Atlas → E₈ embedding’s uniqueness theorem.
+Cross-substrate convergence under compression per ADR-058 is sharpened
+to: two conforming substrates processing the same input emit canonical
+forms at the same Atlas-image position modulo Weyl-orbit equivalence.
+
+**(3) Cross-substrate codomain universality (joint with ADR-058).** Two
+conforming substrates processing the same input under the same
+PrismModel emit byte-identical κ-labels per ADR-058 + TC-05; in
+operator-geometry coordinates, this byte-identity reads as identical
+Atlas-image positions modulo Weyl-orbit equivalence. Cross-substrate
+convergence under compression is a categorical theorem under the joint
+commitments of ADR-058 + ADR-059: the operator is universal (ADR-058);
+its codomain has universal structure (ADR-059); their composition is
+structurally determined.
+
+**(4) Hopf convergence tower as coarse codomain stratification.** The
+four `ConvergenceLevel` instances per `kernel::convergence` (R / C / H /
+O at algebra dimensions {1, 2, 4, 8}) are the coarse stratification of
+the Atlas-image codomain:
+
+- **R-level** (algebra dimension 1; characteristic identity *existence*;
+  HopfFiber S⁰): canonical forms whose operator-geometry coordinates
+  admit only the existence-distinction. Single-primitive canonical forms
+  at the irreducible-leaves limit.
+
+- **C-level** (algebra dimension 2; characteristic identity *feedback*;
+  HopfFiber S¹): canonical forms admitting pairwise commutative
+  structure. The commutative-subspace selection per the
+  `CommutativeSubspace` trait determines the canonical form’s C-level
+  position.
+
+- **H-level** (algebra dimension 4; characteristic identity *choice*;
+  HopfFiber S³): canonical forms admitting triple associative structure.
+  The associative-subalgebra selection per the `AssociativeSubalgebra`
+  trait determines the canonical form’s H-level position.
+
+- **O-level** (algebra dimension 8; characteristic identity
+  *self-reference*; HopfFiber S⁷): canonical forms admitting the full
+  octonionic structure, including non-associative composition.
+
+A canonical form’s level in the convergence tower corresponds to the
+algebra dimension at which its operator-geometry coordinates carry a
+normed-division-algebra structure; descent in the tower (O → H → C → R)
+corresponds to surrendering the corresponding characteristic identity
+(self-reference → choice → feedback → existence) under compression
+pressure. The descent is the natural-coordinate reading of the
+compression operator’s progressive site-pinning per ADR-043. Properties
+at higher levels are surrendered in reverse order of their acquisition;
+non-associativity (the O-level’s distinguishing identity) is the first
+surrendered, existence (the R-level’s irreducible identity) is the last
+preserved.
+
+**(5) Exceptional algebraic structures as finer-grained codomain
+typing.** Within the convergence-tower’s coarse stratification, the
+exceptional algebraic structures and their Atlas-derived constructions
+admit application-level typed-commitment surfaces per ADR-048. An
+application’s 5th `PrismModel` parameter `C: TypedCommitment` may admit
+a canonical form on the basis of:
+
+- **Atlas-image proximity** — typed predicate over the canonical form’s
+  distance to the 96-vertex Atlas image inside E₈. Realizable through
+  `SingletonCommitment<UltrametricCloseTo<K>>` per ADR-048 + ADR-049
+  with target shape supplied by the application’s Atlas-image
+  projection.
+
+- **Exceptional-group orbit membership** — typed predicate over the
+  canonical form’s membership in a G₂ / F₄ / E₆ / E₇ / E₈ Weyl orbit.
+  Realizable through `SingletonCommitment<P>` with `P` a
+  Weyl-orbit-admission predicate.
+
+- **Convergence-tower level-and-residual signature** — typed predicate
+  over the canonical form’s `(ConvergenceLevel, ConvergenceResidual)`
+  pair. Realizable through compositions per `AndCommitment<A, B>` per
+  ADR-048.
+
+Each of these is a structural admission predicate, not an
+application-coded check; the application’s typed-commitment selection
+declares the codomain-typing the canonical form must satisfy.
+
+**(6) Conceptual-reading scope.** ADR-059 is a conceptual-reading
+commitment over the foundation’s existing `kernel::convergence` module.
+The trait surface (`ConvergenceLevel`, `HopfFiber`,
+`ConvergenceResidual`, `CommutativeSubspace`, `AssociativeSubalgebra`)
+and the four instances at algebra dimensions {1, 2, 4, 8} are the
+substrate vocabulary; ADR-059 commits these as the codomain-structure
+encoding of κ-derivation in operator-geometry coordinates. The
+exceptional algebraic structures (G₂, F₄, E₆, E₇, E₈) and the
+Atlas-of-Resonance-Classes universal object are conceptual-model
+commitments; their realization in code is application-level (an
+exact-rational-arithmetic library admitted as a Layer-3 sub-crate per
+ADR-031’s demand-driven inclusion clause, or as a sibling library
+consumed by application code). No new substrate trait declarations, no
+new wire-format variants, no new SDK-macro discipline. The
+substrate-amendment-via-foundation rule per ADR-013/TR-08 is not
+engaged. The conceptual reading is normative for the wiki’s
+specification surface.
+
+**Consequences**: The framework’s conceptual model gains an
+architectural commitment connecting the existing `kernel::convergence`
+trait surface to the codomain of κ-derivation. The
+convergence-machinery’s traits — previously documented at the component
+level but not connected to the framework’s compression-operator codomain
+at the conceptual-model level — are surfaced as the substrate’s encoding
+of operator-geometry codomain stratification. The four-level structure
+(R / C / H / O) at algebra dimensions {1, 2, 4, 8} acquires a normative
+reading: it is the coarse stratification of where canonical forms live
+in operator-geometry coordinates.
+
+Cross-substrate convergence under compression is provable as a
+categorical theorem under ADR-058 + ADR-059: ADR-058 fixes the
+operator’s universality, ADR-059 fixes the codomain’s universality, and
+together they imply that any two conforming substrates compressing the
+same input land at the same Atlas-image position modulo Weyl-orbit
+equivalence. Substrate-independence under compression is thereby
+structurally determined, not empirically discovered.
+
+Application-level typed-commitment surfaces per ADR-048 gain a
+codomain-typed vocabulary for canonical-form admission predicates.
+Atlas-image proximity, exceptional-group orbit membership, and
+convergence-tower level-and-residual signature become structural
+admission predicates rather than ad-hoc application-coded checks. The
+framework’s content-addressing commitment per ADR-017 + ADR-047 gains a
+categorical interpretation: content-addressing’s universality is the
+universal-factorization-through-the-initial-object-in-ResGraph property,
+expressed at the byte-coordinate level by the κ-label and at the
+operator-geometry-coordinate level by the Atlas-image position. The two
+levels are dual: byte-coordinate identity implies
+operator-geometry-coordinate identity up to Weyl-orbit equivalence under
+fixed hash-axis selection per ADR-047; operator-geometry-coordinate
+identity up to Weyl-orbit equivalence implies byte-coordinate identity
+under the σ-projection hardening axioms.
+
+Use-case scope — the codomain-structure reading is generally applicable.
+ADR-059 is not a domain-specific commitment. Any PrismModel whose
+canonical forms admit operator-geometry-coordinate readings has its
+codomain structurally typed by the Atlas-image-inside-E₈ commitment. The
+following examples are illustrative, not exhaustive:
+
+- **Bounded-complexity canonical forms** — canonical forms whose
+  constraint geometry admits no further factorization. Codomain: the
+  full 96-vertex Atlas image. Examples include canonical forms at the
+  R-level of the convergence tower (single-primitive irreducible leaves
+  under maximum compression).
+
+- **Pairwise-commutative canonical forms** — canonical forms whose
+  constraint geometry admits a `CommutativeSubspace` selection.
+  Codomain: the F₄ image (Atlas / ± mirror symmetry). Two canonical
+  forms in the same F₄ Weyl orbit are equivalent under the framework’s
+  mirror-symmetry quotient.
+
+- **Triple-associative canonical forms** — canonical forms whose
+  constraint geometry admits an `AssociativeSubalgebra` selection.
+  Codomain: the E₆ or E₇ image (Atlas filtration or augmentation).
+
+- **Full-octonionic canonical forms** — canonical forms admitting the
+  full Atlas-image structure under E₈. Codomain: the 240-root E₈ image
+  with the 96-vertex Atlas as the universal-object distinguished subset.
+
+- **Twelvefold-divisible canonical forms** — canonical forms whose
+  constraint geometry admits a Klein × ℤ/3 product structure. Codomain:
+  the G₂ image (12 roots, the smallest exceptional group).
+
+**Rejected alternative 1**: Commit only the convergence-tower’s coarse
+stratification (R / C / H / O) without the Atlas / exceptional-structure
+connection. Rejected — the convergence-tower alone carries the
+four-level structure but not the finer-grained codomain typing the
+exceptional structures provide. The categorical operations (product,
+quotient, filtration, augmentation, direct embedding) supply the finer
+structure that application-level typed-commitment surfaces consume per
+ADR-048; without the exceptional-structure connection, the codomain
+typing reduces to four-level binning. The framework’s commitment is at
+the structural-codomain level, not at the four-level-binning level.
+
+**Rejected alternative 2**: Commit the Atlas / exceptional structures
+without the convergence-tower connection. Rejected — the
+convergence-tower is already encoded in the substrate via
+`kernel::convergence`; the Atlas / exceptional structures are the
+finer-grained extension of that encoding. Decoupling the two would
+create two parallel codomain-structure encodings, one in the substrate
+(the convergence-tower) and one at the conceptual model level (the Atlas
+/ exceptional structures), without a unified architectural reading. The
+joint commitment unifies the two encodings as different levels of
+granularity over the same codomain structure.
+
+**Rejected alternative 3**: Treat the codomain structure as
+application-level policy supplied by typed-commitment selections per
+ADR-048. Rejected — the codomain structure of κ-derivation is determined
+by the framework’s conceptual model, not by application choice.
+ADR-048’s typed-commitment surface admits application-supplied
+predicates over the codomain; the codomain’s structure is fixed by
+ADR-059. Without a framework-level codomain commitment,
+application-supplied predicates have no canonical structural target —
+each application would invent its own codomain typing, fragmenting the
+content-addressing universality property.
+
+**Rejected alternative 4**: Restrict the commitment to specific
+exceptional groups (e.g., E₈ only, omitting G₂ / F₄ / E₆ / E₇). Rejected
+— the categorical construction is uniform: all five exceptional groups
+emerge from the Atlas via categorical operations; restricting to E₈
+would obscure the universal-object reading the Atlas’s initiality in
+**ResGraph** provides. The full exceptional structure is necessary for
+the framework’s codomain commitment to be categorically complete.
+Applications whose canonical forms factor through smaller exceptional
+groups (G₂ via product, F₄ via mirror quotient) require the full
+structure for their codomain readings to be admissible.
+
+**Rejected alternative 5**: Treat the connection to the exceptional
+algebraic structures and the connection to
+algorithmic-information-theoretic compression as separate ADRs at higher
+granularity (one per exceptional group; one per convergence-tower
+level). Rejected — the conceptual model gains coherence from joint
+commitment, not from per-element fragmentation. ADR-058 commits the
+operator’s identity at the framework’s compression-operator level;
+ADR-059 commits the codomain’s structure at the framework’s
+exceptional-algebraic-structures level. Sub-decomposition into
+per-element ADRs creates citation clutter without architectural reward;
+the two-ADR structure matches the operator / codomain duality.
+
+**Rejected alternative 6**: Defer the codomain commitment indefinitely;
+admit the convergence-machinery’s substrate presence without a
+conceptual-model reading. Rejected — the convergence machinery is
+already part of the substrate per `kernel::convergence`; its
+conceptual-model reading is implicit rather than absent. Without
+ADR-059, the substrate’s convergence machinery carries no normative
+wiki-level interpretation, leaving the framework’s codomain-structure
+commitments under-articulated at the specification surface.
+
+**Rejected alternative 7**: Require the Atlas / exceptional-structures
+realization to land in `uor-foundation` or in a Layer-3 standard-library
+sub-crate per ADR-031 as part of this ADR’s commitment. Rejected —
+ADR-059 is a conceptual-reading commitment; the realization of the Atlas
+and the exceptional structures as code is operational policy. An
+exact-rational-arithmetic library realizing the Atlas → E₈ embedding and
+the categorical-operation derivations of G₂ / F₄ / E₆ / E₇ may land as a
+Layer-3 standard-library sub-crate under ADR-031’s demand-driven
+inclusion clause, or may live as a sibling library consumed by
+application code. ADR-059 does not prescribe which; the conceptual
+commitment stands regardless of where the code realization lives.
+
+**Rejected alternative 8**: Use a different universal-object encoding of
+the exceptional algebraic structures (the E₈ root system itself, the
+Leech lattice, the magic square of Lie algebras, the Freudenthal–Tits
+magic square). Rejected — the Atlas of Resonance Classes is the
+universal-object encoding the framework adopts: it is the initial object
+in **ResGraph** with the smallest vertex count (96) consistent with the
+categorical-operation derivation of all five exceptional groups, and it
+arises as the stationary configuration of an action functional,
+connecting the framework’s structural commitments to a variational
+principle. Alternative encodings either lose the
+categorical-completeness property (the E₈ root system alone does not
+provide the G₂ / F₄ / E₆ / E₇ derivations via Atlas-style categorical
+operations) or carry larger universal-object cardinalities without
+architectural reward.
