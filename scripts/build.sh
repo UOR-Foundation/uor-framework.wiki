@@ -133,6 +133,43 @@ info "Stage 4: stage to wiki root"
 scripts/stage-to-wiki-root.sh
 
 # ============================================================================
+# Stage 4b — Page-size guard (GitHub render limit)
+# ============================================================================
+# GitHub renders rich markdown only up to ~512 KiB per page; beyond that the
+# live wiki silently truncates the page mid-content (this is exactly how the
+# Architecture Decisions chapter lost ADR-047..060 from the rendered view).
+# V1..V8 cannot catch this — they run in Stage 2, before pages are staged, and
+# none checks rendered page byte size. This guard scans every staged wiki page
+# and FAILS the build at the limit, with an early warning below it, so an
+# oversized page surfaces here rather than silently on the published wiki.
+info "Stage 4b: page-size guard (GitHub ~512 KiB render limit)"
+readonly PAGE_FAIL_BYTES=524288   # 512 KiB — GitHub truncates rich rendering past this
+readonly PAGE_WARN_BYTES=471040   # 460 KiB — early warning ~50 KiB before the cliff
+page_oversize=0
+page_warn=0
+page_largest=0
+page_largest_name=""
+shopt -s nullglob
+for pg in "$REPO_ROOT"/*.md; do
+    sz=$(wc -c < "$pg")
+    name=$(basename "$pg")
+    if [ "$sz" -gt "$page_largest" ]; then page_largest=$sz; page_largest_name=$name; fi
+    if [ "$sz" -ge "$PAGE_FAIL_BYTES" ]; then
+        err "page exceeds GitHub render limit: $name is $sz bytes (limit $PAGE_FAIL_BYTES = 512 KiB) — the live wiki WILL truncate it; split the page (see stage-to-wiki-root.sh section 4e for the ADR-page precedent)"
+        page_oversize=$((page_oversize + 1))
+    elif [ "$sz" -ge "$PAGE_WARN_BYTES" ]; then
+        printf 'build: WARNING: page %s is %s bytes (>= %s = 460 KiB), approaching the 512 KiB GitHub render limit — plan to split it before it crosses the limit\n' "$name" "$sz" "$PAGE_WARN_BYTES" >&2
+        page_warn=$((page_warn + 1))
+    fi
+done
+shopt -u nullglob
+if [ "$page_oversize" -gt 0 ]; then
+    err "$page_oversize page(s) exceed the GitHub render limit; build fails so the truncation does not reach the published wiki"
+    exit 1
+fi
+info "Stage 4b: page-size guard OK ($page_warn warning(s); largest page: $page_largest_name, $page_largest bytes / 512 KiB)"
+
+# ============================================================================
 # Stage 5 — Idempotence check
 # ============================================================================
 info "Stage 5: idempotence check"
