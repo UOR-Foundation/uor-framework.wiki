@@ -41,7 +41,17 @@ progress. The wiki’s UORassembly contract (section 8) is specified
 independently of the toolchain’s current feature implementation; if a
 future Rust release stabilizes `generic_const_exprs` or removes its
 incompleteness, the contract does not change. The risk is therefore one
-of time-bounded toolchain quality, not of architectural drift.
+of time-bounded toolchain quality, not of architectural drift. Per
+ADR-060, the value-carrier surface specifically avoids this feature: the
+inline carrier width and the per-ψ-stage carrier widths derive from
+plain `const fn` calls on the application’s already-committed
+`HostBounds` constants (`carrier_inline_bytes::<B>()`,
+`nerve_carrier_bytes::<B>()`, …), which are admissible in array-length
+position on stable Rust, rather than `generic_const_exprs` arithmetic
+over generic parameters. The contrived 4096-byte carrier ceiling that
+pre-0.5.0 foundation pinned **because** `generic_const_exprs` was
+unstable is removed; the feature’s blast radius narrows to the
+shape-macro path this entry describes.
 
 ## TR-02 — Gauge-level fixity at compile time
 
@@ -290,47 +300,36 @@ operational concern, not an architectural one, but it surfaces as the
 practical bottleneck for application authors awaiting substrate
 amendments.
 
-## TR-10 — Foundation-fixed buffer ceilings reject oversized application inputs and outputs at runtime
+## TR-10 — Route input/output buffer ceilings rejected oversized payloads (resolved by ADR-060)
 
-**Description**: `pipeline::run_route` allocates fixed-size stack
-buffers of capacity `<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` (per
-ADR-023 reconciliation, migrated to `HostBounds` per ADR-037) and
-`<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` (per ADR-028, migrated to
-`HostBounds` per ADR-037) to serialize the input value (via
-`IntoBindingValue::into_binding_bytes`) and to accumulate the
-catamorphism’s output bytes (per ADR-029). Inputs whose
-`<M::Input as IntoBindingValue>::MAX_BYTES` exceeds the input ceiling,
-or models whose `<M::Output as IntoBindingValue>::MAX_BYTES` exceeds the
-output ceiling, are rejected at runtime with a
-`PipelineFailure::ShapeViolation`. The ceilings are `HostBounds`
-associated constants per ADR-037; applications declare their own
-`HostBounds` impl to raise the ceilings for their typed feature
-hierarchies, or select `DefaultHostBounds` which carries foundation’s
-prior fixed values as defaults.
+**Status**: **Resolved by ADR-060.** The risk this entry recorded —
+`pipeline::run_route` rejecting inputs/outputs larger than the fixed
+`ROUTE_INPUT_BUFFER_BYTES` / `ROUTE_OUTPUT_BUFFER_BYTES` stack-buffer
+ceilings — no longer exists. ADR-060 removes both ceilings and replaces
+the fixed buffers with the source-polymorphic `TermValue` carrier: route
+input flows as a borrowed `&'a [u8]` source (`TermValue::Borrowed`), and
+route output flows as `Inline` (within the foundation-derived inline
+width), `Borrowed`, or `Stream` (unbounded). There is no
+oversized-payload rejection point; payloads of any size flow through
+`Borrowed`/`Stream` with no copy and no ceiling. This entry is retained
+for traceability.
 
-**Architectural impact**: An application whose domain requires inputs or
-outputs larger than the foundation-fixed ceilings cannot run on the
-current foundation release; the author must either restructure the
-application’s input/output shapes to fit under the ceilings (e.g.,
-compose multiple smaller models that pipeline through
-`partition_product` shapes) or wait for a foundation parameter change to
-raise the ceiling. The runtime-rejection point is the buffer-size check
-inside `run_route`, which is later than the type-system would catch the
-analogous violation under `generic_const_exprs`; the failure is
-structurally identical (buffer too small) but is relocated from
-compile-time to runtime under the stable-Rust form (per ADR-023 Rejected
-alternative 4).
+**Original description (pre-0.5.0, superseded)**: `pipeline::run_route`
+allocated fixed-size stack buffers of capacity
+`<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` and
+`<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` to serialize the input
+value and accumulate the catamorphism’s output bytes; inputs/outputs
+whose `MAX_BYTES` exceeded the ceiling were rejected at runtime with a
+`PipelineFailure::ShapeViolation`. The ceilings were the contrived
+byte-width caps ADR-060 diagnosed as a stable-Rust workaround (a pinned
+4096 literal absent `generic_const_exprs`) with fictional
+application-overridability.
 
-**Mitigation posture**: The architectural commitment is to the
-foundation-fixed ceiling form, not to specific numeric values.
-Foundation chooses ceiling values that accommodate typical applications
-(typical input/output shapes well under the ceiling); applications with
-outsized shapes flag this as a foundation parameter request rather than
-a workaround. The structural commitment that the ceilings exist is
-deliberate: it bounds the executable’s stack usage at compile time,
-which is required by the `#![no_std]` posture and the zero-cost runtime
-constraint. The risk surfaces as a one-time application-foundation
-coordination cost when an application’s shapes exceed the ceiling.
+**Residual concern**: ADR-060’s carrier surface is lifetime-parametric;
+downstream code that previously held route outputs across the (then
+lifetime-free) catamorphism boundary must restructure to hold the byte
+source for the needed lifetime or materialize via the `alloc`-gated
+`TermValue::to_vec()`. That migration concern is recorded as TR-23.
 
 ## TR-11 — Verb-graph cycle detection at compile time may produce confusing error spans for complex implementations
 
@@ -656,15 +655,18 @@ decomposition.
 **Description**: ADR-050 commits the ring-axis and hypercube-axis
 arithmetic `PrimitiveOp` s — `Add`, `Sub`, `Mul`, `Div`, `Mod`, `Pow`,
 `Neg`, `Bnot`, `Succ`, `Pred`, `Xor`, `And`, `Or` — to evaluate at the
-full Witt tower up to `TERM_VALUE_MAX_BYTES`. The fold-rules' u64 fast
-path applies at `result_width ⇐ 8`; widths 9..=`TERM_VALUE_MAX_BYTES`
-use byte-wise carry-based evaluation (ripple-carry add; schoolbook
-multiply; binary long division; square-and-multiply pow). The per-op
-cost at wide widths is bounded above by `O(width)` for additive ops,
-`O(width^2)` for `Mul`, `O(width^2)` for `Div`/`Mod`, and
-`O(width^2 · log(exp))` for `Pow`. Authors composing arithmetic at wide
-widths (256-bit, 512-bit, etc.) may not anticipate the quadratic cost of
-`Mul`/`Div`/`Mod` relative to the linear cost of `Add`/`Sub`.
+full Witt tower up to the application’s `WITT_LEVEL_MAX_BITS` (the
+inline carrier admits these via `carrier_inline_bytes::<B>()` per
+ADR-060, which includes the Witt-literal width
+`WITT_LEVEL_MAX_BITS / 8`). The fold-rules' u64 fast path applies at
+`result_width ⇐ 8`; wider widths up to `WITT_LEVEL_MAX_BITS / 8` use
+byte-wise carry-based evaluation (ripple-carry add; schoolbook multiply;
+binary long division; square-and-multiply pow). The per-op cost at wide
+widths is bounded above by `O(width)` for additive ops, `O(width^2)` for
+`Mul`, `O(width^2)` for `Div`/`Mod`, and `O(width^2 · log(exp))` for
+`Pow`. Authors composing arithmetic at wide widths (256-bit, 512-bit,
+etc.) may not anticipate the quadratic cost of `Mul`/`Div`/`Mod`
+relative to the linear cost of `Add`/`Sub`.
 
 **Architectural impact**: The cost is structural — every conformant
 implementation realizes the fold-rule at the operand width per ADR-050’s
@@ -680,7 +682,7 @@ per-invocation cost dominates the bandwidth scaling.
 
 **Mitigation posture**: Authors targeting wide arithmetic widths SHOULD
 profile representative verb-body compositions at the application’s
-selected `HostBounds::TERM_VALUE_MAX_BYTES` and confirm the
+selected `HostBounds::WITT_LEVEL_MAX_BITS` and confirm the
 per-invocation cost remains within their performance budget. The
 architectural commitment is to byte-output correctness at every admitted
 Witt level; performance characterization is application-specific.
@@ -688,10 +690,10 @@ Implementations MAY apply algorithmic optimizations within the
 strategy-selection lane per ADR-026 (e.g., Karatsuba multiplication for
 wide `Mul`, Barrett reduction for repeated modular operations,
 sliding-window for `Pow`) — these are byte-output-equivalent to the
-reference impl and admissible. Foundation’s
-`DefaultHostBounds::TERM_VALUE_MAX_BYTES` is calibrated for typical
-applications; authors selecting larger ceilings accept the proportional
-cost.
+reference impl and admissible. Each application declares its own
+`WITT_LEVEL_MAX_BITS` per ADR-060 (there is no `DefaultHostBounds`);
+authors selecting larger algebraic-level ceilings accept the
+proportional cost.
 
 ## TR-19 — `Div`/`Mod` zero-divisor runtime path surfaces only at evaluation time
 
@@ -904,3 +906,50 @@ wiki’s normative codomain-structure specification is stable regardless
 of where or when the code realization lands; ADR-059 §6 fixes the
 conceptual commitment independently of the realization’s location, so no
 wiki amendment is required when the realization ships.
+
+## TR-23 — Source-polymorphic carrier’s lifetime parameter migrates downstream call sites
+
+**Description**: ADR-060 replaces the fixed-buffer `TermValue` with a
+source-polymorphic, lifetime-parametric, const-generic carrier
+(`TermValue<'a, const INLINE_BYTES: usize>`), and the catamorphism’s
+`evaluate` / `pipeline::run_route` gain the `'a` input-source lifetime
+and the `INLINE_BYTES` const-generic argument. `Borrowed` and `Stream`
+carriers reference an upstream byte source whose lifetime the
+catamorphism propagates; a carrier cannot outlive the source it
+references. Downstream code written against the pre-0.5.0 lifetime-free
+`TermValue` that held a carrier (or a `Grounded` output value) across
+the catamorphism’s boundary will not compile against the 0.5.0 surface
+without restructuring. ADR-060 supplies no `evaluate_owned()` fallback
+(rejected-alternative-6) — a foundation-level owning mode would
+re-introduce allocation on the principal data path against the
+`#![no_std]`-without-alloc posture.
+
+**Architectural impact**: The migration is a compile-time concern, not a
+runtime one: the borrow checker rejects a carrier held beyond its
+source’s lifetime. Two restructurings discharge it — (a) hold the byte
+source itself for the lifetime the carrier is needed (the zero-copy
+path), or (b) materialize the `Borrowed`/`Stream` carrier into an owned
+`Vec<u8>` via the `alloc`-gated, opt-in, per-caller
+`TermValue::to_vec()` helper (the only allocation surface; not a
+foundation-level mode). Resolver impls whose scratch does not outlive
+the carrier they construct must either arrange longer-lived scratch
+(e.g., a caller-supplied bump arena) or materialize via the
+`alloc`-gated path before the scratch goes out of scope. Authors
+accustomed to the lifetime-free carrier may initially read the
+borrow-checker errors as unexpected.
+
+**Mitigation posture**: The lifetime parameter makes explicit a
+dependency that pre-0.5.0 code carried implicitly (the catamorphism’s
+outputs always referenced byte sources whose validity the caller had to
+ensure); the borrow checker now enforces it. The const-generic
+`INLINE_BYTES` argument is materialized once at the application boundary
+as `carrier_inline_bytes::<MyBounds>()`, propagated by the
+`prism_model!` / `axis!` / `verb!` / `prism_resolver!` macro emissions,
+so application authors using the macro surface do not write the
+parameter by hand. Authors using the foundation/SDK directly thread the
+parameter at the `evaluate` / resolver-impl boundary. The `alloc`-gated
+`to_vec()` helper provides a mechanical escape for code that genuinely
+needs an owned buffer, keeping the no-alloc principal data path intact
+for code that does not. The architectural commitment is the
+source-polymorphic carrier; the lifetime threading is its type-system
+expression, not an incidental cost.

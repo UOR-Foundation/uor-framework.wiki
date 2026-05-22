@@ -128,14 +128,18 @@ alt="Scenario 1: Principal Data Path Execution" />
     forms G21-G29 and parallel the ontology-defined ψ-maps (ψ_1..ψ_9) —
     eight of the variants are resolver-bound, dispatching through the
     `Has<Category>Resolver<A>` marker-trait accessors on the model’s
-    `R: ResolverTuple` per ADR-036 at evaluation time (each resolver’s
-    uniform
-    `fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`
-    writes the next ψ-stage’s byte serialization into the catamorphism’s
-    byte buffer with no per-stage allocation; per ADR-057, the ψ_1
-    NerveResolver additionally resolves `ConstraintRef::Recurse`
-    references encountered while walking the typed-feature-hierarchy’s
-    CONSTRAINTS array, consulting foundation’s `shape_iri_registry` via
+    `R: ResolverTuple` per ADR-036 at evaluation time (per ADR-060 each
+    resolver returns a `TermValue` directly —
+    `fn resolve(&self, input: TermValue<'a, {carrier_inline_bytes::<B>()}>) → Result<TermValue<'a, {carrier_inline_bytes::<B>()}>, ShapeViolation>`
+    — constructing whichever carrier variant `Inline` / `Borrowed` /
+    `Stream` its ψ-stage output requires, rather than the pre-0.5.0
+    writer-style form that wrote into a caller-supplied `&mut [u8]` and
+    returned a byte count; per-ψ-stage carrier widths derive from
+    foundation `const fn` and no per-stage allocation occurs for
+    `Inline`/`Borrowed` outputs; per ADR-057, the ψ_1 NerveResolver
+    additionally resolves `ConstraintRef::Recurse` references
+    encountered while walking the typed-feature-hierarchy’s CONSTRAINTS
+    array, consulting foundation’s `shape_iri_registry` via
     `lookup_shape(shape_iri)` and unrolling the referenced shape’s
     CONSTRAINTS up to the descent budget — the simplicial complex N©
     emerges from the dynamically-unrolled constraint set with the

@@ -559,38 +559,48 @@ ADR-030 + ADR-036 + ADR-048) with the ResolverTuple threaded as a value
 reference alongside the three type-level parameters (HostTypes,
 HostBounds, AxisTuple-with-Hasher-bound) and the TypedCommitment
 threaded as a value reference after the resolver tuple; the eight
-resolver traits share a uniform writer-style byte-buffer surface
-(`fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`);
-the catamorphism dispatches each resolver-bound ψ-Term fold-rule through
-the marker-trait accessor on `R` and consults `C::evaluate(kappa_label)`
-after ψ_9 emits the κ-label. The compiled binary is the canonical
-circuit; the data representation is minimal (input bytes + κ-label); the
-client is conceptually larger than the data it operates on; a complete
-model fuses into a single reference.
+resolver traits share a uniform surface that returns a `TermValue`
+directly
+(`fn resolve(&self, input: TermValue<'a, {carrier_inline_bytes::<B>()}>) → Result<TermValue<'a, {carrier_inline_bytes::<B>()}>, ShapeViolation>`
+per ADR-060, superseding ADR-036’s writer-style `&mut [u8]`-output
+form); the catamorphism dispatches each resolver-bound ψ-Term fold-rule
+through the marker-trait accessor on `R` and consults
+`C::evaluate(kappa_label)` after ψ_9 emits the κ-label. The compiled
+binary is the canonical circuit; the data representation is minimal
+(input bytes + κ-label); the client is conceptually larger than the data
+it operates on; a complete model fuses into a single reference.
 
-Per ADR-037, the substrate’s data-shape capacity surface is
-`HostBounds`-parametric end-to-end. `<B as HostBounds>` carries the 14
-migrated data-shape capacity caps (`TERM_VALUE_MAX_BYTES`,
-`AXIS_OUTPUT_BYTES_MAX`, `FOLD_UNROLL_THRESHOLD`, `BETTI_DIMENSION_MAX`,
+Per ADR-037 (byte-width subset superseded by ADR-060), the substrate’s
+data-shape capacity surface is `HostBounds`-parametric end-to-end.
+`<B as HostBounds>` carries 14 associated constants: the
+structural-element counts (`BETTI_DIMENSION_MAX`,
 `NERVE_CONSTRAINTS_MAX`, `NERVE_SITES_MAX`, `JACOBIAN_SITES_MAX`,
-`RECURSION_TRACE_DEPTH_MAX`, `OP_CHAIN_DEPTH_MAX`, `AFFINE_COEFFS_MAX`,
-`CONJUNCTION_TERMS_MAX`, `ROUTE_INPUT_BUFFER_BYTES`,
-`ROUTE_OUTPUT_BUFFER_BYTES`, `UNFOLD_ITERATIONS_MAX`) plus the eight
-ψ-stage resolver output byte-buffer ceilings (`NERVE_OUTPUT_BYTES_MAX`,
-`CHAIN_COMPLEX_OUTPUT_BYTES_MAX`, …, `K_INVARIANTS_OUTPUT_BYTES_MAX`).
-`DefaultHostBounds` carries the foundation’s prior defaults;
-applications declaring their own `HostBounds` impl select different
-values for their typed feature hierarchy’s needs. The two type-system
-tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
+`AFFINE_COEFFS_MAX`, `CONJUNCTION_TERMS_MAX`), the catamorphism/trace
+bounds (`FOLD_UNROLL_THRESHOLD`, `RECURSION_TRACE_DEPTH_MAX`,
+`OP_CHAIN_DEPTH_MAX`, `UNFOLD_ITERATIONS_MAX`), and the four pre-ADR-018
+constants (`FINGERPRINT_MIN_BYTES`, `FINGERPRINT_MAX_BYTES`,
+`TRACE_MAX_EVENTS`, `WITT_LEVEL_MAX_BITS`). Per ADR-060, the 12
+byte-width capacity caps that ADR-037 had migrated
+(`TERM_VALUE_MAX_BYTES`, `AXIS_OUTPUT_BYTES_MAX`,
+`ROUTE_INPUT_BUFFER_BYTES`, `ROUTE_OUTPUT_BUFFER_BYTES`, and the eight
+ψ-stage \*\_OUTPUT_BYTES_MAX ceilings) are **removed**: carrier byte
+widths are foundation-derived from the structural and Witt/crypto
+primitives (the source-polymorphic `TermValue` carrier’s inline width
+via `carrier_inline_bytes::<B>()`; the per-ψ-stage carrier widths via
+foundation `const fn`), and `DefaultHostBounds` is removed — every
+application declares its own `impl HostBounds`, so every capacity bound
+the foundation honors traces to an explicit application declaration. The
+two type-system tuple-impl-table caps (`MAX_AXIS_TUPLE_ARITY`,
 `MAX_RESOLVER_TUPLE_ARITY`) stay foundation-vetted with explicit
 Rust-language carve-out from ADR-018’s discipline (per-arity impl
 emission cannot be parametric on downstream `HostBounds` impls);
 `MAX_RESOLVER_TUPLE_ARITY` is structurally bounded below by
 `card(ResolverCategory) = 8`, growing with future ADR-013/TR-08
 substrate amendments. ADR-018’s commitment — "the architecture admits no
-capacity bound outside `HostBounds`" — is restored across the
-substrate’s API surface for all data-shape capacities, with the
-impl-table carve-out explicit and bounded.
+capacity bound outside `HostBounds`" — is honored across the substrate’s
+API surface: structural counts live on `HostBounds`, byte widths derive
+from them per ADR-060, and the impl-table carve-out is explicit and
+bounded.
 
 Per ADR-038, the substrate’s closed Observable taxonomy includes
 `observable:AxisProjectionObservable` — a top-level Observable subclass
@@ -851,6 +861,37 @@ commitments over existing constructs (the ψ-pipeline and σ-projection
 for ADR-058; the foundation’s `kernel::convergence` substrate vocabulary
 for ADR-059); neither introduces new substrate trait declarations or
 wire-format change.
+
+Per ADR-060’s **source-polymorphic value carrier**, the catamorphism’s
+value carrier `TermValue` is no longer a fixed byte buffer but a
+source-polymorphic enum `TermValue<'a, const INLINE_BYTES: usize>` with
+three variants: `Inline { bytes: [u8; INLINE_BYTES], len }` (a stack
+buffer whose width derives from `carrier_inline_bytes::<B>()` — the
+foundation-computed maximum over the application’s Witt-literal width,
+fingerprint width, and κ-label ASCII width, so every integer literal,
+digest, and κ-label flows inline), `Borrowed(&'a [u8])` (a slice
+descriptor into an upstream byte source — input bytes, sibling-ψ-stage
+scratch, axis-kernel output — with no copy and no byte-width ceiling),
+and `Stream(&'a dyn ChunkSource)` (a chunk-emitting source for unbounded
+payloads, folded chunk-by-chunk at the σ-projection via
+`Hasher::fold_bytes`, with no byte-width ceiling). `Term::Literal` and
+the catamorphism’s `evaluate` carry the `'a` and `INLINE_BYTES`
+parameters, instantiated at the application boundary via the
+`prism_model!` macro’s emission. ADR-060 supersedes ADR-037’s
+byte-width-cap family: the 12 byte-width capacity constants and
+`DefaultHostBounds` are removed; per-ψ-stage carrier widths and the
+inline width are foundation-derived from the application’s `HostBounds`
+structural and Witt/crypto primitives, so no contrived byte-width
+literal survives in the foundation surface and every capacity the
+foundation honors traces to an explicit application declaration. The
+contrived 4096-byte ceiling of the pre-0.5.0 surface — a stable-Rust
+workaround whose application-overridability was fictional — is removed,
+not relaxed; unbounded payloads (multi-GB model-weight containers, large
+attestation envelopes, production canonical-JSON) become first-class
+through `Stream` with peak resident memory of the derived inline width
+plus the chunk source’s state. The framework’s mathematical content is
+invariant under carrier byte width; the κ-label, trace, and certificate
+wire formats are byte-identical to the pre-0.5.0 surface.
 
 ## Cross-Crate Construction Surface
 

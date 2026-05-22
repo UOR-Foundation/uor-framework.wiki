@@ -111,16 +111,20 @@ cost of the canonical hash axis invocation at certificate emission
 the catamorphism’s fold-rules applied to the route’s Term tree (per
 ADR-029, including the resolver invocations through the ResolverTuple’s
 per-category accessors for resolver-bound ψ-Term variants per ADR-036 —
-each resolver’s uniform
-`fn resolve(&self, input: &[u8], out: &mut [u8]) → Result<usize, ShapeViolation>`
-writes the next ψ-stage’s byte serialization into the catamorphism’s
-byte buffer with no per-stage allocation); the cost of input-binding
-serialization via `IntoBindingValue::into_binding_bytes` into the
-`<B as HostBounds>::ROUTE_INPUT_BUFFER_BYTES` stack buffer (per
-ADR-023 + ADR-037); the cost of accumulating the catamorphism’s output
-into the `<B as HostBounds>::ROUTE_OUTPUT_BUFFER_BYTES` stack buffer
-(per ADR-028 + ADR-037); and the cost of writing the trace’s events.
-There is no measurable overhead beyond these costs.
+per ADR-060 each resolver returns a `TermValue` directly, constructing
+an `Inline` carrier of foundation-derived width, a `Borrowed` carrier
+over upstream bytes with no copy, or a `Stream` carrier for unbounded
+outputs, with no per-stage allocation for `Inline`/`Borrowed`); the cost
+of consuming the route input as a borrowed `&'a [u8]` source (per
+ADR-023; per ADR-060 the input flows as a `TermValue::Borrowed`, not
+into a fixed `ROUTE_INPUT_BUFFER_BYTES` stack buffer); the cost of
+carrying the catamorphism’s output as a `TermValue` (per ADR-028 +
+ADR-060 — `Inline` for outputs within the derived inline width,
+`Borrowed`/`Stream` otherwise, with no fixed `ROUTE_OUTPUT_BUFFER_BYTES`
+buffer and, for `Stream`, peak resident memory of the derived inline
+width plus the chunk source’s state rather than the full output); and
+the cost of writing the trace’s events. There is no measurable overhead
+beyond these costs.
 
 ### QS-02 Author-infrastructure-free operation
 
