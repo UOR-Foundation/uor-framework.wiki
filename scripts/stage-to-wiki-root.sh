@@ -137,6 +137,44 @@ for md in "$DEST"/[0-9][0-9]-*.md; do
 done
 info "rewrote image references"
 
+# ---- 4e. Split the Architecture Decisions page (GitHub 512 KiB limit) ---
+# GitHub renders rich markdown only up to ~512 KiB per page; beyond that the
+# page is truncated mid-content. The Architecture Decisions chapter exceeds
+# this (60+ ADRs), so split the staged page into two at the ADR-038 boundary —
+# the start of the "substrate-amendment audit trail (ADR-038 through ADR-NNN)"
+# cohort. Page 1 keeps the chapter intro, the audit-trail table, and ADR-001
+# through ADR-037; page 2 (09-Architecture-Decisions-Continued.md) carries
+# ADR-038 onward. New ADRs append to page 2; page 1 (ADR-001..037) is stable,
+# so the split point and page-1 size do not drift. Deterministic: the split is
+# the first line matching the ADR-038 section heading, so Stage 5 idempotence
+# holds. The split runs after image-reference rewriting so page 2 inherits the
+# already-rewritten page-1 tail.
+
+ad_page1="$DEST/09-Architecture-Decisions.md"
+ad_page2="$DEST/09-Architecture-Decisions-Continued.md"
+if [ -f "$ad_page1" ]; then
+    split_line=$(grep -nE '^## ADR-038 ' "$ad_page1" | head -1 | cut -d: -f1)
+    if [ -n "$split_line" ]; then
+        {
+            printf '# Architecture Decisions (continued)\n\n'
+            printf '**← [Architecture Decisions: ADR-001 through ADR-037](09-Architecture-Decisions)**\n\n'
+            printf 'This page continues [9. Architecture Decisions](09-Architecture-Decisions), carrying ADR-038 onward. The chapter is split across two pages because GitHub renders rich markdown only up to ~512 KiB per page; the audit-trail table and ADR-001 through ADR-037 are on the first page.\n\n'
+            printf -- '---\n\n'
+            tail -n +"$split_line" "$ad_page1"
+        } > "$ad_page2"
+        {
+            head -n "$((split_line - 1))" "$ad_page1"
+            printf -- '---\n\n'
+            printf '**Architecture Decisions continues → [ADR-038 onward](09-Architecture-Decisions-Continued)** (the chapter is split across two pages to stay within GitHub'\''s ~512 KiB per-page rendering limit).\n'
+        } > "$ad_page1.tmp"
+        mv "$ad_page1.tmp" "$ad_page1"
+        info "split Architecture Decisions at ADR-038 → 09-Architecture-Decisions-Continued.md"
+    else
+        err "Architecture Decisions split point (## ADR-038) not found; page not split"
+        exit 2
+    fi
+fi
+
 # ---- 4e. ISO 15288 lifecycle pages ------------------------------------
 # Map src/15288/<group>.adoc → Lifecycle-<TitleCase-Group>-Processes.md.
 # Mapping is a fixed table (no heuristic). Skipped when build/15288/
