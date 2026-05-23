@@ -5874,21 +5874,32 @@ byte width:
 - E6FiltrationShape\<COMPONENT_LABEL_BYTES\> — the E₆-via-filtration
   construction (64 degree-5 + 8 degree-6 vertices → 72 roots, rank 6).
   E₆ is a **filtration** of one Atlas structure by vertex degree; the
-  shape is unary; the composed κ-label respects the filtration’s
-  degree-partition.
+  shape is unary, with `SITE_COUNT = COMPONENT_LABEL_BYTES + 1`. The
+  filtration is structure-preserving (not quotient-like): the canonical
+  form retains the operand’s identity (`COMPONENT_LABEL_BYTES` bytes)
+  annotated with a one-byte degree-partition tag identifying which of
+  the two filtration groups (degree-5 or degree-6) the operand belongs
+  to. The composed κ-label respects the filtration’s degree-partition by
+  structural concatenation of the tag and the operand bytes.
 
 - E7AugmentationShape\<COMPONENT_LABEL_BYTES\> — the E₇-via-augmentation
   construction (96 vertices + 30 S₄ orbits → 126 roots, rank 7). E₇ is
   an **augmentation** of one Atlas structure with S₄-orbit data; the
-  shape is unary.
+  shape is unary, with `SITE_COUNT = COMPONENT_LABEL_BYTES`. The S₄
+  augmentation is canonical-form-internal: the operand is normalized to
+  its S₄-orbit canonical representative; no additional bytes are
+  prepended to the canonical form.
 
 - E8EmbeddingShape\<COMPONENT_LABEL_BYTES\> — the
   E₈-via-direct-embedding construction (φ: Atlas ↪ E₈ injective,
   adjacency-preserving → 240 roots, rank 8). E₈ is the **direct
-  embedding** of the Atlas into the full root system; the shape is unary
-  — the universal target, any single operand factoring through E₈
-  without further algebraic constraint per ADR-059’s
-  Atlas-as-initial-object commitment.
+  embedding** of the Atlas into the full root system; the shape is
+  unary, with `SITE_COUNT = COMPONENT_LABEL_BYTES` — the universal
+  target, any single operand factoring through E₈ without further
+  algebraic constraint per ADR-059’s Atlas-as-initial-object commitment.
+  The embedding is the identity on canonical-form bytes; the composed
+  κ-label is distinguished from the operand’s κ-label by realization-IRI
+  provenance, not by digest bytes.
 
 The arity per shape is determined by ADR-059’s categorical-operation
 structure, not by an application-supplied const generic: G₂ is binary (a
@@ -5903,13 +5914,16 @@ empty-`CONSTRAINTS` shapes share the foundation’s class IRI; instance
 identity flows through the Rust type system’s distinction between the
 five shapes and through the `COMPONENT_LABEL_BYTES` parameter selecting
 the σ-axis label width. The realization’s canonicalize verb determines
-the canonical ordering of operand bytes per the shape’s algebraic
-specification (lexicographic over operand κ-labels for the symmetric
-G2ProductShape; mirror-class normalization before emission for
-F4QuotientShape; degree-ascending partition for E6FiltrationShape;
-etc.). The framework commits the constraint (the ordering MUST reflect
-the operation’s algebra); the realization commits the exact rule,
-anchored by the operation’s algebraic identity in ADR-059.
+the canonical-form bytes per the shape’s algebraic specification
+(lexicographic-min-first ordering of operand κ-labels for the symmetric
+G2ProductShape; mirror-class lex-min canonical representative for
+F4QuotientShape; degree-partition tag prepended to operand bytes for
+E6FiltrationShape; S₄-orbit lex-min canonical representative for
+E7AugmentationShape; identity on operand bytes for E8EmbeddingShape).
+The framework commits the constraint (the canonical form MUST reflect
+the operation’s algebraic identity and match the shape’s `SITE_COUNT`);
+the realization commits the exact rule, anchored by the operation’s
+algebraic identity in ADR-059.
 
 **(3) Categorical X bounds: T = 3, O = 8.** The five primitive
 composition shapes admit at their natural arities (G₂ at arity 2; F₄ /
@@ -5955,6 +5969,17 @@ emits a BLAKE3-prefixed composed κ-label. Composition does not fix a
 single σ-axis; the application’s hash-axis selection determines the
 composed κ-label’s byte form. The Atlas-image position is unchanged
 across σ-axes per ADR-059’s codomain-universality commitment.
+
+σ-axis homogeneity is required within a composition: all operand
+κ-labels of a composition share the composition’s σ-axis. Operands
+derived under different σ-projection functions live in different
+codomain spaces (each σ-axis is a distinct projection from
+ψ-canonical-form bytes to operator-geometry coordinates); composing
+operands derived under different σ-projection functions would require a
+cross-σ-axis bridge between codomain spaces that ADR-061 does not
+commit. Applications wanting to compose κ-labels derived under different
+σ-axes first re-derive their content under a common σ-axis through the
+appropriate realization.
 
 **(6) Cross-substrate composition universality holds jointly.** Two
 conforming substrates composing the same inputs under the same

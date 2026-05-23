@@ -877,7 +877,9 @@ bounded by the Categorical X regime split’s T = 3 / O = 8 (ADR-025) —
 arity ≤ 3 (the H-level’s triple associativity) and depth ≤ 8 (the
 O-level’s algebra dimension), with wider compositions decomposing into a
 `ConstraintRef::Recurse` tree per ADR-057; σ-axis substitutability
-(ADR-047) and cross-substrate universality (ADR-058 + ADR-059) lift to
+(ADR-047) lifts to compositions (with σ-axis homogeneity required within
+each composition — all operand κ-labels share the composition’s σ-axis),
+and cross-substrate universality (ADR-058 + ADR-059) lifts to
 compositions. ADR-061 is a prism-standard-type-library addition only —
 no foundation or SDK change, the `TypedCommitment` (ADR-048) and
 `ObservablePredicate` (ADR-049) closed sets retained — and is consistent
