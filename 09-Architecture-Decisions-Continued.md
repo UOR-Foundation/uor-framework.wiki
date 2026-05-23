@@ -5759,3 +5759,383 @@ owning fallback re-introduces allocation on the principal data path
 lifetime structure the source-polymorphic carrier makes explicit.
 Materialization is available as the opt-in, `alloc`-gated, per-caller
 `TermValue::to_vec()` helper, not as a foundation-level evaluation mode.
+
+## ADR-061 — Operational composition surface for κ-labels: compositions as realizations parameterized over the categorical operations on the Atlas image inside E₈
+
+**Status**: Proposed. Builds on ADR-058 (κ-derivation as the framework’s
+compression operator) and ADR-059 (the operator-geometry codomain is the
+Atlas image inside E₈, with the exceptional Lie group structures G₂ / F₄
+/ E₆ / E₇ / E₈ as finer-grained codomain typing). Does not amend ADR-048
+(the `TypedCommitment` closed three-impl set is retained as-is), ADR-049
+(the `ObservablePredicate` closed catalog is retained as-is), or ADR-013
+(no new substrate trait declarations, no foundation version bump). This
+is a **prism-runtime-level** decision: the surface lands as additions to
+prism’s standard type library per ADR-031; foundation and SDK are
+unchanged.
+
+**Context**: ADR-058 + ADR-059 jointly commit a substantive structural
+reading of κ-derivation: it is the framework’s
+compression-to-canonical-form operator (ADR-058), its codomain in
+operator-geometry coordinates is the Atlas image inside E₈ (ADR-059),
+and the categorical operations on the Atlas — product (G₂), quotient
+(F₄), filtration (E₆), augmentation (E₇), direct embedding (E₈) — supply
+finer-grained codomain typing through which conforming canonical forms
+factor.
+
+What ADR-058 + ADR-059 commit at the single-input level: every
+PrismModel admitting through κ-derivation produces a canonical form
+whose Atlas-image position is determined modulo Weyl-orbit equivalence;
+two conforming substrates processing the same input under the same model
+emit byte-identical κ-labels per TC-05 + ADR-058, landing at identical
+Atlas-image positions per ADR-059. What they do not commit is an
+operational surface for **composing N canonical forms** — taking N input
+values with κ-labels k_1, …, k_N and emitting a single κ-label
+k_composed naming the composition. The categorical operations on the
+Atlas supply the algebraic structure under which such composition is
+well-defined, but no ADR yet operationalizes them as a surface
+conforming applications can invoke.
+
+The gap is concrete. Three example use cases the framework cannot
+express without ad-hoc concatenation conventions that import the
+byte-codomain pigeonhole framing ADR-058 + ADR-059 explicitly do not
+take: a media-container format (PNG, JPEG, MP4) embedding a model
+κ-label as content metadata cannot derive a **joint** κ-label naming the
+(media, embedded-model) composition; a document format (PDF) composes
+its κ-label per the document’s canonical form but cannot name the
+(document, transformation-chain) pair whose transformations are
+themselves κ-label-identified operations; a model κ-label, a prompt
+κ-label, and a sampler-configuration κ-label compose into a single
+inference-trace κ-label naming the (model, prompt, sampler) triple but
+the framework has no surface to emit it. In every case the application
+carries the components' κ-labels without a structural surface composing
+them. The pragmatic workaround — byte-concatenation through the σ-axis
+hash of the component κ-labels — imports the byte-codomain pigeonhole
+framing the framework explicitly does not take: ADR-059 commits the
+codomain to the Atlas image inside E₈ in operator-geometry coordinates
+(an algebraic structure with a composition law), not an opaque digest
+space with pigeonhole semantics. Composing κ-labels by
+byte-concatenation collapses the codomain’s algebraic structure and
+loses the operator-geometry-coordinate semantics ADR-059 commits.
+
+What is required: a composition surface that honors ADR-059’s codomain
+structure, factors through the Atlas as the initial object in ResGraph,
+and admits the five categorical operations as the operation-selection
+vocabulary an application’s typed surface chooses among.
+
+**Decision**: ADR-061 commits the operational composition surface under
+six principles — compositions are realizations (no new substrate
+primitive), the five categorical operations are each
+`ConstrainedTypeShape` s in prism’s standard type library (no foundation
+amendment), composition is bounded by the Categorical X regime split’s T
+= 3 / O = 8 (ADR-025 + ADR-059), composition is closed under the Atlas
+(the composed κ-label is itself a κ-label, recursively composable),
+σ-axis substitutability per ADR-047 propagates through composition, and
+cross-substrate composition universality lifts from the single-input
+case under ADR-058 + ADR-059 + ADR-061 jointly.
+
+**(1) Compositions are content-addressing realizations.** A composition
+of N input values with κ-labels k_1, …, k_N under a categorical
+operation C is a value under a Layer-3 content-addressing realization
+(per ADR-031) whose typed-input shape is one of the five composition
+shapes declared in (2) — the shape identifies the operation. The
+realization’s canonicalize verb emits a canonical-form byte sequence
+determined by the shape’s specification and the component κ-labels; the
+σ-projection at ψ_9 produces the composed κ-label. The composition’s
+κ-label is therefore itself a κ-label under the standard κ-derivation
+discipline — universally derivable, content-addressable, cross-substrate
+convergent per TC-05 + ADR-058, landing at the shape-determined
+Atlas-image position per ADR-059. This commits **no new substrate
+primitive**: each composition shape is a typed-input shape consumed by
+the existing ψ-pipeline through the existing σ-projection; the
+categorical operation IS the shape (see (2)) rather than a separate
+parameter; the canonicalize verb is per-realization work an architect
+writes against the operation’s algebraic specification. The
+substrate-amendment-via-foundation rule per ADR-013/TR-08 is not
+engaged.
+
+**(2) The categorical operations are each `ConstrainedTypeShape` s in
+prism’s standard type library.** The five categorical operations on the
+Atlas are each declared as their own `ConstrainedTypeShape` in prism’s
+standard type library per ADR-031, parametric over the component-label
+byte width:
+
+- G2ProductShape\<COMPONENT_LABEL_BYTES\> — the G₂-via-product
+  construction (Klein quartet × ℤ/3 → 12 roots, rank 2 per ADR-059). G₂
+  is a **product** of two algebraic objects; the shape is binary by
+  structural necessity, with `SITE_COUNT = 2 × COMPONENT_LABEL_BYTES`.
+
+- F4QuotientShape\<COMPONENT_LABEL_BYTES\> — the F₄-via-quotient
+  construction (96 / ± mirror symmetry → 48 sign classes, rank 4). F₄ is
+  a **quotient** of one Atlas structure under mirror symmetry; the shape
+  is unary, with `SITE_COUNT = COMPONENT_LABEL_BYTES`; the composed
+  κ-label addresses the operand’s equivalence class under the quotient,
+  not the operand directly.
+
+- E6FiltrationShape\<COMPONENT_LABEL_BYTES\> — the E₆-via-filtration
+  construction (64 degree-5 + 8 degree-6 vertices → 72 roots, rank 6).
+  E₆ is a **filtration** of one Atlas structure by vertex degree; the
+  shape is unary; the composed κ-label respects the filtration’s
+  degree-partition.
+
+- E7AugmentationShape\<COMPONENT_LABEL_BYTES\> — the E₇-via-augmentation
+  construction (96 vertices + 30 S₄ orbits → 126 roots, rank 7). E₇ is
+  an **augmentation** of one Atlas structure with S₄-orbit data; the
+  shape is unary.
+
+- E8EmbeddingShape\<COMPONENT_LABEL_BYTES\> — the
+  E₈-via-direct-embedding construction (φ: Atlas ↪ E₈ injective,
+  adjacency-preserving → 240 roots, rank 8). E₈ is the **direct
+  embedding** of the Atlas into the full root system; the shape is unary
+  — the universal target, any single operand factoring through E₈
+  without further algebraic constraint per ADR-059’s
+  Atlas-as-initial-object commitment.
+
+The arity per shape is determined by ADR-059’s categorical-operation
+structure, not by an application-supplied const generic: G₂ is binary (a
+product); the other four are unary (operations on one Atlas structure).
+Multi-operand compositions of arity \> 2 are **iterated** applications
+of these primitive shapes — e.g., a three-operand composition decomposes
+into two iterated G2ProductShape applications via
+`ConstraintRef::Recurse` per ADR-057 + principle (3). Each shape
+inherits the closure-under-foundation class IRI
+`https://uor.foundation/type/ConstrainedType` per ADR-017 —
+empty-`CONSTRAINTS` shapes share the foundation’s class IRI; instance
+identity flows through the Rust type system’s distinction between the
+five shapes and through the `COMPONENT_LABEL_BYTES` parameter selecting
+the σ-axis label width. The realization’s canonicalize verb determines
+the canonical ordering of operand bytes per the shape’s algebraic
+specification (lexicographic over operand κ-labels for the symmetric
+G2ProductShape; mirror-class normalization before emission for
+F4QuotientShape; degree-ascending partition for E6FiltrationShape;
+etc.). The framework commits the constraint (the ordering MUST reflect
+the operation’s algebra); the realization commits the exact rule,
+anchored by the operation’s algebraic identity in ADR-059.
+
+**(3) Categorical X bounds: T = 3, O = 8.** The five primitive
+composition shapes admit at their natural arities (G₂ at arity 2; F₄ /
+E₆ / E₇ / E₈ at arity 1). Compositions of arity \> 3 decompose via
+`ConstraintRef::Recurse` per ADR-057 into a composition tree whose
+internal nodes are iterated applications of the primitive shapes
+(typically G2ProductShape for binary combination) and whose leaves are
+component κ-labels. The arity-3 bound is the H-level’s triple
+associativity per ADR-059’s convergence tower; the depth bound d ≤ 8 is
+the O-level’s algebra dimension. These are the same T = 3
+(triple-interaction) and O = 8 (octonionic algebra-dimension) constants
+the **Categorical X regime split** commits at the substrate layer per
+ADR-025; ADR-061 inherits them at the composition layer. The bounds are
+structural, not heuristic: arity \> 3 surrenders the H-level’s
+associativity identity per ADR-059’s descent commitment, silently
+breaking the codomain’s algebraic structure; depth \> 8 exceeds the
+O-level’s algebra dimension — there is no codomain coordinate at which
+the composition would land. Each internal node is itself a composition
+under ADR-061; the recursion’s bracketing is the application’s
+commitment, expressed through the recursion-descent bound per ADR-057.
+
+**(4) Composition is closed under the Atlas as the initial object in
+ResGraph.** For any composition under ADR-061, the composed κ-label
+factors through the Atlas image inside E₈ per ADR-059’s initiality
+theorem, the factorization unique up to E₈ Weyl group symmetry per the
+Atlas → E₈ embedding’s uniqueness theorem. Two compositions producing
+canonical forms at the same Atlas-image position modulo Weyl-orbit
+equivalence emit equivalent composed κ-labels under fixed σ-axis
+selection per ADR-047; compositions whose operands factor through the
+Atlas in the same way under the same operation emit byte-identical
+composed κ-labels. Closure under the Atlas is what makes the composed
+κ-label recursively composable: it is itself a κ-label landing at an
+Atlas-image position, and can compose with other κ-labels under any of
+the five categorical operations to produce a further composed κ-label.
+The framework’s content-addressable surface becomes closed under
+composition.
+
+**(5) σ-axis substitutability propagates through composition.** The
+composition’s σ-axis selection per ADR-047 propagates to the composed
+κ-label: a SHA-256 composition of SHA-256 κ-labels emits a
+SHA-256-prefixed composed κ-label; the same composition under BLAKE3
+emits a BLAKE3-prefixed composed κ-label. Composition does not fix a
+single σ-axis; the application’s hash-axis selection determines the
+composed κ-label’s byte form. The Atlas-image position is unchanged
+across σ-axes per ADR-059’s codomain-universality commitment.
+
+**(6) Cross-substrate composition universality holds jointly.** Two
+conforming substrates composing the same inputs under the same
+composition shape, σ-axis, and realization emit byte-identical composed
+κ-labels. The cross-substrate convergence theorem from ADR-058 + ADR-059
+lifts to compositions under ADR-061: the single-input operator is
+universal (ADR-058), the single-input codomain is universal (ADR-059),
+and the composition operation is universal (this ADR). The composed
+κ-label’s byte-output is structurally determined by the input κ-labels,
+the composition shape, the σ-axis, and the realization — nothing else.
+
+**Substrate footprint**. ADR-061 commits the composition surface as an
+operational addition with the following footprint. **Foundation: no
+changes** — the `TypedCommitment` closed three-impl set per ADR-048 is
+retained as-is, the `ObservablePredicate` closed catalog per ADR-049 is
+retained as-is, the `ConstraintRef` variants per ADR-057 are unchanged,
+the `kernel::convergence` trait surface per ADR-059 is unchanged; no new
+substrate trait declarations, no new wire-format variants, no
+wire-format version bump. **SDK: no changes** — no new SDK macros or
+admission rules; `axis!`, `verb!`, `prism_model!`, `partition_product!`,
+`register_shape!`, and the rest are unchanged. **Prism: additions to the
+standard type library only** — five `ConstrainedTypeShape` impls
+(G2ProductShape\<N\>, F4QuotientShape\<N\>, E6FiltrationShape\<N\>,
+E7AugmentationShape\<N\>, E8EmbeddingShape\<N\>), each parametric over
+the component-label byte width, satisfying the standard-type-library
+inclusion criteria per ADR-031 (built on foundation primitives,
+application-neutral, content-addressed via the closure rule,
+compile-time stable, `#![no_std]`-clean); no new top-level prism
+modules; each shape’s rustdoc references the conceptual ADR-059
+vocabulary, with the algebraic structure living in the conceptual model
+rather than the substrate. **Realization layer: a content-addressing
+realization** implements the canonicalize verb for each of the five
+shapes per its specification; the Lean conformance discipline applies
+per the existing per-realization pattern (κ-derivation,
+algebraic-closure, typed-input, and verb-discipline theorems plus one
+per-shape theorem establishing the operation’s algebraic identity,
+factor-through-Atlas, and σ-axis substitutability), σ-axis-parametric
+per the existing hash-axis discipline. **Wiki: this ADR**; no amendments
+to ADR-058, ADR-059, or ADR-060.
+
+**Consequences**: The framework gains an operational surface for
+composing κ-labels under ADR-059’s codomain structure. Realization
+architects whose realizations compose (media containers embedding
+models, document attestation chains, inference traces) gain a structural
+surface for emitting joint κ-labels naming the composition rather than
+only the components; the composition’s algebraic structure
+(associativity at arity 3, arity/depth bounds, factor-through-Atlas) is
+determined by ADR-059’s codomain structure, not by ad-hoc application
+convention. Cross-substrate composition universality joins
+cross-substrate single-input convergence as a categorical theorem under
+ADR-058 + ADR-059 + ADR-061 jointly. The framework’s content-addressable
+surface is closed under composition: every composed κ-label is itself a
+κ-label, recursively composable.
+
+The `ConstraintRef::Recurse` discipline per ADR-057 acquires a new
+application pattern — a composition tree decomposing a wide-arity or
+deep composition into bounded sub-compositions over the primitive
+shapes, with ADR-057’s application-declared descent bound capping the
+composition tree’s depth and preventing pathological unbounded
+composition recursion. The foundation’s `register_shape!` SDK macro per
+ADR-057 admits any of the five composition shapes' Recurse-bearing
+specializations the same way it admits any other Recurse-bearing shape.
+Application-level typed-commitment surfaces per ADR-048 acquire a
+composition-aware vocabulary without any change to ADR-048’s surface:
+applications declaring their `C: TypedCommitment` over composed κ-labels
+use the same SingletonCommitment\<P\> / AndCommitment\<A, B\> discipline
+as for non-composed κ-labels; the composition’s operation is upstream of
+the commitment evaluation, not part of it.
+
+Decomposition — the inverse operation taking a composed κ-label back to
+its component κ-labels — is realization-architect work, not
+framework-level work, because it requires the realization’s
+canonicalize-verb inverse, which is per-shape (G2ProductShape decomposes
+by recovering the operands from the canonical lexicographic order;
+E6FiltrationShape by recovering the degree partition; etc.). The
+framework supplies the contract — given a composed κ-label and which of
+the five composition shapes produced it, the realization architect’s
+inverse reproduces the component κ-labels — without committing to a
+substrate-level decomposition primitive.
+
+Use-case scope — the composition surface is generally applicable;
+ADR-061 is not a domain-specific commitment. Any application whose
+canonical forms admit composition under one of the five categorical
+operations emits joint κ-labels through ADR-061’s surface. The following
+examples are illustrative:
+
+- **Media-format compositions** — a media-format realization emits its
+  κ-label per the format’s canonical form; an embedded model κ-label per
+  a model-container realization is a separate κ-label; the composition
+  under G2ProductShape (G₂ product over two independent operands) emits
+  the joint κ-label naming the (media, model) pair.
+
+- **Document attestation chains** — a document-format realization emits
+  its κ-label per the document’s canonical form; the transformation
+  pipeline producing it is a sequence of κ-label-identified code-module
+  operations; the composition under E6FiltrationShape (E₆ filtration
+  over the degree-partition the transformation chain induces) emits the
+  κ-label naming the document under the filtration the transformation
+  imposes.
+
+- **Inference traces** — a model κ-label composes with a prompt κ-label
+  under G2ProductShape to yield an intermediate joint κ-label; that
+  joint κ-label composes again with the sampler-configuration κ-label
+  under a second iterated G2ProductShape per ADR-057 recursion, yielding
+  the trace κ-label naming the (model, prompt, sampler-config) triple.
+
+- **Route-declaration shapes** — a route-declaration shape composes its
+  component κ-labels (target, signature κ-label, commitment-root
+  κ-label) under iterated G2ProductShape applications to yield the
+  route’s own κ-label.
+
+In each case the composition’s algebraic structure is determined by
+ADR-059’s codomain commitment for the chosen operation, not by an
+application-level concatenation convention.
+
+**Rejected alternative 1**: Byte-concatenation composition through the
+σ-axis hash. Composing κ-labels by concatenating their byte sequences
+and σ-projecting through the chosen σ-axis. Rejected — it imports the
+byte-codomain pigeonhole framing ADR-058 + ADR-059 explicitly do not
+take; the codomain has algebraic structure per ADR-059, and
+byte-concatenation collapses it.
+
+**Rejected alternative 2**: Tree-hash composition. Composing κ-labels
+via a Merkle tree whose leaves are the input κ-labels and whose root is
+the composed κ-label. Rejected for the same reason — tree-hash is
+structurally equivalent to byte-concatenation through the σ-axis hash
+and does not respect ADR-059’s codomain structure. The `CommitmentAxis`
+per ADR-031 (prism-crypto) supplies tree-hash commitments for
+applications that genuinely need them; those are not compositions under
+ADR-061.
+
+**Rejected alternative 3**: Composition fixed at a single categorical
+operation (always E8EmbeddingShape, the universal target, regardless of
+operand structure). Rejected — different application semantics demand
+different operations: media-embedded-models want product (independent
+components); document-from-source-chains want filtration
+(degree-partition structure); etc. Fixing one operation forces every
+application onto a single semantics, which is not what ADR-059’s
+codomain structure provides.
+
+**Rejected alternative 4**: Composition as a new substrate primitive (a
+`Composition { op_iri, components }` `ConstraintRef` variant, a
+`CompositionAxis` on the foundation’s axis-extension surface, or five
+new `TypedCommitment` variants). Rejected — the composition is
+expressible as a typed-input shape consumed by the existing ψ-pipeline
+through the existing σ-projection; adding substrate primitives would
+amend the foundation’s closed sets per ADR-048 + ADR-049 without
+architectural necessity.
+
+**Rejected alternative 5**: Composition as a new prism extension axis (a
+`CompositionAxis: AxisExtension` whose `dispatch_kernel` takes N
+κ-labels and emits a composed κ-label). Rejected — `AxisExtension`'s
+kernel surface is byte-level (`&[u8]` in, `&mut [u8]` out, byte-count
+return per the foundation’s pipeline surface); it does not naturally
+express "N typed κ-labels in, 1 typed κ-label out," and the shape
+mismatch would force an awkward byte-flattening at the axis interface or
+a parallel non-axis surface. The realization-as-typed-input-shape path
+avoids both.
+
+**Open questions**. (a) **Per-shape Lean formalization.** Each of the
+five composition shapes requires Lean theorems establishing the
+per-shape canonical form is well-defined, the operation’s algebraic
+identity holds (G₂ commutativity for G2ProductShape at arity 2;
+quotient-equivalence for F4QuotientShape; etc.), and the
+factor-through-Atlas commitment holds; the framework supplies the
+contract, each shape’s proofs are realization-architect work,
+σ-axis-parametric per the existing hash-axis discipline. (b)
+**Decomposition under TC-05 trace replay.** A composition’s trace
+contains the component traces as sub-traces; TC-05 replay must
+reconstruct each component’s κ-label before reconstructing the
+composite. The replay-completeness theorem lifts to compositions, but
+the formal statement is realization-architect work depending on the
+composition realization’s verb-body design. (c) **Per-shape
+canonical-ordering rules.** Each shape’s canonicalize verb commits a
+canonical ordering for its operand κ-label(s); the exact form is the
+realization architect’s commitment, anchored by the operation’s
+algebraic identity in ADR-059. (d) **Atlas-image-position observable.**
+Whether a composed κ-label’s Atlas-image position admits as a new
+`ObservablePredicate` per ADR-049’s closed catalog (e.g., an
+`AtlasImagePosition` predicate) is a separate ADR question; ADR-061 does
+not commit to extending ADR-049’s catalog. The existing
+UltrametricCloseTo\<P\> observable per ADR-049 is the closest available
+primitive for Atlas-image-proximity admissions; whether it suffices for
+composition-aware applications is open.

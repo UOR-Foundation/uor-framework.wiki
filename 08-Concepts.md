@@ -862,6 +862,30 @@ for ADR-058; the foundation’s `kernel::convergence` substrate vocabulary
 for ADR-059); neither introduces new substrate trait declarations or
 wire-format change.
 
+Per ADR-061’s **operational composition surface** (prism-runtime-level),
+the five categorical operations on the Atlas — product (G₂), quotient
+(F₄), filtration (E₆), augmentation (E₇), direct embedding (E₈) per
+ADR-059 — become invocable as five `ConstrainedTypeShape` s in prism’s
+standard type library (G2ProductShape\<N\> binary; the other four
+unary). A composition of N component κ-labels under an operation is a
+typed-input value the existing ψ-pipeline consumes through the existing
+σ-projection: the realization’s canonicalize verb emits a canonical form
+whose κ-label **is the composed κ-label**, itself landing at an
+Atlas-image position and so recursively composable (the
+content-addressable surface is closed under composition). Composition is
+bounded by the Categorical X regime split’s T = 3 / O = 8 (ADR-025) —
+arity ≤ 3 (the H-level’s triple associativity) and depth ≤ 8 (the
+O-level’s algebra dimension), with wider compositions decomposing into a
+`ConstraintRef::Recurse` tree per ADR-057; σ-axis substitutability
+(ADR-047) and cross-substrate universality (ADR-058 + ADR-059) lift to
+compositions. ADR-061 is a prism-standard-type-library addition only —
+no foundation or SDK change, the `TypedCommitment` (ADR-048) and
+`ObservablePredicate` (ADR-049) closed sets retained — and is consistent
+with this section’s compression/codomain reading: byte-concatenation or
+tree-hash composition is rejected precisely because it would collapse
+ADR-059’s algebraic codomain to the byte-pigeonhole framing the
+framework does not take.
+
 Per ADR-060’s **source-polymorphic value carrier**, the catamorphism’s
 value carrier `TermValue` is no longer a fixed byte buffer but a
 source-polymorphic enum `TermValue<'a, const INLINE_BYTES: usize>` with
